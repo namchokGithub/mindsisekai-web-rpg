@@ -246,16 +246,16 @@ describe('P0-05 GameCoordinator', () => {
     const h1 = createHarness(storage, lock);
     await h1.coordinator.init();
     expect(await h1.coordinator.continueGame()).toBe(true);
-    expect(h1.coordinator.getSnapshot().state?.schemaVersion).toBe(2);
+    expect(h1.coordinator.getSnapshot().state?.schemaVersion).toBe(3);
     expect(h1.coordinator.getSnapshot().state?.revision).toBe(3);
     await h1.coordinator.dispose();
 
-    // Second load sees v2 with migratedFrom === null
+    // Second load sees v3 with migratedFrom === null
     const loaded = await storage.load();
     expect(loaded.status).toBe('ok');
     if (loaded.status === 'ok') {
       expect(loaded.migratedFrom).toBeNull();
-      expect(loaded.envelope.schemaVersion).toBe(2);
+      expect(loaded.envelope.schemaVersion).toBe(3);
       expect(loaded.envelope.revision).toBe(3);
     }
   });
@@ -361,6 +361,86 @@ describe('P0-05 GameCoordinator', () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
     await coordinator.flush();
     expect(coordinator.getSnapshot().state!.revision).toBe(revBefore);
+    await coordinator.dispose();
+  });
+
+  it('Critical #2: idle activity queue auto-starts via autoTick without manual tick', async () => {
+    const clock = new ManualClockAdapter(1000);
+    const coordinator = new GameCoordinator({
+      clock,
+      storage: new InMemoryStorageAdapter(),
+      writerLock: new MemoryWriterLockAdapter(),
+      lifecycle: new ManualLifecycleAdapter(),
+      autoTickIntervalMs: 30,
+    });
+    await coordinator.init();
+    await coordinator.newGame('QueueAuto');
+    await coordinator.dispatch({
+      type: 'ENQUEUE_ACTIVITY',
+      entryId: 'qa-1',
+      kind: 'gather',
+      targetId: 'starter_oak_tree',
+      repeat: 'once',
+    });
+
+    clock.advance(50);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await coordinator.flush();
+    expect(coordinator.getSnapshot().state?.activity.status).toBe('running');
+    expect(coordinator.getSnapshot().state?.activity.targetId).toBe('starter_oak_tree');
+    await coordinator.dispose();
+  });
+
+  it('Important #2: v2 -> v3 migration pauses a running v2 activity on continueGame', async () => {
+    const storage = new InMemoryStorageAdapter();
+    storage.seedRawCurrentForTest({
+      schemaVersion: 2,
+      saveId: 'v2-run',
+      revision: 3,
+      savedAtMs: 5000,
+      state: {
+        schemaVersion: 2,
+        saveId: 'v2-run',
+        revision: 3,
+        createdAtMs: 1000,
+        lastUpdatedAtMs: 5000,
+        character: { name: 'V2Hero', originId: 'wanderer', level: 1, exp: 0, currentHp: 50 },
+        skills: {
+          mining: { level: 1, exp: 0 },
+          woodcutting: { level: 1, exp: 0 },
+          smithing: { level: 1, exp: 0 },
+          crafting: { level: 1, exp: 0 },
+          combat: { level: 1, exp: 0 },
+        },
+        inventory: { slots: [null, null, null, null, null, null, null, null] },
+        equipment: { weapon: null, pickaxe: null, axe: null },
+        nodes: {
+          starter_ore_vein: { charges: 2, respawnRemainingMs: 0 },
+          starter_oak_tree: { charges: 3, respawnRemainingMs: 0 },
+        },
+        activity: {
+          status: 'running',
+          kind: 'gather',
+          targetId: 'starter_ore_vein',
+          actionId: 'v2-act',
+          elapsedMs: 1500,
+          durationMs: 5000,
+          lastStopReason: null,
+        },
+        encounter: null,
+        cooldowns: { basic_attack: 0, slash: 0, guard: 0 },
+        pendingLoot: null,
+        rng: { algorithm: 'mulberry32', version: 1, state: 123 },
+        nextInstanceSeq: 1,
+        completedActionIds: [],
+      },
+    });
+    const { coordinator } = createHarness(storage);
+    await coordinator.init();
+    expect(await coordinator.continueGame()).toBe(true);
+    expect(coordinator.getSnapshot().state?.schemaVersion).toBe(3);
+    expect(coordinator.getSnapshot().state?.activity.status).toBe('paused');
+    expect(coordinator.getSnapshot().state?.activity.elapsedMs).toBe(1500);
     await coordinator.dispose();
   });
 });

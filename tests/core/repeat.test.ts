@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+import { dispatchGameCommand } from '../../src/core/dispatch';
+import { createInitialGameState } from '../../src/core/initial-state';
+import { applyItemDelta } from '../../src/core/inventory';
+import type { GameState } from '../../src/core/types';
+
+function mustDispatch(
+  state: GameState,
+  cmd: Parameters<typeof dispatchGameCommand>[1],
+  nowMs: number
+) {
+  const res = dispatchGameCommand(state, cmd, nowMs);
+  expect(res.ok, res.ok ? '' : res.reason).toBe(true);
+  if (!res.ok) throw new Error(res.reason);
+  return res;
+}
+
+describe('P2 Task 2: Repeat (AFK) for Gathering & Production', () => {
+  it('repeat woodcutting 3 cycles in one 12,000 ms tick yields 3 oak_wood then stops with node_depleted', () => {
+    let state = createInitialGameState({ characterName: 'Aria', saveId: 'r1', nowMs: 0, rngSeed: 1 });
+    state = mustDispatch(
+      state,
+      {
+        type: 'START_GATHERING',
+        nodeId: 'starter_oak_tree',
+        actionId: 'sess-oak',
+        repeat: 'repeat_until_stop',
+      },
+      0
+    ).nextState;
+
+    const res = mustDispatch(state, { type: 'TICK', deltaMs: 12000 }, 12000);
+    state = res.nextState;
+    expect(state.inventory.slots[0]).toEqual({ kind: 'stack', itemId: 'oak_wood', quantity: 3 });
+    expect(state.nodes.starter_oak_tree.charges).toBe(0);
+    expect(state.activity.status).toBe('idle');
+    expect(state.activity.lastStopReason).toBe('node_depleted');
+    expect(state.completedActionIds).toEqual(['sess-oak:0', 'sess-oak:1', 'sess-oak:2']);
+  });
+
+  it('carries leftover elapsed time into the next repeat cycle accurately', () => {
+    let state = createInitialGameState({ characterName: 'Aria', saveId: 'r2', nowMs: 0, rngSeed: 1 });
+    state = mustDispatch(
+      state,
+      {
+        type: 'START_GATHERING',
+        nodeId: 'starter_oak_tree',
+        actionId: 'sess-carry',
+        repeat: 'repeat_until_stop',
+      },
+      0
+    ).nextState;
+
+    state = mustDispatch(state, { type: 'TICK', deltaMs: 6500 }, 6500).nextState;
+    expect(state.inventory.slots[0]).toEqual({ kind: 'stack', itemId: 'oak_wood', quantity: 1 });
+    expect(state.activity.status).toBe('running');
+    expect(state.activity.cycleIndex).toBe(1);
+    expect(state.activity.elapsedMs).toBe(2500);
+  });
+
+  it('production repeat smelts until inputs run out then stops with missing_inputs', () => {
+    let state = createInitialGameState({ characterName: 'Aria', saveId: 'r3', nowMs: 0, rngSeed: 1 });
+    applyItemDelta(state.inventory, [], [{ itemId: 'iron_ore', quantity: 5 }]);
+
+    state = mustDispatch(
+      state,
+      {
+        type: 'START_CRAFT',
+        recipeId: 'smelt_iron_ingot',
+        actionId: 'sess-smelt',
+        repeat: 'repeat_until_stop',
+      },
+      0
+    ).nextState;
+
+    state = mustDispatch(state, { type: 'TICK', deltaMs: 10000 }, 10000).nextState;
+    expect(state.inventory.slots[0]).toEqual({ kind: 'stack', itemId: 'iron_ore', quantity: 1 });
+    expect(state.inventory.slots[1]).toEqual({ kind: 'stack', itemId: 'iron_ingot', quantity: 2 });
+    expect(state.activity.status).toBe('idle');
+    expect(state.activity.lastStopReason).toBe('missing_inputs');
+    expect(state.completedActionIds).toEqual(['sess-smelt:0', 'sess-smelt:1']);
+  });
+
+  it('switches Manual (once) -> Auto (repeat_until_stop) safely mid-session without overlapping actions', () => {
+    let state = createInitialGameState({ characterName: 'Aria', saveId: 'r4', nowMs: 0, rngSeed: 1 });
+    state = mustDispatch(
+      state,
+      { type: 'START_GATHERING', nodeId: 'starter_oak_tree', actionId: 'sess-tog' },
+      0
+    ).nextState;
+    expect(state.activity.repeat).toBe('once');
+
+    state = mustDispatch(state, { type: 'TICK', deltaMs: 2000 }, 2000).nextState;
+    state = mustDispatch(
+      state,
+      { type: 'SET_ACTIVITY_REPEAT', repeat: 'repeat_until_stop' },
+      2000
+    ).nextState;
+    expect(state.activity.repeat).toBe('repeat_until_stop');
+
+    state = mustDispatch(state, { type: 'TICK', deltaMs: 6000 }, 8000).nextState;
+    expect(state.inventory.slots[0]).toEqual({ kind: 'stack', itemId: 'oak_wood', quantity: 2 });
+    expect(state.activity.status).toBe('running');
+  });
+});

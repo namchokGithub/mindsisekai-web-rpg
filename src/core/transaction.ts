@@ -19,6 +19,7 @@ export function executeTransaction(
     const safeNowMs = Number.isFinite(nowMs) && nowMs >= 0 ? Math.floor(nowMs) : state.lastUpdatedAtMs;
     const events = handler(draft, command, safeNowMs);
     draft.lastUpdatedAtMs = Math.max(draft.lastUpdatedAtMs, safeNowMs);
+    draft.simulationCursor.wallMs = Math.max(draft.simulationCursor.wallMs, safeNowMs);
     draft.revision += 1;
     assertStateInvariants(draft);
     return {

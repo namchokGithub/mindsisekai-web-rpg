@@ -1,18 +1,26 @@
-import { pauseActivity, resumeActivity, stopActivity, tickActivity } from './activity';
+import { pauseActivity, resumeActivity, setActivityRepeat, stopActivity } from './activity';
+import { setAutoCombat } from './auto-combat';
 import { sanitizeElapsedMs } from './clock';
 import {
   pauseEncounter,
   resumeEncounter,
   retreat,
   startEncounter,
-  tickCombat,
   useCombatSkill,
 } from './combat';
 import { equipFromSlot, unequip } from './equipment';
-import { startGathering, tickNodeRespawns } from './gathering';
+import { startGathering } from './gathering';
 import { discardItemFromInventory } from './inventory';
-import { completeCraft, revalidateCraft, startCraft } from './production';
+import { revalidateCraft, startCraft } from './production';
+import {
+  enqueueActivity,
+  removeQueueEntry,
+  resumeQueue,
+  setQueueOfflineAllowed,
+  skipQueueHead,
+} from './queue';
 import { claimPendingLoot, discardPendingLoot } from './rewards';
+import { advanceSimulation } from './simulation';
 import { executeTransaction } from './transaction';
 import type { DomainEvent, GameCommand, GameState, TransactionResult } from './types';
 
@@ -39,12 +47,7 @@ function handleTick(draft: GameState, rawDeltaMs: number, nowMs: number): Domain
   if (deltaMs === 0) {
     return [];
   }
-
-  const events: DomainEvent[] = [];
-  events.push(...tickNodeRespawns(draft, deltaMs, nowMs));
-  events.push(...tickCombat(draft, deltaMs, nowMs));
-  events.push(...tickActivity(draft, deltaMs, nowMs, completeCraft));
-  return events;
+  return advanceSimulation(draft, deltaMs, nowMs);
 }
 
 export function dispatchGameCommand(
@@ -55,11 +58,40 @@ export function dispatchGameCommand(
   return executeTransaction(state, command, nowMs, (draft, cmd, safeNowMs) => {
     switch (cmd.type) {
       case 'START_GATHERING':
-        return startGathering(draft, cmd.nodeId, cmd.actionId, safeNowMs);
+        return startGathering(draft, cmd.nodeId, cmd.actionId, safeNowMs, cmd.repeat ?? 'once');
       case 'START_MINING':
-        return startGathering(draft, 'starter_ore_vein', cmd.actionId, safeNowMs);
+        return startGathering(
+          draft,
+          'starter_ore_vein',
+          cmd.actionId,
+          safeNowMs,
+          cmd.repeat ?? 'once'
+        );
       case 'START_CRAFT':
-        return startCraft(draft, cmd.recipeId, cmd.actionId, safeNowMs);
+        return startCraft(draft, cmd.recipeId, cmd.actionId, safeNowMs, cmd.repeat ?? 'once');
+      case 'SET_ACTIVITY_REPEAT':
+        return setActivityRepeat(draft, cmd.repeat, safeNowMs);
+      case 'SET_AUTO_COMBAT':
+        return setAutoCombat(draft, cmd.enabled, cmd.stopRules, safeNowMs);
+      case 'SET_OFFLINE_CONSENT':
+        draft.offlineConsent = cmd.enabled;
+        return [
+          {
+            type: 'SYSTEM_NOTE',
+            message: `Offline progression consent ${cmd.enabled ? 'enabled' : 'disabled'}`,
+            timestampMs: safeNowMs,
+          },
+        ];
+      case 'ENQUEUE_ACTIVITY':
+        return enqueueActivity(draft, cmd, safeNowMs);
+      case 'REMOVE_QUEUE_ENTRY':
+        return removeQueueEntry(draft, cmd.entryId, safeNowMs);
+      case 'SKIP_QUEUE_HEAD':
+        return skipQueueHead(draft, safeNowMs);
+      case 'RESUME_QUEUE':
+        return resumeQueue(draft, safeNowMs);
+      case 'SET_QUEUE_OFFLINE_ALLOWED':
+        return setQueueOfflineAllowed(draft, cmd.allowed, safeNowMs);
       case 'PAUSE_ACTIVITY':
       case 'PAUSE_MINING':
         return pauseActivity(draft, cmd.reason ?? 'user', safeNowMs);

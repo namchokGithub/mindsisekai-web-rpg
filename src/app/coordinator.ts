@@ -2,9 +2,17 @@ import type { ClockAdapter } from '../adapters/clock';
 import type { LifecycleAdapter } from '../adapters/lifecycle';
 import type { StorageAdapter } from '../adapters/storage';
 import type { WriterLockAdapter, WriterLockHandle } from '../adapters/writer-lock';
+import { RULES } from '../core/content';
 import { dispatchGameCommand } from '../core/dispatch';
 import { createInitialGameState } from '../core/initial-state';
-import type { DomainEvent, GameCommand, GameState, SaveEnvelope } from '../core/types';
+import { reconcileOffline } from '../core/reconciliation';
+import type {
+  DomainEvent,
+  GameCommand,
+  GameState,
+  OfflineSummary,
+  SaveEnvelope,
+} from '../core/types';
 
 export type CoordinatorStatus = 'loading' | 'menu' | 'ready' | 'lock_denied' | 'storage_error';
 
@@ -14,6 +22,7 @@ export interface CoordinatorSnapshot {
   hasSavedGame: boolean;
   events: DomainEvent[];
   recoveredFromBackup: boolean;
+  offlineSummary: OfflineSummary | null;
   errorMessage: string | null;
 }
 
@@ -46,9 +55,10 @@ export class GameCoordinator {
   private status: CoordinatorStatus = 'loading';
   private committedState: GameState | null = null;
   private pendingSavedEnvelope: SaveEnvelope | null = null;
-  private pendingMigratedFrom: 1 | null = null;
+  private pendingMigratedFrom: 1 | 2 | null = null;
   private events: DomainEvent[] = [];
   private recoveredFromBackup = false;
+  private offlineSummary: OfflineSummary | null = null;
   private errorMessage: string | null = null;
 
   private snapshot: CoordinatorSnapshot;
@@ -62,7 +72,7 @@ export class GameCoordinator {
     this.writerLock = deps.writerLock;
     this.lifecycle = deps.lifecycle;
     this.lockName = deps.lockName ?? 'mindsisekai-p0-writer';
-    this.autoTickIntervalMs = deps.autoTickIntervalMs ?? 200;
+    this.autoTickIntervalMs = deps.autoTickIntervalMs ?? RULES.checkpointCadenceMs;
     this.rngSeedSource =
       deps.rngSeedSource ??
       (() => {
@@ -83,8 +93,14 @@ export class GameCoordinator {
       hasSavedGame: this.pendingSavedEnvelope !== null || this.committedState !== null,
       events: this.events,
       recoveredFromBackup: this.recoveredFromBackup,
+      offlineSummary: this.offlineSummary,
       errorMessage: this.errorMessage,
     };
+  }
+
+  dismissOfflineSummary(): void {
+    this.offlineSummary = null;
+    this.publish();
   }
 
   private publish(): void {
@@ -206,7 +222,7 @@ export class GameCoordinator {
       }
 
       const envelope: SaveEnvelope = {
-        schemaVersion: 2,
+        schemaVersion: 3,
         saveId: initialState.saveId,
         revision: initialState.revision,
         savedAtMs: nowMs,
@@ -251,13 +267,14 @@ export class GameCoordinator {
       let state = structuredClone(this.pendingSavedEnvelope.state);
       const nowMs = this.clock.now();
       let committedMigration = false;
+      let expectedRevision = state.revision;
 
-      if (this.pendingMigratedFrom === 1) {
-        const expectedRevision = state.revision;
+      if (this.pendingMigratedFrom !== null) {
+        const fromVersion = this.pendingMigratedFrom;
         state.revision += 1;
         state.lastUpdatedAtMs = Math.max(state.lastUpdatedAtMs, nowMs);
         const migratedEnvelope: SaveEnvelope = {
-          schemaVersion: 2,
+          schemaVersion: 3,
           saveId: state.saveId,
           revision: state.revision,
           savedAtMs: nowMs,
@@ -273,47 +290,75 @@ export class GameCoordinator {
         }
         this.pendingSavedEnvelope = migratedEnvelope;
         this.pendingMigratedFrom = null;
+        expectedRevision = state.revision;
         committedMigration = true;
         this.appendEvents([
           {
             type: 'SYSTEM_NOTE',
-            message: 'Migrated save from v1 to v2.',
+            message: `Migrated save from v${fromVersion} to v3.`,
             timestampMs: nowMs,
           },
         ]);
       }
 
-      // P0/P1 Foreground-only policy: partial progress or running encounter loads as paused
-      const needsActivityPause = !committedMigration && state.activity.status === 'running';
-      const needsEncounterPause = state.encounter !== null && state.encounter.status === 'running';
-      if (needsActivityPause || needsEncounterPause) {
-        const pauseCmd: GameCommand = needsEncounterPause
-          ? { type: 'PAUSE_ENCOUNTER', reason: 'lifecycle' }
-          : { type: 'PAUSE_ACTIVITY', reason: 'lifecycle' };
-        const pausedRes = dispatchGameCommand(state, pauseCmd, nowMs);
-        if (!pausedRes.ok) {
-          this.errorMessage = pausedRes.reason;
-          this.publish();
-          return false;
+      // Offline reconciliation (if consent enabled) or P0/P1 foreground pause on reload
+      if (state.offlineConsent) {
+        const rec = reconcileOffline(state, nowMs);
+        if (rec.nextState.revision !== state.revision) {
+          const recEnvelope: SaveEnvelope = {
+            schemaVersion: 3,
+            saveId: rec.nextState.saveId,
+            revision: rec.nextState.revision,
+            savedAtMs: nowMs,
+            state: rec.nextState,
+          };
+          try {
+            await this.storage.commit(recEnvelope, expectedRevision);
+          } catch (error) {
+            this.status = 'storage_error';
+            this.errorMessage = error instanceof Error ? error.message : String(error);
+            this.publish();
+            return false;
+          }
+          state = rec.nextState;
+          this.pendingSavedEnvelope = recEnvelope;
         }
-        const nextEnvelope: SaveEnvelope = {
-          schemaVersion: 2,
-          saveId: pausedRes.nextState.saveId,
-          revision: pausedRes.nextState.revision,
-          savedAtMs: nowMs,
-          state: pausedRes.nextState,
-        };
-        try {
-          await this.storage.commit(nextEnvelope, state.revision);
-        } catch (error) {
-          this.status = 'storage_error';
-          this.errorMessage = error instanceof Error ? error.message : String(error);
-          this.publish();
-          return false;
+        if (rec.summary.clockAnomaly || rec.summary.completedActions > 0 || rec.summary.eligibleMs > 0) {
+          this.offlineSummary = rec.summary;
         }
-        state = pausedRes.nextState;
-        this.pendingSavedEnvelope = nextEnvelope;
-        this.appendEvents(pausedRes.events);
+        this.appendEvents(rec.events);
+      } else {
+        const needsActivityPause = !committedMigration && state.activity.status === 'running';
+        const needsEncounterPause = state.encounter !== null && state.encounter.status === 'running';
+        if (needsActivityPause || needsEncounterPause) {
+          const pauseCmd: GameCommand = needsEncounterPause
+            ? { type: 'PAUSE_ENCOUNTER', reason: 'lifecycle' }
+            : { type: 'PAUSE_ACTIVITY', reason: 'lifecycle' };
+          const pausedRes = dispatchGameCommand(state, pauseCmd, nowMs);
+          if (!pausedRes.ok) {
+            this.errorMessage = pausedRes.reason;
+            this.publish();
+            return false;
+          }
+          const nextEnvelope: SaveEnvelope = {
+            schemaVersion: 3,
+            saveId: pausedRes.nextState.saveId,
+            revision: pausedRes.nextState.revision,
+            savedAtMs: nowMs,
+            state: pausedRes.nextState,
+          };
+          try {
+            await this.storage.commit(nextEnvelope, expectedRevision);
+          } catch (error) {
+            this.status = 'storage_error';
+            this.errorMessage = error instanceof Error ? error.message : String(error);
+            this.publish();
+            return false;
+          }
+          state = pausedRes.nextState;
+          this.pendingSavedEnvelope = nextEnvelope;
+          this.appendEvents(pausedRes.events);
+        }
       }
 
       this.committedState = state;
@@ -348,7 +393,7 @@ export class GameCoordinator {
       }
 
       const envelope: SaveEnvelope = {
-        schemaVersion: 2,
+        schemaVersion: 3,
         saveId: result.nextState.saveId,
         revision: result.nextState.revision,
         savedAtMs: nowMs,
@@ -407,7 +452,7 @@ export class GameCoordinator {
         return;
       }
       const envelope: SaveEnvelope = {
-        schemaVersion: 2,
+        schemaVersion: 3,
         saveId: result.nextState.saveId,
         revision: result.nextState.revision,
         savedAtMs: nowMs,
@@ -453,10 +498,16 @@ export class GameCoordinator {
       const cooldownsActive =
         state.encounter?.status !== 'paused' &&
         Object.values(state.cooldowns).some((cd) => cd > 0);
+      const queueReady =
+        state.activity.status === 'idle' &&
+        state.encounter === null &&
+        state.queue.blockedReason === null &&
+        state.queue.entries.length > 0;
       const needsTick =
         state.activity.status === 'running' ||
         (state.encounter !== null && state.encounter.status === 'running') ||
         cooldownsActive ||
+        queueReady ||
         Object.values(state.nodes).some((n) => n.charges === 0 && n.respawnRemainingMs > 0);
       if (!needsTick) {
         return;

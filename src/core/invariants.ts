@@ -178,6 +178,10 @@ export function assertStateInvariants(state: GameState): void {
   }
   assertNonNegativeInteger(state.activity.elapsedMs, 'activity.elapsedMs');
   assertNonNegativeInteger(state.activity.durationMs, 'activity.durationMs');
+  assertNonNegativeInteger(state.activity.cycleIndex, 'activity.cycleIndex');
+  if (state.activity.repeat !== 'once' && state.activity.repeat !== 'repeat_until_stop') {
+    throw new Error('Invariant violation: activity.repeat is invalid');
+  }
   if (state.activity.status === 'idle') {
     if (
       state.activity.actionId !== null ||
@@ -311,4 +315,73 @@ export function assertStateInvariants(state: GameState): void {
   if (!Array.isArray(state.completedActionIds)) {
     throw new Error('Invariant violation: completedActionIds must be an array');
   }
+
+  // P2 fields
+  if (!state.simulationCursor) {
+    throw new Error('Invariant violation: simulationCursor must exist');
+  }
+  assertNonNegativeInteger(state.simulationCursor.wallMs, 'simulationCursor.wallMs');
+
+  if (typeof state.offlineConsent !== 'boolean') {
+    throw new Error('Invariant violation: offlineConsent must be boolean');
+  }
+
+  if (!state.queue || !Array.isArray(state.queue.entries)) {
+    throw new Error('Invariant violation: queue must exist');
+  }
+  if (typeof state.queue.offlineAllowed !== 'boolean') {
+    throw new Error('Invariant violation: queue.offlineAllowed must be boolean');
+  }
+  if (state.queue.entries.length > RULES.queueMaxEntries) {
+    throw new Error(`Invariant violation: queue cannot exceed ${RULES.queueMaxEntries} entries`);
+  }
+  const seenQueueIds = new Set<string>();
+  for (const entry of state.queue.entries) {
+    if (!entry || typeof entry.entryId !== 'string' || entry.entryId.trim().length === 0) {
+      throw new Error('Invariant violation: queue entryId must be non-empty');
+    }
+    if (seenQueueIds.has(entry.entryId)) {
+      throw new Error(`Invariant violation: duplicate queue entryId "${entry.entryId}"`);
+    }
+    seenQueueIds.add(entry.entryId);
+    if (entry.kind !== 'gather' && entry.kind !== 'craft') {
+      throw new Error(`Invariant violation: invalid queue entry kind "${String(entry.kind)}"`);
+    }
+    if (entry.repeat !== 'once' && entry.repeat !== 'repeat_until_stop') {
+      throw new Error(`Invariant violation: invalid queue entry repeat "${String(entry.repeat)}"`);
+    }
+    if (typeof entry.offlineAllowed !== 'boolean') {
+      throw new Error('Invariant violation: queue entry offlineAllowed must be boolean');
+    }
+    if (entry.kind === 'gather' && !(entry.targetId in CONTENT.nodes)) {
+      throw new Error(`Invariant violation: invalid queue gather target "${String(entry.targetId)}"`);
+    }
+    if (entry.kind === 'craft' && !(entry.targetId in CONTENT.recipes)) {
+      throw new Error(`Invariant violation: invalid queue craft target "${String(entry.targetId)}"`);
+    }
+  }
+
+  if (state.reconciliation !== null) {
+    if (
+      typeof state.reconciliation.id !== 'string' ||
+      state.reconciliation.id.trim().length === 0
+    ) {
+      throw new Error('Invariant violation: reconciliation.id must be non-empty');
+    }
+    assertNonNegativeInteger(state.reconciliation.targetWallMs, 'reconciliation.targetWallMs');
+    assertNonNegativeInteger(state.reconciliation.eligibleEndMs, 'reconciliation.eligibleEndMs');
+    assertNonNegativeInteger(state.reconciliation.processedMs, 'reconciliation.processedMs');
+  }
+
+  if (!state.autoCombat || !state.autoCombat.stopRules) {
+    throw new Error('Invariant violation: autoCombat must exist');
+  }
+  if (
+    typeof state.autoCombat.stopRules.minHpRatio !== 'number' ||
+    state.autoCombat.stopRules.minHpRatio < 0 ||
+    state.autoCombat.stopRules.minHpRatio > 1
+  ) {
+    throw new Error('Invariant violation: autoCombat.stopRules.minHpRatio must be in [0, 1]');
+  }
+  assertNonNegativeInteger(state.autoCombat.killsCompleted, 'autoCombat.killsCompleted');
 }

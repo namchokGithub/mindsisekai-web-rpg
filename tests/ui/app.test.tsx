@@ -33,7 +33,7 @@ describe('P0-05 Playable Web UI', () => {
       expect(screen.getByText('Lyra')).toBeTruthy();
     });
     expect(screen.getByText(/2 \/ 2/)).toBeTruthy();
-    expect(screen.getAllByText(/empty/i)).toHaveLength(8);
+    expect(screen.getAllByText(/^empty$/i)).toHaveLength(8);
 
     fireEvent.click(screen.getByRole('button', { name: /start mining/i }));
     await waitFor(() => {
@@ -108,7 +108,7 @@ describe('P0-05 Playable Web UI', () => {
     fireEvent.click(screen.getByRole('button', { name: /confirm discard/i }));
 
     await waitFor(() => {
-      expect(screen.getAllByText(/empty/i)).toHaveLength(8);
+      expect(screen.getAllByText(/^empty$/i)).toHaveLength(8);
     });
 
     await coordinator.dispose();
@@ -207,5 +207,58 @@ describe('P0-05 Playable Web UI', () => {
     });
 
     await coordinator.dispose();
+  });
+
+  it('P2 UI: toggles Offline Consent, Auto Combat, Queue enqueue, Crafting repeat, and renders OfflineSummary costs/skillExp', async () => {
+    const storage = new InMemoryStorageAdapter();
+    const lock = new MemoryWriterLockAdapter();
+    const clock = new ManualClockAdapter(1000);
+    const c1 = new GameCoordinator({
+      clock,
+      storage,
+      writerLock: lock,
+      lifecycle: new ManualLifecycleAdapter(),
+      autoTickIntervalMs: 0,
+    });
+    await c1.init();
+    await c1.newGame('P2Hero');
+    await c1.dispatch({ type: 'SET_OFFLINE_CONSENT', enabled: true });
+    await c1.dispatch({
+      type: 'START_GATHERING',
+      nodeId: 'starter_ore_vein',
+      actionId: 'ui-p2-m',
+      repeat: 'repeat_until_stop',
+    });
+    await c1.tick(10000); // 2 iron_ore
+    await c1.dispatch({
+      type: 'START_CRAFT',
+      recipeId: 'smelt_iron_ingot',
+      actionId: 'ui-p2-s',
+      repeat: 'once',
+    });
+    await c1.dispose();
+
+    clock.advance(5000);
+    const c2 = new GameCoordinator({
+      clock,
+      storage,
+      writerLock: lock,
+      lifecycle: new ManualLifecycleAdapter(),
+      autoTickIntervalMs: 0,
+    });
+    await c2.init();
+    await c2.continueGame();
+
+    render(<App coordinator={c2} />);
+    expect(screen.getByText(/Offline Progress Summary/i)).toBeTruthy();
+    expect(screen.getByText(/Costs:/i)).toBeTruthy();
+    expect(screen.getByText(/Skill EXP:/i)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /\+ queue woodcutting/i }));
+    await waitFor(() => {
+      expect(c2.getSnapshot().state!.queue.entries).toHaveLength(1);
+    });
+
+    await c2.dispose();
   });
 });

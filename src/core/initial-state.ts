@@ -68,6 +68,8 @@ export function createInitialGameState(input: CreateInitialGameStateInput): Game
       kind: null,
       targetId: null,
       actionId: null,
+      repeat: 'once',
+      cycleIndex: 0,
       elapsedMs: 0,
       durationMs: 0,
       lastStopReason: null,
@@ -82,5 +84,23 @@ export function createInitialGameState(input: CreateInitialGameStateInput): Game
     rng: createRngState(seed),
     nextInstanceSeq: 1,
     completedActionIds: [],
+    simulationCursor: { wallMs: nowMs },
+    offlineConsent: false,
+    queue: {
+      entries: [],
+      offlineAllowed: false,
+      blockedReason: null,
+    },
+    autoCombat: {
+      enabled: false,
+      stopRules: {
+        minHpRatio: RULES.defaultAutoCombatStopHpRatio,
+        stopOnPendingLoot: true,
+        killGoal: null,
+      },
+      killsCompleted: 0,
+      lastStopReason: null,
+    },
+    reconciliation: null,
   };
 }

@@ -3,7 +3,7 @@ import { applyItemDelta, canApplyItemDelta, countItem } from './inventory';
 import { computeActionDurationMs } from './modifiers';
 import { applyExpGain, CHARACTER_THRESHOLDS, PROFICIENCY_THRESHOLDS } from './progression';
 import { assertCanStartRewardActivity, reject } from './requirements';
-import type { DomainEvent, EquipmentInstance, GameState } from './types';
+import type { DomainEvent, EquipmentInstance, GameState, RepeatMode } from './types';
 
 function hasAllInputs(draft: GameState, recipeId: RecipeId): boolean {
   const def = CONTENT.recipes[recipeId];
@@ -33,13 +33,18 @@ export function startCraft(
   draft: GameState,
   recipeId: RecipeId,
   actionId: string,
-  nowMs: number
+  nowMs: number,
+  repeat: RepeatMode = 'once'
 ): DomainEvent[] {
   const trimmedId = actionId.trim();
   if (trimmedId.length === 0) {
     reject('requirement_not_met', 'actionId must be a non-empty string');
   }
-  if (draft.completedActionIds.includes(trimmedId)) {
+  const firstCycleId = repeat === 'repeat_until_stop' ? `${trimmedId}:0` : trimmedId;
+  if (
+    draft.completedActionIds.includes(trimmedId) ||
+    draft.completedActionIds.includes(firstCycleId)
+  ) {
     reject('duplicate_action', `actionId "${trimmedId}" was already completed`);
   }
 
@@ -62,6 +67,8 @@ export function startCraft(
     kind: 'craft',
     targetId: recipeId,
     actionId: trimmedId,
+    repeat,
+    cycleIndex: 0,
     elapsedMs: 0,
     durationMs,
     lastStopReason: null,
@@ -80,7 +87,9 @@ export function startCraft(
 }
 
 export function completeCraft(draft: GameState, nowMs: number): DomainEvent[] {
-  const actionId = draft.activity.actionId!;
+  const baseActionId = draft.activity.actionId!;
+  const isRepeat = draft.activity.repeat === 'repeat_until_stop';
+  const actionId = isRepeat ? `${baseActionId}:${draft.activity.cycleIndex}` : baseActionId;
   const recipeId = draft.activity.targetId as RecipeId;
   const def = CONTENT.recipes[recipeId];
 
@@ -94,6 +103,8 @@ export function completeCraft(draft: GameState, nowMs: number): DomainEvent[] {
       kind: null,
       targetId: null,
       actionId: null,
+      repeat: 'once',
+      cycleIndex: 0,
       elapsedMs: 0,
       durationMs: 0,
       lastStopReason: 'missing_inputs',
@@ -114,6 +125,8 @@ export function completeCraft(draft: GameState, nowMs: number): DomainEvent[] {
       kind: null,
       targetId: null,
       actionId: null,
+      repeat: 'once',
+      cycleIndex: 0,
       elapsedMs: 0,
       durationMs: 0,
       lastStopReason: 'inventory_full',
@@ -153,6 +166,8 @@ export function completeCraft(draft: GameState, nowMs: number): DomainEvent[] {
     kind: null,
     targetId: null,
     actionId: null,
+    repeat: 'once',
+    cycleIndex: 0,
     elapsedMs: 0,
     durationMs: 0,
     lastStopReason: 'completed',

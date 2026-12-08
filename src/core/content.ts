@@ -116,7 +116,7 @@ function deepFreeze<T>(obj: T): T {
 }
 
 export const RULES = deepFreeze({
-  schemaVersion: 2 as const,
+  schemaVersion: 3 as const,
   originId: 'wanderer',
   originName: 'Wanderer (Fixed Origin)',
   inventorySlotCount: 8,
@@ -132,6 +132,11 @@ export const RULES = deepFreeze({
   defeatRecoverRatio: 0.5,
   nodeChargeCost: 1,
   levelCap: 10,
+  offlineCapMs: 8 * 60 * 60 * 1000,
+  checkpointCadenceMs: 1000,
+  queueMaxEntries: 5,
+  autoCombatGuardHpRatio: 0.4,
+  defaultAutoCombatStopHpRatio: 0.25,
 });
 
 export const CONTENT = deepFreeze({

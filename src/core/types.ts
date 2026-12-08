@@ -38,6 +38,7 @@ export interface NodeState {
 
 export type ActivityStatus = 'idle' | 'running' | 'paused';
 export type ActivityKind = 'gather' | 'craft';
+export type RepeatMode = 'once' | 'repeat_until_stop';
 
 export type StopReason =
   | 'completed'
@@ -53,6 +54,8 @@ export interface ActivitySessionState {
   kind: ActivityKind | null;
   targetId: NodeId | RecipeId | null;
   actionId: string | null;
+  repeat: RepeatMode;
+  cycleIndex: number;
   elapsedMs: number;
   durationMs: number;
   lastStopReason: StopReason | null;
@@ -81,6 +84,57 @@ export interface EncounterState {
   guardedRemainingMs: number;
 }
 
+export interface AutoCombatStopRules {
+  minHpRatio: number;
+  stopOnPendingLoot: boolean;
+  killGoal: number | null;
+}
+
+export interface AutoCombatState {
+  enabled: boolean;
+  stopRules: AutoCombatStopRules;
+  killsCompleted: number;
+  lastStopReason: string | null;
+}
+
+export interface QueueEntry {
+  entryId: string;
+  kind: ActivityKind;
+  targetId: NodeId | RecipeId;
+  repeat: RepeatMode;
+  offlineAllowed: boolean;
+}
+
+export interface ActivityQueueState {
+  entries: QueueEntry[];
+  offlineAllowed: boolean;
+  blockedReason: StopReason | null;
+}
+
+export interface SimulationCursor {
+  wallMs: number;
+}
+
+export interface ReconciliationCheckpoint {
+  id: string;
+  targetWallMs: number;
+  eligibleEndMs: number;
+  processedMs: number;
+}
+
+export interface OfflineSummary {
+  rawElapsedMs: number;
+  eligibleMs: number;
+  excludedMs: number;
+  clockAnomaly: boolean;
+  completedActions: number;
+  itemsGained: ItemQty[];
+  itemsConsumed: ItemQty[];
+  characterExp: number;
+  skillExp: Partial<Record<SkillTrack, number>>;
+  stopReason: StopReason | null;
+}
+
 export interface CharacterState {
   name: string;
   originId: string;
@@ -90,7 +144,7 @@ export interface CharacterState {
 }
 
 export interface GameState {
-  schemaVersion: 2;
+  schemaVersion: 3;
   saveId: string;
   revision: number;
   createdAtMs: number;
@@ -107,17 +161,22 @@ export interface GameState {
   rng: RngState;
   nextInstanceSeq: number;
   completedActionIds: string[];
+  simulationCursor: SimulationCursor;
+  offlineConsent: boolean;
+  queue: ActivityQueueState;
+  autoCombat: AutoCombatState;
+  reconciliation: ReconciliationCheckpoint | null;
 }
 
 export interface SaveEnvelope {
-  schemaVersion: 2;
+  schemaVersion: 3;
   saveId: string;
   revision: number;
   savedAtMs: number;
   state: GameState;
 }
 
-// Legacy P0 (schemaVersion: 1) shapes kept strictly for deterministic v1 -> v2 migration
+// Legacy P0 (schemaVersion: 1) & P1 (schemaVersion: 2) shapes kept strictly for deterministic migration
 export interface InventorySlotV1 {
   itemId: string;
   quantity: number;
@@ -166,9 +225,46 @@ export interface SaveEnvelopeV1 {
   state: GameStateV1;
 }
 
+export interface GameStateV2 {
+  schemaVersion: 2;
+  saveId: string;
+  revision: number;
+  createdAtMs: number;
+  lastUpdatedAtMs: number;
+  character: CharacterState;
+  skills: Record<SkillTrack, ExpTrack>;
+  inventory: InventoryState;
+  equipment: Record<EquipSlot, EquipmentInstance | null>;
+  nodes: Record<NodeId, NodeState>;
+  activity: {
+    status: ActivityStatus;
+    kind: ActivityKind | null;
+    targetId: NodeId | RecipeId | null;
+    actionId: string | null;
+    elapsedMs: number;
+    durationMs: number;
+    lastStopReason: StopReason | null;
+  };
+  encounter: EncounterState | null;
+  cooldowns: Record<CombatSkillId, number>;
+  pendingLoot: PendingLootBundle | null;
+  rng: RngState;
+  nextInstanceSeq: number;
+  completedActionIds: string[];
+}
+
+export interface SaveEnvelopeV2 {
+  schemaVersion: 2;
+  saveId: string;
+  revision: number;
+  savedAtMs: number;
+  state: GameStateV2;
+}
+
 export type GameCommand =
-  | { type: 'START_GATHERING'; nodeId: NodeId; actionId: string }
-  | { type: 'START_CRAFT'; recipeId: RecipeId; actionId: string }
+  | { type: 'START_GATHERING'; nodeId: NodeId; actionId: string; repeat?: RepeatMode }
+  | { type: 'START_CRAFT'; recipeId: RecipeId; actionId: string; repeat?: RepeatMode }
+  | { type: 'SET_ACTIVITY_REPEAT'; repeat: RepeatMode }
   | { type: 'PAUSE_ACTIVITY'; reason?: 'user' | 'lifecycle' }
   | { type: 'RESUME_ACTIVITY' }
   | { type: 'STOP_ACTIVITY' }
@@ -180,11 +276,25 @@ export type GameCommand =
   | { type: 'PAUSE_ENCOUNTER'; reason?: 'user' | 'lifecycle' }
   | { type: 'RESUME_ENCOUNTER' }
   | { type: 'RETREAT' }
+  | { type: 'SET_AUTO_COMBAT'; enabled: boolean; stopRules?: Partial<AutoCombatStopRules> }
   | { type: 'CLAIM_PENDING_LOOT'; entryId?: string }
   | { type: 'DISCARD_PENDING_LOOT' }
+  | {
+      type: 'ENQUEUE_ACTIVITY';
+      entryId: string;
+      kind: ActivityKind;
+      targetId: NodeId | RecipeId;
+      repeat?: RepeatMode;
+      offlineAllowed?: boolean;
+    }
+  | { type: 'REMOVE_QUEUE_ENTRY'; entryId: string }
+  | { type: 'SKIP_QUEUE_HEAD' }
+  | { type: 'RESUME_QUEUE' }
+  | { type: 'SET_QUEUE_OFFLINE_ALLOWED'; allowed: boolean }
+  | { type: 'SET_OFFLINE_CONSENT'; enabled: boolean }
   | { type: 'TICK'; deltaMs: number }
   // P0 command aliases (Plan Decision A9)
-  | { type: 'START_MINING'; actionId: string }
+  | { type: 'START_MINING'; actionId: string; repeat?: RepeatMode }
   | { type: 'PAUSE_MINING'; reason?: 'user' | 'lifecycle' }
   | { type: 'RESUME_MINING' }
   | { type: 'STOP_MINING' };
@@ -256,6 +366,8 @@ export type DomainEvent =
     }
   | { type: 'PENDING_LOOT_CLAIMED'; entryIds: string[]; timestampMs: number }
   | { type: 'PENDING_LOOT_DISCARDED'; entryIds: string[]; timestampMs: number }
+  | { type: 'QUEUE_UPDATED'; length: number; blockedReason: StopReason | null; timestampMs: number }
+  | { type: 'AUTO_COMBAT_STOPPED'; reason: string; timestampMs: number }
   | { type: 'SYSTEM_NOTE'; message: string; timestampMs: number };
 
 export type TransactionResult =

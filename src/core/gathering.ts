@@ -3,7 +3,7 @@ import { applyItemDelta, canApplyItemDelta } from './inventory';
 import { computeActionDurationMs, computeCharacterStats } from './modifiers';
 import { applyExpGain, CHARACTER_THRESHOLDS, PROFICIENCY_THRESHOLDS } from './progression';
 import { assertCanStartRewardActivity, reject } from './requirements';
-import type { DomainEvent, GameState } from './types';
+import type { DomainEvent, GameState, RepeatMode } from './types';
 
 function getEquippedItemIds(state: GameState): ItemId[] {
   const ids: ItemId[] = [];
@@ -17,13 +17,18 @@ export function startGathering(
   draft: GameState,
   nodeId: NodeId,
   actionId: string,
-  nowMs: number
+  nowMs: number,
+  repeat: RepeatMode = 'once'
 ): DomainEvent[] {
   const trimmedId = actionId.trim();
   if (trimmedId.length === 0) {
     reject('requirement_not_met', 'actionId must be a non-empty string');
   }
-  if (draft.completedActionIds.includes(trimmedId)) {
+  const firstCycleId = repeat === 'repeat_until_stop' ? `${trimmedId}:0` : trimmedId;
+  if (
+    draft.completedActionIds.includes(trimmedId) ||
+    draft.completedActionIds.includes(firstCycleId)
+  ) {
     reject('duplicate_action', `actionId "${trimmedId}" was already completed`);
   }
 
@@ -50,6 +55,8 @@ export function startGathering(
     kind: 'gather',
     targetId: nodeId,
     actionId: trimmedId,
+    repeat,
+    cycleIndex: 0,
     elapsedMs: 0,
     durationMs,
     lastStopReason: null,
@@ -82,7 +89,9 @@ export function revalidateGathering(draft: GameState, nodeId: NodeId): void {
 }
 
 export function completeGathering(draft: GameState, nowMs: number): DomainEvent[] {
-  const actionId = draft.activity.actionId!;
+  const baseActionId = draft.activity.actionId!;
+  const isRepeat = draft.activity.repeat === 'repeat_until_stop';
+  const actionId = isRepeat ? `${baseActionId}:${draft.activity.cycleIndex}` : baseActionId;
   const nodeId = draft.activity.targetId as NodeId;
   const def = CONTENT.nodes[nodeId];
   const node = draft.nodes[nodeId];
@@ -97,6 +106,8 @@ export function completeGathering(draft: GameState, nowMs: number): DomainEvent[
       kind: null,
       targetId: null,
       actionId: null,
+      repeat: 'once',
+      cycleIndex: 0,
       elapsedMs: 0,
       durationMs: 0,
       lastStopReason: 'node_depleted',
@@ -117,6 +128,8 @@ export function completeGathering(draft: GameState, nowMs: number): DomainEvent[
       kind: null,
       targetId: null,
       actionId: null,
+      repeat: 'once',
+      cycleIndex: 0,
       elapsedMs: 0,
       durationMs: 0,
       lastStopReason: 'inventory_full',
@@ -146,6 +159,8 @@ export function completeGathering(draft: GameState, nowMs: number): DomainEvent[
     kind: null,
     targetId: null,
     actionId: null,
+    repeat: 'once',
+    cycleIndex: 0,
     elapsedMs: 0,
     durationMs: 0,
     lastStopReason: 'completed',

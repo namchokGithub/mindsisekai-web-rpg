@@ -1,3 +1,4 @@
+import { chooseAutoCombatSkill } from './auto-combat';
 import { computeDamage } from './combat-math';
 import { CONTENT, RULES, type CombatSkillId, type EnemyId, type ItemQty } from './content';
 import { currentStats } from './equipment';
@@ -151,6 +152,30 @@ export function endEncounter(
     for (const newLevel of combatLevelUps) {
       events.push({ type: 'LEVEL_UP', track: 'combat', newLevel, timestampMs: nowMs });
     }
+
+    if (draft.autoCombat.enabled) {
+      draft.autoCombat.killsCompleted += 1;
+      if (draft.autoCombat.stopRules.stopOnPendingLoot && draft.pendingLoot !== null) {
+        draft.autoCombat.enabled = false;
+        draft.autoCombat.lastStopReason = 'pending_loot_unclaimed';
+        events.push({
+          type: 'AUTO_COMBAT_STOPPED',
+          reason: 'pending_loot_unclaimed',
+          timestampMs: nowMs,
+        });
+      } else if (
+        draft.autoCombat.stopRules.killGoal !== null &&
+        draft.autoCombat.killsCompleted >= draft.autoCombat.stopRules.killGoal
+      ) {
+        draft.autoCombat.enabled = false;
+        draft.autoCombat.lastStopReason = 'kill_goal_reached';
+        events.push({
+          type: 'AUTO_COMBAT_STOPPED',
+          reason: 'kill_goal_reached',
+          timestampMs: nowMs,
+        });
+      }
+    }
     return events;
   }
 
@@ -223,17 +248,36 @@ export function resumeEncounter(draft: GameState, nowMs: number): DomainEvent[] 
   ];
 }
 
-export function tickCombat(draft: GameState, deltaMs: number, nowMs: number): DomainEvent[] {
+export function tickCombat(
+  draft: GameState,
+  deltaMs: number,
+  nowMs: number,
+  options?: { allowAutoCombat?: boolean }
+): DomainEvent[] {
   if (draft.encounter?.status === 'paused') {
     // Paused encounter freezes both encounter timers and player cooldowns
     return [];
   }
 
+  const allowAutoCombat = options?.allowAutoCombat ?? true;
   const events: DomainEvent[] = [];
   let remaining = deltaMs;
 
   while (remaining > 0 && draft.encounter && draft.encounter.status === 'running') {
     const enc = draft.encounter;
+
+    if (allowAutoCombat && draft.autoCombat.enabled && enc.playerAction === null) {
+      const stats = currentStats(draft);
+      const hpRatio = draft.character.currentHp / stats.maxHp;
+      if (hpRatio < draft.autoCombat.stopRules.minHpRatio) {
+        draft.autoCombat.enabled = false;
+        draft.autoCombat.lastStopReason = 'low_hp';
+        events.push({ type: 'AUTO_COMBAT_STOPPED', reason: 'low_hp', timestampMs: nowMs });
+      } else {
+        const chosen = chooseAutoCombatSkill(draft);
+        events.push(...useCombatSkill(draft, chosen, nowMs));
+      }
+    }
     const playerRem = enc.playerAction ? enc.playerAction.remainingMs : Number.POSITIVE_INFINITY;
     const enemyRem = enc.enemyAction.remainingMs;
     const guardRem = enc.guardedRemainingMs > 0 ? enc.guardedRemainingMs : Number.POSITIVE_INFINITY;

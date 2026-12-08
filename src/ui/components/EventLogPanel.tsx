@@ -43,6 +43,10 @@ function formatEvent(event: DomainEvent): string {
       return `Claimed ${event.entryIds.length} pending loot entry(s)`;
     case 'PENDING_LOOT_DISCARDED':
       return `Discarded ${event.entryIds.length} pending loot entry(s)`;
+    case 'QUEUE_UPDATED':
+      return `Queue updated (${event.length} queued${event.blockedReason ? `, blocked: ${event.blockedReason}` : ''})`;
+    case 'AUTO_COMBAT_STOPPED':
+      return `Auto combat stopped (${event.reason})`;
     case 'SYSTEM_NOTE':
       return event.message;
   }

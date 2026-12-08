@@ -60,6 +60,8 @@ describe('P0-02 Core Execution', () => {
       kind: 'gather',
       targetId: 'smelt_iron_ingot', // recipe id on a gather activity!
       actionId: 'a1',
+      repeat: 'once',
+      cycleIndex: 0,
       elapsedMs: 0,
       durationMs: 5000,
       lastStopReason: null,

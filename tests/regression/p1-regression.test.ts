@@ -48,7 +48,7 @@ describe('P1 Vertical Slice Regression Suite (V01–V20)', () => {
     await coord.init();
     expect(await coord.newGame('Kael')).toBe(true);
     const s = coord.getSnapshot().state!;
-    expect(s.schemaVersion).toBe(2);
+    expect(s.schemaVersion).toBe(3);
     expect(s.inventory.slots).toHaveLength(8);
     expect(s.character.currentHp).toBe(50);
     expect(s.character.level).toBe(1);
@@ -466,7 +466,7 @@ describe('P1 Vertical Slice Regression Suite (V01–V20)', () => {
     await coord.init();
     expect(await coord.continueGame()).toBe(true);
     const s = coord.getSnapshot().state!;
-    expect(s.schemaVersion).toBe(2);
+    expect(s.schemaVersion).toBe(3);
     expect(s.character.level).toBe(2);
     expect(s.character.exp).toBe(10);
     expect(s.inventory.slots[0]).toEqual({ kind: 'stack', itemId: 'iron_ore', quantity: 5 });

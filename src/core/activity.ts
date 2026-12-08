@@ -1,10 +1,30 @@
-import type { NodeId } from './content';
+import { CONTENT, type NodeId, type RecipeId } from './content';
+import { currentStats } from './equipment';
 import { completeGathering, revalidateGathering } from './gathering';
-import { reject } from './requirements';
-import type { DomainEvent, GameState } from './types';
+import { computeActionDurationMs } from './modifiers';
+import { explainStartBlock, reject } from './requirements';
+import type { DomainEvent, GameState, RepeatMode, StopReason } from './types';
 
 export type CompleteCraftHook = (draft: GameState, nowMs: number) => DomainEvent[];
 export type RevalidateCraftHook = (draft: GameState) => void;
+
+export function setActivityRepeat(
+  draft: GameState,
+  repeat: RepeatMode,
+  nowMs: number
+): DomainEvent[] {
+  if (draft.activity.status === 'idle') {
+    reject('requirement_not_met', 'cannot toggle repeat when no activity is active or paused');
+  }
+  draft.activity.repeat = repeat;
+  return [
+    {
+      type: 'SYSTEM_NOTE',
+      message: `Activity repeat set to ${repeat}`,
+      timestampMs: nowMs,
+    },
+  ];
+}
 
 export function pauseActivity(
   draft: GameState,
@@ -67,6 +87,8 @@ export function stopActivity(draft: GameState, nowMs: number): DomainEvent[] {
     kind: null,
     targetId: null,
     actionId: null,
+    repeat: 'once',
+    cycleIndex: 0,
     elapsedMs: 0,
     durationMs: 0,
     lastStopReason: 'user_stopped',
@@ -81,27 +103,94 @@ export function stopActivity(draft: GameState, nowMs: number): DomainEvent[] {
   ];
 }
 
+function mapBlockToStopReason(code: string | null): StopReason | null {
+  if (
+    code === 'node_depleted' ||
+    code === 'inventory_full' ||
+    code === 'missing_inputs' ||
+    code === 'pending_loot_unclaimed'
+  ) {
+    return code;
+  }
+  return null;
+}
+
 export function tickActivity(
   draft: GameState,
   deltaMs: number,
   nowMs: number,
   completeCraft?: CompleteCraftHook
 ): DomainEvent[] {
-  if (draft.activity.status !== 'running' || draft.activity.actionId === null) {
-    return [];
+  const events: DomainEvent[] = [];
+  let remaining = deltaMs;
+
+  while (remaining > 0 && draft.activity.status === 'running' && draft.activity.actionId !== null) {
+    const needed = Math.max(0, draft.activity.durationMs - draft.activity.elapsedMs);
+    if (remaining < needed) {
+      draft.activity.elapsedMs += remaining;
+      remaining = 0;
+      break;
+    }
+
+    remaining -= needed;
+    draft.activity.elapsedMs = draft.activity.durationMs;
+
+    const wasRepeat = draft.activity.repeat === 'repeat_until_stop';
+    const sessionActionId = draft.activity.actionId;
+    const kind = draft.activity.kind;
+    const targetId = draft.activity.targetId;
+    const nextCycleIndex = draft.activity.cycleIndex + 1;
+
+    if (kind === 'gather') {
+      events.push(...completeGathering(draft, nowMs));
+    } else if (kind === 'craft' && completeCraft) {
+      events.push(...completeCraft(draft, nowMs));
+    } else {
+      break;
+    }
+
+    if (!wasRepeat || draft.activity.lastStopReason !== 'completed' || !kind || !targetId) {
+      break;
+    }
+
+    // Check if the next repeat cycle is eligible (D6: Stop on depleted/full/missing inputs)
+    const block =
+      kind === 'gather'
+        ? explainStartBlock(draft, { kind: 'gather', nodeId: targetId as NodeId })
+        : explainStartBlock(draft, { kind: 'craft', recipeId: targetId as RecipeId });
+
+    if (block !== null) {
+      const stopReason = mapBlockToStopReason(block) ?? 'completed';
+      draft.activity.lastStopReason = stopReason;
+      events.push({
+        type: 'ACTIVITY_STOPPED',
+        actionId: `${sessionActionId}:${nextCycleIndex}`,
+        reason: stopReason,
+        timestampMs: nowMs,
+      });
+      break;
+    }
+
+    const durationMs =
+      kind === 'gather'
+        ? computeActionDurationMs(
+            CONTENT.nodes[targetId as NodeId].baseDurationMs,
+            currentStats(draft)[CONTENT.nodes[targetId as NodeId].speedStat]
+          )
+        : computeActionDurationMs(CONTENT.recipes[targetId as RecipeId].baseDurationMs, 1);
+
+    draft.activity = {
+      status: 'running',
+      kind,
+      targetId,
+      actionId: sessionActionId,
+      repeat: 'repeat_until_stop',
+      cycleIndex: nextCycleIndex,
+      elapsedMs: 0,
+      durationMs,
+      lastStopReason: null,
+    };
   }
 
-  const nextElapsed = draft.activity.elapsedMs + deltaMs;
-  if (nextElapsed < draft.activity.durationMs) {
-    draft.activity.elapsedMs = nextElapsed;
-    return [];
-  }
-
-  if (draft.activity.kind === 'gather') {
-    return completeGathering(draft, nowMs);
-  }
-  if (draft.activity.kind === 'craft' && completeCraft) {
-    return completeCraft(draft, nowMs);
-  }
-  return [];
+  return events;
 }
