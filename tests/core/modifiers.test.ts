@@ -10,6 +10,8 @@ describe('P1 Task 3: Modifier Engine, Stats, Duration & Damage Math', () => {
       armor: 2,
       miningSpeed: 1,
       woodcuttingSpeed: 1,
+      fishingSpeed: 1,
+      productionSpeed: 1,
     });
     expect(computeCharacterStats(3, ['iron_sword']).attack).toBe(18);
   });

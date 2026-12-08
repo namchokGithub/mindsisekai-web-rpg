@@ -59,6 +59,9 @@ export function applyItemDelta(
         kind: 'equipment',
         itemId: entry.itemId,
         instanceId: entry.instanceId,
+        rarity: entry.rarity,
+        affixId: entry.affixId,
+        enhancementLevel: entry.enhancementLevel,
       };
       continue;
     }

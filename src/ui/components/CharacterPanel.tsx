@@ -1,4 +1,4 @@
-import { RULES } from '../../core/content';
+import { CONTENT } from '../../core/content';
 import { currentStats } from '../../core/equipment';
 import {
   CHARACTER_THRESHOLDS,
@@ -27,8 +27,11 @@ export function CharacterPanel({ state }: CharacterPanelProps) {
           <dd>{state.character.name}</dd>
         </div>
         <div>
-          <dt>Origin</dt>
-          <dd>{RULES.originName}</dd>
+          <dt>Origin / Class</dt>
+          <dd>
+            {CONTENT.origins[state.character.originId]?.name ?? state.character.originId} ·{' '}
+            {CONTENT.classes[state.character.classId]?.name ?? state.character.classId}
+          </dd>
         </div>
         <div>
           <dt>HP</dt>

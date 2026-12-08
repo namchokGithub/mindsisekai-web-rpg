@@ -2,7 +2,7 @@ import type { ClockAdapter } from '../adapters/clock';
 import type { LifecycleAdapter } from '../adapters/lifecycle';
 import type { StorageAdapter } from '../adapters/storage';
 import type { WriterLockAdapter, WriterLockHandle } from '../adapters/writer-lock';
-import { RULES } from '../core/content';
+import { RULES, type OriginId } from '../core/content';
 import { dispatchGameCommand } from '../core/dispatch';
 import { createInitialGameState } from '../core/initial-state';
 import { reconcileOffline } from '../core/reconciliation';
@@ -55,7 +55,7 @@ export class GameCoordinator {
   private status: CoordinatorStatus = 'loading';
   private committedState: GameState | null = null;
   private pendingSavedEnvelope: SaveEnvelope | null = null;
-  private pendingMigratedFrom: 1 | 2 | null = null;
+  private pendingMigratedFrom: 1 | 2 | 3 | null = null;
   private events: DomainEvent[] = [];
   private recoveredFromBackup = false;
   private offlineSummary: OfflineSummary | null = null;
@@ -132,7 +132,7 @@ export class GameCoordinator {
     };
   }
 
-  nextActionId(prefix: 'gather' | 'craft' | 'enc' = 'gather'): string {
+  nextActionId(prefix: 'gather' | 'craft' | 'enc' | 'harvest' = 'gather'): string {
     this.actionCounter += 1;
     const suffix =
       typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -196,7 +196,7 @@ export class GameCoordinator {
     });
   }
 
-  async newGame(characterName: string): Promise<boolean> {
+  async newGame(characterName: string, originId?: OriginId): Promise<boolean> {
     return this.enqueue(async () => {
       if (this.status !== 'menu') {
         return false;
@@ -214,6 +214,7 @@ export class GameCoordinator {
           saveId,
           nowMs,
           rngSeed: this.rngSeedSource(),
+          originId,
         });
       } catch (error) {
         this.errorMessage = error instanceof Error ? error.message : String(error);
@@ -222,7 +223,7 @@ export class GameCoordinator {
       }
 
       const envelope: SaveEnvelope = {
-        schemaVersion: 3,
+        schemaVersion: 4,
         saveId: initialState.saveId,
         revision: initialState.revision,
         savedAtMs: nowMs,
@@ -274,7 +275,7 @@ export class GameCoordinator {
         state.revision += 1;
         state.lastUpdatedAtMs = Math.max(state.lastUpdatedAtMs, nowMs);
         const migratedEnvelope: SaveEnvelope = {
-          schemaVersion: 3,
+          schemaVersion: 4,
           saveId: state.saveId,
           revision: state.revision,
           savedAtMs: nowMs,
@@ -295,7 +296,7 @@ export class GameCoordinator {
         this.appendEvents([
           {
             type: 'SYSTEM_NOTE',
-            message: `Migrated save from v${fromVersion} to v3.`,
+            message: `Migrated save from v${fromVersion} to v4.`,
             timestampMs: nowMs,
           },
         ]);
@@ -306,7 +307,7 @@ export class GameCoordinator {
         const rec = reconcileOffline(state, nowMs);
         if (rec.nextState.revision !== state.revision) {
           const recEnvelope: SaveEnvelope = {
-            schemaVersion: 3,
+            schemaVersion: 4,
             saveId: rec.nextState.saveId,
             revision: rec.nextState.revision,
             savedAtMs: nowMs,
@@ -341,7 +342,7 @@ export class GameCoordinator {
             return false;
           }
           const nextEnvelope: SaveEnvelope = {
-            schemaVersion: 3,
+            schemaVersion: 4,
             saveId: pausedRes.nextState.saveId,
             revision: pausedRes.nextState.revision,
             savedAtMs: nowMs,
@@ -393,7 +394,7 @@ export class GameCoordinator {
       }
 
       const envelope: SaveEnvelope = {
-        schemaVersion: 3,
+        schemaVersion: 4,
         saveId: result.nextState.saveId,
         revision: result.nextState.revision,
         savedAtMs: nowMs,
@@ -452,7 +453,7 @@ export class GameCoordinator {
         return;
       }
       const envelope: SaveEnvelope = {
-        schemaVersion: 3,
+        schemaVersion: 4,
         saveId: result.nextState.saveId,
         revision: result.nextState.revision,
         savedAtMs: nowMs,
@@ -503,11 +504,13 @@ export class GameCoordinator {
         state.encounter === null &&
         state.queue.blockedReason === null &&
         state.queue.entries.length > 0;
+      const plotsGrowing = state.home.plots.some((p) => p.status === 'growing');
       const needsTick =
         state.activity.status === 'running' ||
         (state.encounter !== null && state.encounter.status === 'running') ||
         cooldownsActive ||
         queueReady ||
+        plotsGrowing ||
         Object.values(state.nodes).some((n) => n.charges === 0 && n.respawnRemainingMs > 0);
       if (!needsTick) {
         return;

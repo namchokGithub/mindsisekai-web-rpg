@@ -7,7 +7,7 @@ export type LoadResult =
       status: 'ok';
       envelope: SaveEnvelope;
       recoveredFromBackup: boolean;
-      migratedFrom: 1 | 2 | null;
+      migratedFrom: 1 | 2 | 3 | null;
     }
   | { status: 'corrupted'; reason: string };
 
@@ -21,7 +21,7 @@ const STORE_NAME = 'saves';
 const CURRENT_KEY = 'current';
 const BACKUP_KEY = 'backup';
 
-function isValidV3Envelope(value: unknown): value is SaveEnvelope {
+function isValidCurrentEnvelope(value: unknown): value is SaveEnvelope {
   const parsed = parseSaveEnvelope(value);
   return parsed !== null && parsed.migratedFrom === null;
 }
@@ -111,7 +111,7 @@ export class IndexedDbStorageAdapter implements StorageAdapter {
   }
 
   async commit(envelope: SaveEnvelope, expectedRevision: number | null): Promise<void> {
-    if (!isValidV3Envelope(envelope)) {
+    if (!isValidCurrentEnvelope(envelope)) {
       throw new Error('Invalid SaveEnvelope cannot be committed');
     }
 
@@ -249,7 +249,7 @@ export class InMemoryStorageAdapter implements StorageAdapter {
       this.failNextCommitMessage = null;
       throw new Error(msg);
     }
-    if (!isValidV3Envelope(envelope)) {
+    if (!isValidCurrentEnvelope(envelope)) {
       throw new Error('Invalid SaveEnvelope cannot be committed');
     }
 

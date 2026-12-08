@@ -12,7 +12,7 @@ interface GatheringPanelProps {
   onStop: () => void;
 }
 
-const NODE_IDS: readonly NodeId[] = ['starter_ore_vein', 'starter_oak_tree'];
+const NODE_IDS: readonly NodeId[] = ['starter_ore_vein', 'starter_oak_tree', 'starter_pond'];
 
 export function GatheringPanel({
   state,
@@ -36,7 +36,12 @@ export function GatheringPanel({
         const def = CONTENT.nodes[nodeId];
         const node = state.nodes[nodeId];
         const blockReason = explainStartBlock(state, { kind: 'gather', nodeId });
-        const startLabel = nodeId === 'starter_ore_vein' ? 'Start Mining' : 'Start Woodcutting';
+        const startLabel =
+          nodeId === 'starter_ore_vein'
+            ? 'Start Mining'
+            : nodeId === 'starter_oak_tree'
+              ? 'Start Woodcutting'
+              : 'Start Fishing';
 
         return (
           <div key={nodeId} className="subcard">

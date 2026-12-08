@@ -1,5 +1,6 @@
 import { tickActivity } from './activity';
 import { tickCombat } from './combat';
+import { tickWorldTimeAndPlots } from './farming';
 import { tickNodeRespawns } from './gathering';
 import { completeCraft } from './production';
 import { tryStartQueueHead } from './queue';
@@ -54,7 +55,8 @@ export function advanceSimulation(
       break;
     }
 
-    // 1. World node respawns for this boundary step
+    // 1. World time, autonomous farm plots, and node respawns for this boundary step
+    events.push(...tickWorldTimeAndPlots(draft, step, nowMs));
     events.push(...tickNodeRespawns(draft, step, nowMs));
 
     // 2. Encounter / cooldowns (offline combat is never simulated)

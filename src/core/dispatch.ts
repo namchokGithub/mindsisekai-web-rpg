@@ -1,5 +1,6 @@
 import { pauseActivity, resumeActivity, setActivityRepeat, stopActivity } from './activity';
 import { setAutoCombat } from './auto-combat';
+import { selectClass } from './character';
 import { sanitizeElapsedMs } from './clock';
 import {
   pauseEncounter,
@@ -8,8 +9,12 @@ import {
   startEncounter,
   useCombatSkill,
 } from './combat';
+import { useConsumableItem } from './consumables';
+import { enhanceItem } from './enhancement';
 import { equipFromSlot, unequip } from './equipment';
+import { plantSeed, startHarvest } from './farming';
 import { startGathering } from './gathering';
+import { depositToStorage, upgradeForge, withdrawFromStorage } from './home';
 import { discardItemFromInventory } from './inventory';
 import { revalidateCraft, startCraft } from './production';
 import {
@@ -21,6 +26,7 @@ import {
 } from './queue';
 import { claimPendingLoot, discardPendingLoot } from './rewards';
 import { advanceSimulation } from './simulation';
+import { allocateSkillNode, respecSkillTree } from './skill-tree';
 import { executeTransaction } from './transaction';
 import type { DomainEvent, GameCommand, GameState, TransactionResult } from './types';
 
@@ -103,10 +109,30 @@ export function dispatchGameCommand(
         return stopActivity(draft, safeNowMs);
       case 'DISCARD_ITEM':
         return handleDiscardItem(draft, cmd.slotIndex, cmd.quantity, safeNowMs);
+      case 'USE_ITEM':
+        return useConsumableItem(draft, cmd.slotIndex, safeNowMs);
       case 'EQUIP_ITEM':
         return equipFromSlot(draft, cmd.slotIndex, safeNowMs);
       case 'UNEQUIP_ITEM':
         return unequip(draft, cmd.equipSlot, safeNowMs);
+      case 'ENHANCE_ITEM':
+        return enhanceItem(draft, cmd.target, safeNowMs);
+      case 'SELECT_CLASS':
+        return selectClass(draft, cmd.classId, safeNowMs);
+      case 'ALLOCATE_SKILL_NODE':
+        return allocateSkillNode(draft, cmd.nodeId, safeNowMs);
+      case 'RESPEC_SKILL_TREE':
+        return respecSkillTree(draft, safeNowMs);
+      case 'PLANT_SEED':
+        return plantSeed(draft, cmd.plotId, safeNowMs);
+      case 'START_HARVEST':
+        return startHarvest(draft, cmd.plotId, cmd.actionId, safeNowMs);
+      case 'DEPOSIT_TO_STORAGE':
+        return depositToStorage(draft, cmd.bagSlotIndex, cmd.quantity, safeNowMs);
+      case 'WITHDRAW_FROM_STORAGE':
+        return withdrawFromStorage(draft, cmd.storageSlotIndex, cmd.quantity, safeNowMs);
+      case 'UPGRADE_FORGE':
+        return upgradeForge(draft, safeNowMs);
       case 'CLAIM_PENDING_LOOT':
         return claimPendingLoot(draft, cmd.entryId, safeNowMs);
       case 'DISCARD_PENDING_LOOT':

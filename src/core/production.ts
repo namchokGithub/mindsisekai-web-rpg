@@ -1,6 +1,7 @@
 import { CONTENT, type RecipeId } from './content';
+import { rollEquipmentMetadata } from './enhancement';
 import { applyItemDelta, canApplyItemDelta, countItem } from './inventory';
-import { computeActionDurationMs } from './modifiers';
+import { computeActionDurationMs, computeStatsForState } from './modifiers';
 import { applyExpGain, CHARACTER_THRESHOLDS, PROFICIENCY_THRESHOLDS } from './progression';
 import { assertCanStartRewardActivity, reject } from './requirements';
 import type { DomainEvent, EquipmentInstance, GameState, RepeatMode } from './types';
@@ -61,7 +62,8 @@ export function startCraft(
     reject('inventory_full', 'insufficient inventory capacity for recipe output');
   }
 
-  const durationMs = computeActionDurationMs(def.baseDurationMs, 1);
+  const stats = computeStatsForState(draft);
+  const durationMs = computeActionDurationMs(def.baseDurationMs, stats.productionSpeed);
   draft.activity = {
     status: 'running',
     kind: 'craft',
@@ -145,10 +147,14 @@ export function completeCraft(draft: GameState, nowMs: number): DomainEvent[] {
   if (outputDef.kind === 'equipment') {
     const instances: EquipmentInstance[] = [];
     for (let i = 0; i < def.output.quantity; i += 1) {
+      const rolled = rollEquipmentMetadata(draft.rng);
       instances.push({
         kind: 'equipment',
         itemId: def.output.itemId,
         instanceId: `eq-${draft.nextInstanceSeq}`,
+        rarity: rolled.rarity,
+        affixId: rolled.affixId,
+        enhancementLevel: 0,
       });
       draft.nextInstanceSeq += 1;
     }

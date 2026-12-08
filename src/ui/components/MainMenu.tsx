@@ -1,13 +1,15 @@
 import { useState } from 'react';
-import { RULES } from '../../core/content';
+import { CONTENT, type OriginId } from '../../core/content';
 
 interface MainMenuProps {
   hasSavedGame: boolean;
   recoveredFromBackup: boolean;
   errorMessage: string | null;
-  onNewGame: (name: string) => void;
+  onNewGame: (name: string, originId?: OriginId) => void;
   onContinue: () => void;
 }
+
+const SELECTABLE_ORIGINS: readonly OriginId[] = ['human', 'dwarf', 'beastkin'];
 
 export function MainMenu({
   hasSavedGame,
@@ -17,16 +19,17 @@ export function MainMenu({
   onContinue,
 }: MainMenuProps) {
   const [name, setName] = useState('');
+  const [originId, setOriginId] = useState<OriginId>('human');
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    onNewGame(name);
+    onNewGame(name, originId);
   };
 
   return (
     <section className="card">
-      <h1>MindsIsekai — P0 Mining Prototype</h1>
-      <p className="subtitle">Engine-First Single-Player Web RPG Prototype (Foreground Only)</p>
+      <h1>MindsIsekai — V1 Web RPG Prototype</h1>
+      <p className="subtitle">Engine-First Fantasy Life Simulation &amp; Idle RPG</p>
 
       {recoveredFromBackup && (
         <div role="status" className="banner banner-warn">
@@ -58,7 +61,18 @@ export function MainMenu({
           placeholder="Enter hero name"
           maxLength={32}
         />
-        <p className="meta">Fixed Origin: {RULES.originName}</p>
+        <label htmlFor="origin-select">Origin</label>
+        <select
+          id="origin-select"
+          value={originId}
+          onChange={(e) => setOriginId(e.target.value as OriginId)}
+        >
+          {SELECTABLE_ORIGINS.map((id) => (
+            <option key={id} value={id}>
+              {CONTENT.origins[id].name}
+            </option>
+          ))}
+        </select>
         <button type="submit" className="btn-primary">
           New Game
         </button>

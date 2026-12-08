@@ -1,12 +1,17 @@
 import type {
+  AffixId,
+  ClassId,
   CombatSkillId,
   EnemyId,
   EquipSlot,
   ItemId,
   ItemQty,
+  ItemRarity,
   NodeId,
+  OriginId,
   RecipeId,
   SkillTrack,
+  SkillTreeNodeId,
 } from './content';
 import type { ExpTrack } from './progression';
 import type { RngState } from './rng';
@@ -23,6 +28,9 @@ export interface EquipmentInstance {
   kind: 'equipment';
   itemId: ItemId;
   instanceId: string;
+  rarity?: ItemRarity;
+  affixId?: AffixId | null;
+  enhancementLevel?: number;
 }
 
 export type InventoryItem = StackItem | EquipmentInstance;
@@ -37,7 +45,7 @@ export interface NodeState {
 }
 
 export type ActivityStatus = 'idle' | 'running' | 'paused';
-export type ActivityKind = 'gather' | 'craft';
+export type ActivityKind = 'gather' | 'craft' | 'harvest';
 export type RepeatMode = 'once' | 'repeat_until_stop';
 
 export type StopReason =
@@ -52,7 +60,7 @@ export type StopReason =
 export interface ActivitySessionState {
   status: ActivityStatus;
   kind: ActivityKind | null;
-  targetId: NodeId | RecipeId | null;
+  targetId: NodeId | RecipeId | string | null;
   actionId: string | null;
   repeat: RepeatMode;
   cycleIndex: number;
@@ -99,7 +107,7 @@ export interface AutoCombatState {
 
 export interface QueueEntry {
   entryId: string;
-  kind: ActivityKind;
+  kind: 'gather' | 'craft';
   targetId: NodeId | RecipeId;
   repeat: RepeatMode;
   offlineAllowed: boolean;
@@ -135,24 +143,53 @@ export interface OfflineSummary {
   stopReason: StopReason | null;
 }
 
+export type FarmPlotStatus = 'empty' | 'growing' | 'ready';
+
+export interface FarmPlotState {
+  plotId: number;
+  status: FarmPlotStatus;
+  cropId: 'wheat' | null;
+  growthRemainingMs: number;
+}
+
+export interface HomeState {
+  storage: InventoryState;
+  forgeLevel: number;
+  plots: FarmPlotState[];
+}
+
+export type DayPhase = 'Dawn' | 'Day' | 'Dusk' | 'Night';
+
+export interface WorldTimeState {
+  elapsedMs: number;
+}
+
+export interface SkillTreeState {
+  allocatedNodeIds: SkillTreeNodeId[];
+}
+
 export interface CharacterState {
   name: string;
-  originId: string;
+  originId: OriginId;
+  classId: ClassId;
   level: number;
   exp: number;
   currentHp: number;
 }
 
 export interface GameState {
-  schemaVersion: 3;
+  schemaVersion: 4;
   saveId: string;
   revision: number;
   createdAtMs: number;
   lastUpdatedAtMs: number;
   character: CharacterState;
   skills: Record<SkillTrack, ExpTrack>;
+  skillTree: SkillTreeState;
   inventory: InventoryState;
   equipment: Record<EquipSlot, EquipmentInstance | null>;
+  home: HomeState;
+  worldTime: WorldTimeState;
   nodes: Record<NodeId, NodeState>;
   activity: ActivitySessionState;
   encounter: EncounterState | null;
@@ -169,14 +206,14 @@ export interface GameState {
 }
 
 export interface SaveEnvelope {
-  schemaVersion: 3;
+  schemaVersion: 4;
   saveId: string;
   revision: number;
   savedAtMs: number;
   state: GameState;
 }
 
-// Legacy P0 (schemaVersion: 1) & P1 (schemaVersion: 2) shapes kept strictly for deterministic migration
+// Legacy P0 (v1), P1 (v2), P2 (v3) shapes for deterministic migration chain v1 -> v2 -> v3 -> v4
 export interface InventorySlotV1 {
   itemId: string;
   quantity: number;
@@ -195,19 +232,10 @@ export interface GameStateV1 {
     exp: number;
   };
   skills: {
-    mining: {
-      level: number;
-      exp: number;
-    };
+    mining: { level: number; exp: number };
   };
-  inventory: {
-    slots: Array<InventorySlotV1 | null>;
-  };
-  miningNode: {
-    nodeId: string;
-    charges: number;
-    respawnRemainingMs: number;
-  };
+  inventory: { slots: Array<InventorySlotV1 | null> };
+  miningNode: { nodeId: string; charges: number; respawnRemainingMs: number };
   activity: {
     status: ActivityStatus;
     actionId: string | null;
@@ -231,15 +259,21 @@ export interface GameStateV2 {
   revision: number;
   createdAtMs: number;
   lastUpdatedAtMs: number;
-  character: CharacterState;
-  skills: Record<SkillTrack, ExpTrack>;
+  character: {
+    name: string;
+    originId: string;
+    level: number;
+    exp: number;
+    currentHp: number;
+  };
+  skills: Record<'mining' | 'woodcutting' | 'smithing' | 'crafting' | 'combat', ExpTrack>;
   inventory: InventoryState;
   equipment: Record<EquipSlot, EquipmentInstance | null>;
-  nodes: Record<NodeId, NodeState>;
+  nodes: Record<'starter_ore_vein' | 'starter_oak_tree', NodeState>;
   activity: {
     status: ActivityStatus;
-    kind: ActivityKind | null;
-    targetId: NodeId | RecipeId | null;
+    kind: 'gather' | 'craft' | null;
+    targetId: 'starter_ore_vein' | 'starter_oak_tree' | RecipeId | null;
     actionId: string | null;
     elapsedMs: number;
     durationMs: number;
@@ -261,6 +295,55 @@ export interface SaveEnvelopeV2 {
   state: GameStateV2;
 }
 
+export interface GameStateV3 {
+  schemaVersion: 3;
+  saveId: string;
+  revision: number;
+  createdAtMs: number;
+  lastUpdatedAtMs: number;
+  character: {
+    name: string;
+    originId: string;
+    level: number;
+    exp: number;
+    currentHp: number;
+  };
+  skills: Record<'mining' | 'woodcutting' | 'smithing' | 'crafting' | 'combat', ExpTrack>;
+  inventory: InventoryState;
+  equipment: Record<EquipSlot, EquipmentInstance | null>;
+  nodes: Record<'starter_ore_vein' | 'starter_oak_tree', NodeState>;
+  activity: {
+    status: ActivityStatus;
+    kind: 'gather' | 'craft' | null;
+    targetId: 'starter_ore_vein' | 'starter_oak_tree' | RecipeId | null;
+    actionId: string | null;
+    repeat: RepeatMode;
+    cycleIndex: number;
+    elapsedMs: number;
+    durationMs: number;
+    lastStopReason: StopReason | null;
+  };
+  encounter: EncounterState | null;
+  cooldowns: Record<CombatSkillId, number>;
+  pendingLoot: PendingLootBundle | null;
+  rng: RngState;
+  nextInstanceSeq: number;
+  completedActionIds: string[];
+  simulationCursor: SimulationCursor;
+  offlineConsent: boolean;
+  queue: ActivityQueueState;
+  autoCombat: AutoCombatState;
+  reconciliation: ReconciliationCheckpoint | null;
+}
+
+export interface SaveEnvelopeV3 {
+  schemaVersion: 3;
+  saveId: string;
+  revision: number;
+  savedAtMs: number;
+  state: GameStateV3;
+}
+
 export type GameCommand =
   | { type: 'START_GATHERING'; nodeId: NodeId; actionId: string; repeat?: RepeatMode }
   | { type: 'START_CRAFT'; recipeId: RecipeId; actionId: string; repeat?: RepeatMode }
@@ -269,8 +352,18 @@ export type GameCommand =
   | { type: 'RESUME_ACTIVITY' }
   | { type: 'STOP_ACTIVITY' }
   | { type: 'DISCARD_ITEM'; slotIndex: number; quantity: number }
+  | { type: 'USE_ITEM'; slotIndex: number }
   | { type: 'EQUIP_ITEM'; slotIndex: number }
   | { type: 'UNEQUIP_ITEM'; equipSlot: EquipSlot }
+  | { type: 'ENHANCE_ITEM'; target: { location: 'bag'; slotIndex: number } | { location: 'equipped'; equipSlot: EquipSlot } }
+  | { type: 'SELECT_CLASS'; classId: ClassId }
+  | { type: 'ALLOCATE_SKILL_NODE'; nodeId: SkillTreeNodeId }
+  | { type: 'RESPEC_SKILL_TREE' }
+  | { type: 'PLANT_SEED'; plotId: number }
+  | { type: 'START_HARVEST'; plotId: number; actionId: string }
+  | { type: 'DEPOSIT_TO_STORAGE'; bagSlotIndex: number; quantity?: number }
+  | { type: 'WITHDRAW_FROM_STORAGE'; storageSlotIndex: number; quantity?: number }
+  | { type: 'UPGRADE_FORGE' }
   | { type: 'START_ENCOUNTER'; enemyId: EnemyId; encounterId: string }
   | { type: 'USE_COMBAT_SKILL'; skillId: CombatSkillId }
   | { type: 'PAUSE_ENCOUNTER'; reason?: 'user' | 'lifecycle' }
@@ -282,7 +375,7 @@ export type GameCommand =
   | {
       type: 'ENQUEUE_ACTIVITY';
       entryId: string;
-      kind: ActivityKind;
+      kind: 'gather' | 'craft';
       targetId: NodeId | RecipeId;
       repeat?: RepeatMode;
       offlineAllowed?: boolean;
@@ -303,7 +396,7 @@ export type DomainEvent =
   | {
       type: 'ACTIVITY_STARTED';
       kind: ActivityKind;
-      targetId: NodeId | RecipeId;
+      targetId: NodeId | RecipeId | string;
       actionId: string;
       durationMs: number;
       timestampMs: number;
@@ -324,7 +417,7 @@ export type DomainEvent =
   | {
       type: 'ACTIVITY_COMPLETED';
       kind: ActivityKind;
-      targetId: NodeId | RecipeId;
+      targetId: NodeId | RecipeId | string;
       actionId: string;
       itemsGained: ItemQty[];
       itemsConsumed: ItemQty[];
@@ -341,9 +434,18 @@ export type DomainEvent =
       quantity: number;
       timestampMs: number;
     }
+  | { type: 'ITEM_USED'; itemId: ItemId; healedAmount: number; currentHp: number; timestampMs: number }
   | { type: 'NODE_RESPAWNED'; nodeId: NodeId; charges: number; timestampMs: number }
   | { type: 'ITEM_EQUIPPED'; equipSlot: EquipSlot; instanceId: string; timestampMs: number }
   | { type: 'ITEM_UNEQUIPPED'; equipSlot: EquipSlot; instanceId: string; timestampMs: number }
+  | { type: 'ITEM_ENHANCED'; instanceId: string; newLevel: number; timestampMs: number }
+  | { type: 'CLASS_SELECTED'; classId: ClassId; timestampMs: number }
+  | { type: 'SKILL_NODE_ALLOCATED'; nodeId: SkillTreeNodeId; timestampMs: number }
+  | { type: 'SKILL_TREE_RESPECED'; refundedPoints: number; timestampMs: number }
+  | { type: 'PLOT_PLANTED'; plotId: number; cropId: 'wheat'; timestampMs: number }
+  | { type: 'PLOT_READY'; plotId: number; cropId: 'wheat'; timestampMs: number }
+  | { type: 'STORAGE_TRANSFERRED'; direction: 'deposit' | 'withdraw'; itemId: ItemId; quantity: number; timestampMs: number }
+  | { type: 'FORGE_UPGRADED'; newLevel: number; timestampMs: number }
   | { type: 'ENCOUNTER_STARTED'; encounterId: string; enemyId: EnemyId; timestampMs: number }
   | {
       type: 'COMBAT_ACTION_RESOLVED';

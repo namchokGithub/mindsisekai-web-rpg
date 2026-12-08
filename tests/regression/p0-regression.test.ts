@@ -338,7 +338,7 @@ describe('P0-06 Regression Suite (T01–T16, re-baselined for v2)', () => {
     await expect(
       storage.commit(
         {
-          schemaVersion: 3,
+          schemaVersion: 4,
           saveId: staleState.saveId,
           revision: staleState.revision,
           savedAtMs: 2000,

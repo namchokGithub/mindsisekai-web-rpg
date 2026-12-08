@@ -1,10 +1,10 @@
 import { RULES, type NodeId, type RecipeId } from '../../core/content';
-import type { ActivityKind, GameState, RepeatMode } from '../../core/types';
+import type { GameState, RepeatMode } from '../../core/types';
 
 interface QueuePanelProps {
   state: GameState;
   disabled?: boolean;
-  onEnqueue: (kind: ActivityKind, targetId: NodeId | RecipeId, repeat: RepeatMode) => void;
+  onEnqueue: (kind: 'gather' | 'craft', targetId: NodeId | RecipeId, repeat: RepeatMode) => void;
   onRemove: (entryId: string) => void;
   onSkipHead: () => void;
   onResumeQueue: () => void;

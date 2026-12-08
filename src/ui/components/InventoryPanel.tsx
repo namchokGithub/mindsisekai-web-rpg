@@ -6,16 +6,24 @@ interface InventoryPanelProps {
   inventory: InventoryState;
   disabled?: boolean;
   canEquip?: boolean;
+  canUseConsumable?: boolean;
   onDiscard: (slotIndex: number, quantity: number) => void;
   onEquip?: (slotIndex: number) => void;
+  onUseItem?: (slotIndex: number) => void;
+  onDeposit?: (slotIndex: number) => void;
+  onEnhanceBag?: (slotIndex: number) => void;
 }
 
 export function InventoryPanel({
   inventory,
   disabled = false,
   canEquip = true,
+  canUseConsumable = true,
   onDiscard,
   onEquip,
+  onUseItem,
+  onDeposit,
+  onEnhanceBag,
 }: InventoryPanelProps) {
   const [confirmSlot, setConfirmSlot] = useState<number | null>(null);
   const [discardQty, setDiscardQty] = useState<number>(1);
@@ -35,7 +43,7 @@ export function InventoryPanel({
                 <div>
                   {slot.kind === 'stack'
                     ? `${slot.quantity} / ${RULES.materialStackLimit}`
-                    : `Equipment (${slot.instanceId})`}
+                    : `${slot.rarity ?? 'common'}${slot.affixId ? ` [${slot.affixId}]` : ''} +${slot.enhancementLevel ?? 0} (${slot.instanceId})`}
                 </div>
                 {confirmSlot === index ? (
                   <div className="button-row">
@@ -80,6 +88,32 @@ export function InventoryPanel({
                         onClick={() => onEquip(index)}
                       >
                         Equip
+                      </button>
+                    )}
+                    {slot.kind === 'equipment' && onEnhanceBag && (
+                      <button
+                        type="button"
+                        disabled={disabled || !canEquip}
+                        onClick={() => onEnhanceBag(index)}
+                      >
+                        Enhance
+                      </button>
+                    )}
+                    {slot.kind === 'stack' &&
+                      CONTENT.items[slot.itemId]?.kind === 'consumable' &&
+                      onUseItem && (
+                        <button
+                          type="button"
+                          className="btn-primary"
+                          disabled={disabled || !canUseConsumable}
+                          onClick={() => onUseItem(index)}
+                        >
+                          Use
+                        </button>
+                      )}
+                    {onDeposit && (
+                      <button type="button" disabled={disabled} onClick={() => onDeposit(index)}>
+                        Store
                       </button>
                     )}
                     <button

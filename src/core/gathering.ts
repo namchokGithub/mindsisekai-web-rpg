@@ -1,17 +1,10 @@
-import { CONTENT, RULES, type ItemId, type NodeId } from './content';
+import { CONTENT, RULES, type ItemQty, type NodeId } from './content';
 import { applyItemDelta, canApplyItemDelta } from './inventory';
-import { computeActionDurationMs, computeCharacterStats } from './modifiers';
+import { computeActionDurationMs, computeStatsForState } from './modifiers';
 import { applyExpGain, CHARACTER_THRESHOLDS, PROFICIENCY_THRESHOLDS } from './progression';
 import { assertCanStartRewardActivity, reject } from './requirements';
+import { nextFloat } from './rng';
 import type { DomainEvent, GameState, RepeatMode } from './types';
-
-function getEquippedItemIds(state: GameState): ItemId[] {
-  const ids: ItemId[] = [];
-  if (state.equipment.weapon) ids.push(state.equipment.weapon.itemId);
-  if (state.equipment.pickaxe) ids.push(state.equipment.pickaxe.itemId);
-  if (state.equipment.axe) ids.push(state.equipment.axe.itemId);
-  return ids;
-}
 
 export function startGathering(
   draft: GameState,
@@ -46,7 +39,7 @@ export function startGathering(
     reject('inventory_full', 'cannot start gathering when inventory is full');
   }
 
-  const stats = computeCharacterStats(draft.character.level, getEquippedItemIds(draft));
+  const stats = computeStatsForState(draft);
   const speed = stats[def.speedStat];
   const durationMs = computeActionDurationMs(def.baseDurationMs, speed);
 
@@ -122,7 +115,22 @@ export function completeGathering(draft: GameState, nowMs: number): DomainEvent[
     ];
   }
 
-  if (!canApplyItemDelta(draft.inventory, [], [def.output])) {
+  let output: ItemQty = def.output;
+  if (def.weightedOutputs && def.weightedOutputs.length > 0) {
+    const totalWeight = def.weightedOutputs.reduce((sum, e) => sum + e.weight, 0);
+    let target = nextFloat(draft.rng) * totalWeight;
+    let picked = def.weightedOutputs[def.weightedOutputs.length - 1]!;
+    for (const entry of def.weightedOutputs) {
+      if (target < entry.weight) {
+        picked = entry;
+        break;
+      }
+      target -= entry.weight;
+    }
+    output = { itemId: picked.itemId, quantity: picked.quantity };
+  }
+
+  if (!canApplyItemDelta(draft.inventory, [], [output])) {
     draft.activity = {
       status: 'idle',
       kind: null,
@@ -144,7 +152,7 @@ export function completeGathering(draft: GameState, nowMs: number): DomainEvent[
     ];
   }
 
-  applyItemDelta(draft.inventory, [], [def.output]);
+  applyItemDelta(draft.inventory, [], [output]);
   const charLevelUps = applyExpGain(draft.character, def.characterExp, CHARACTER_THRESHOLDS);
   const skillLevelUps = applyExpGain(draft.skills[def.skill], def.skillExp, PROFICIENCY_THRESHOLDS);
 
@@ -172,7 +180,7 @@ export function completeGathering(draft: GameState, nowMs: number): DomainEvent[
       kind: 'gather',
       targetId: nodeId,
       actionId,
-      itemsGained: [{ itemId: def.output.itemId, quantity: def.output.quantity }],
+      itemsGained: [{ itemId: output.itemId, quantity: output.quantity }],
       itemsConsumed: [],
       characterExp: def.characterExp,
       skill: def.skill,

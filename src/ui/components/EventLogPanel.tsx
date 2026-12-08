@@ -25,6 +25,24 @@ function formatEvent(event: DomainEvent): string {
       return `${event.track} reached Level ${event.newLevel}!`;
     case 'ITEM_DISCARDED':
       return `Discarded ${event.quantity}x ${CONTENT.items[event.itemId]?.name ?? event.itemId} from slot ${event.slotIndex + 1}`;
+    case 'ITEM_USED':
+      return `Used ${CONTENT.items[event.itemId]?.name ?? event.itemId} (+${event.healedAmount} HP)`;
+    case 'ITEM_ENHANCED':
+      return `Enhanced ${event.instanceId} to +${event.newLevel}`;
+    case 'CLASS_SELECTED':
+      return `Selected class ${CONTENT.classes[event.classId]?.name ?? event.classId}`;
+    case 'SKILL_NODE_ALLOCATED':
+      return `Allocated skill node ${CONTENT.skillTree[event.nodeId]?.name ?? event.nodeId}`;
+    case 'SKILL_TREE_RESPECED':
+      return `Respeced Skill Tree (refunded ${event.refundedPoints} pt)`;
+    case 'PLOT_PLANTED':
+      return `Planted ${event.cropId} in plot ${event.plotId + 1}`;
+    case 'PLOT_READY':
+      return `Plot ${event.plotId + 1} (${event.cropId}) is ready to harvest`;
+    case 'STORAGE_TRANSFERRED':
+      return `${event.direction === 'deposit' ? 'Stored' : 'Withdrew'} ${event.quantity}x ${CONTENT.items[event.itemId]?.name ?? event.itemId}`;
+    case 'FORGE_UPGRADED':
+      return `Upgraded Forge to Lv ${event.newLevel}`;
     case 'NODE_RESPAWNED':
       return `${CONTENT.nodes[event.nodeId]?.name ?? event.nodeId} respawned (${event.charges} charges)`;
     case 'ITEM_EQUIPPED':

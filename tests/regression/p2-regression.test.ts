@@ -320,7 +320,7 @@ describe('P2 Shared Progression Regression & Equivalence Suite (E01–E15)', () 
     await coord.init();
     expect(await coord.continueGame()).toBe(true);
     const s = coord.getSnapshot().state!;
-    expect(s.schemaVersion).toBe(3);
+    expect(s.schemaVersion).toBe(4);
     expect(s.offlineConsent).toBe(false);
     expect(s.simulationCursor.wallMs).toBe(5000);
     expect(s.inventory.slots[0]).toEqual({ kind: 'stack', itemId: 'iron_ore', quantity: 4 });

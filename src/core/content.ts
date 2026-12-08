@@ -3,17 +3,25 @@ export type ItemId =
   | 'oak_wood'
   | 'iron_ingot'
   | 'slime_gel'
+  | 'raw_fish'
+  | 'herb'
+  | 'wheat_seed'
+  | 'wheat'
+  | 'grilled_fish'
+  | 'healing_potion'
   | 'iron_pickaxe'
   | 'iron_axe'
   | 'iron_sword';
 
-export type NodeId = 'starter_ore_vein' | 'starter_oak_tree';
+export type NodeId = 'starter_ore_vein' | 'starter_oak_tree' | 'starter_pond';
 
 export type RecipeId =
   | 'smelt_iron_ingot'
   | 'craft_iron_pickaxe'
   | 'craft_iron_axe'
-  | 'craft_iron_sword';
+  | 'craft_iron_sword'
+  | 'cook_grilled_fish'
+  | 'brew_healing_potion';
 
 export type EnemyId = 'green_slime' | 'cave_beetle';
 
@@ -21,9 +29,41 @@ export type CombatSkillId = 'basic_attack' | 'slash' | 'guard';
 
 export type EquipSlot = 'weapon' | 'pickaxe' | 'axe';
 
-export type SkillTrack = 'mining' | 'woodcutting' | 'smithing' | 'crafting' | 'combat';
+export type OriginId = 'wanderer' | 'human' | 'dwarf' | 'beastkin';
+export type ClassId = 'unclassified' | 'warrior' | 'artisan' | 'gatherer';
+export type SkillTreeNodeId =
+  | 'root'
+  | 'combat_atk'
+  | 'combat_arm'
+  | 'surv_hp'
+  | 'surv_hp2'
+  | 'gath_spd'
+  | 'gath_fish'
+  | 'prod_spd'
+  | 'prod_adv';
 
-export type ModifierStat = 'attack' | 'armor' | 'maxHp' | 'miningSpeed' | 'woodcuttingSpeed';
+export type ItemRarity = 'common' | 'uncommon';
+export type AffixId = 'sturdy' | 'sharp' | 'swift';
+
+export type SkillTrack =
+  | 'mining'
+  | 'woodcutting'
+  | 'fishing'
+  | 'farming'
+  | 'smithing'
+  | 'crafting'
+  | 'cooking'
+  | 'alchemy'
+  | 'combat';
+
+export type ModifierStat =
+  | 'attack'
+  | 'armor'
+  | 'maxHp'
+  | 'miningSpeed'
+  | 'woodcuttingSpeed'
+  | 'fishingSpeed'
+  | 'productionSpeed';
 
 export interface ModifierDef {
   readonly stat: ModifierStat;
@@ -39,18 +79,26 @@ export interface ItemQty {
 export interface ItemDef {
   readonly id: ItemId;
   readonly name: string;
-  readonly kind: 'material' | 'equipment';
+  readonly kind: 'material' | 'equipment' | 'consumable';
   readonly equipSlot?: EquipSlot;
   readonly modifiers?: readonly ModifierDef[];
+  readonly healAmount?: number;
+}
+
+export interface WeightedCatchEntry {
+  readonly itemId: ItemId;
+  readonly quantity: number;
+  readonly weight: number;
 }
 
 export interface NodeDef {
   readonly id: NodeId;
   readonly name: string;
-  readonly skill: 'mining' | 'woodcutting';
+  readonly skill: 'mining' | 'woodcutting' | 'fishing';
   readonly speedStat: ModifierStat;
   readonly baseDurationMs: number;
   readonly output: ItemQty;
+  readonly weightedOutputs?: readonly WeightedCatchEntry[];
   readonly characterExp: number;
   readonly skillExp: number;
   readonly maxCharges: number;
@@ -60,7 +108,7 @@ export interface NodeDef {
 export interface RecipeDef {
   readonly id: RecipeId;
   readonly name: string;
-  readonly skill: 'smithing' | 'crafting';
+  readonly skill: 'smithing' | 'crafting' | 'cooking' | 'alchemy';
   readonly inputs: readonly ItemQty[];
   readonly output: ItemQty;
   readonly baseDurationMs: number;
@@ -103,6 +151,42 @@ export interface CombatSkillDef {
   readonly appliesGuarded: boolean;
 }
 
+export interface OriginDef {
+  readonly id: OriginId;
+  readonly name: string;
+  readonly selectable: boolean;
+  readonly modifiers: readonly ModifierDef[];
+}
+
+export interface ClassDef {
+  readonly id: ClassId;
+  readonly name: string;
+  readonly minCharacterLevel: number;
+  readonly modifiers: readonly ModifierDef[];
+}
+
+export interface SkillTreeNodeDef {
+  readonly id: SkillTreeNodeId;
+  readonly name: string;
+  readonly branch: 'root' | 'combat' | 'survival' | 'gathering' | 'production';
+  readonly parentId: SkillTreeNodeId | null;
+  readonly cost: number;
+  readonly modifiers: readonly ModifierDef[];
+}
+
+export interface AffixDef {
+  readonly id: AffixId;
+  readonly name: string;
+  readonly modifiers: readonly ModifierDef[];
+}
+
+export interface MasteryMilestoneDef {
+  readonly track: SkillTrack;
+  readonly requiredLevel: number;
+  readonly name: string;
+  readonly modifiers: readonly ModifierDef[];
+}
+
 function deepFreeze<T>(obj: T): T {
   if (obj && typeof obj === 'object') {
     Object.freeze(obj);
@@ -116,10 +200,11 @@ function deepFreeze<T>(obj: T): T {
 }
 
 export const RULES = deepFreeze({
-  schemaVersion: 3 as const,
-  originId: 'wanderer',
+  schemaVersion: 4 as const,
+  originId: 'wanderer' as OriginId,
   originName: 'Wanderer (Fixed Origin)',
   inventorySlotCount: 8,
+  homeStorageSlotCount: 8,
   materialStackLimit: 20,
   minActionDurationMs: 500,
   armorK: 20,
@@ -137,6 +222,16 @@ export const RULES = deepFreeze({
   queueMaxEntries: 5,
   autoCombatGuardHpRatio: 0.4,
   defaultAutoCombatStopHpRatio: 0.25,
+  farmPlotCount: 2,
+  wheatGrowthMs: 15000,
+  harvestDurationMs: 1500,
+  harvestYieldQty: 2,
+  harvestCharExp: 10,
+  harvestFarmingExp: 8,
+  worldPhaseDurationMs: 60000,
+  enhancementMaxLevel: 3,
+  uncommonRarityChance: 0.25,
+  forgeMaxLevel: 2,
 });
 
 export const CONTENT = deepFreeze({
@@ -145,6 +240,22 @@ export const CONTENT = deepFreeze({
     oak_wood: { id: 'oak_wood', name: 'Oak Wood', kind: 'material' },
     iron_ingot: { id: 'iron_ingot', name: 'Iron Ingot', kind: 'material' },
     slime_gel: { id: 'slime_gel', name: 'Slime Gel', kind: 'material' },
+    raw_fish: { id: 'raw_fish', name: 'Raw Fish', kind: 'material' },
+    herb: { id: 'herb', name: 'Herb', kind: 'material' },
+    wheat_seed: { id: 'wheat_seed', name: 'Wheat Seed', kind: 'material' },
+    wheat: { id: 'wheat', name: 'Wheat', kind: 'material' },
+    grilled_fish: {
+      id: 'grilled_fish',
+      name: 'Grilled Fish',
+      kind: 'consumable',
+      healAmount: 20,
+    },
+    healing_potion: {
+      id: 'healing_potion',
+      name: 'Healing Potion',
+      kind: 'consumable',
+      healAmount: 35,
+    },
     iron_pickaxe: {
       id: 'iron_pickaxe',
       name: 'Iron Pickaxe',
@@ -193,7 +304,23 @@ export const CONTENT = deepFreeze({
       maxCharges: 3,
       respawnMs: 10000,
     },
-  } satisfies Record<NodeId, NodeDef>,
+    starter_pond: {
+      id: 'starter_pond',
+      name: 'Starter Pond',
+      skill: 'fishing',
+      speedStat: 'fishingSpeed',
+      baseDurationMs: 4500,
+      output: { itemId: 'raw_fish', quantity: 1 },
+      weightedOutputs: [
+        { itemId: 'raw_fish', quantity: 1, weight: 80 },
+        { itemId: 'herb', quantity: 1, weight: 20 },
+      ],
+      characterExp: 10,
+      skillExp: 5,
+      maxCharges: 3,
+      respawnMs: 10000,
+    },
+  } as Record<NodeId, NodeDef>,
 
   recipes: {
     smelt_iron_ingot: {
@@ -245,7 +372,30 @@ export const CONTENT = deepFreeze({
       characterExp: 12,
       skillExp: 10,
     },
-  } satisfies Record<RecipeId, RecipeDef>,
+    cook_grilled_fish: {
+      id: 'cook_grilled_fish',
+      name: 'Cook Grilled Fish',
+      skill: 'cooking',
+      inputs: [{ itemId: 'raw_fish', quantity: 1 }],
+      output: { itemId: 'grilled_fish', quantity: 1 },
+      baseDurationMs: 3000,
+      characterExp: 8,
+      skillExp: 6,
+    },
+    brew_healing_potion: {
+      id: 'brew_healing_potion',
+      name: 'Brew Healing Potion',
+      skill: 'alchemy',
+      inputs: [
+        { itemId: 'herb', quantity: 1 },
+        { itemId: 'slime_gel', quantity: 1 },
+      ],
+      output: { itemId: 'healing_potion', quantity: 1 },
+      baseDurationMs: 3500,
+      characterExp: 10,
+      skillExp: 8,
+    },
+  } as Record<RecipeId, RecipeDef>,
 
   enemies: {
     green_slime: {
@@ -288,7 +438,7 @@ export const CONTENT = deepFreeze({
       characterExp: 40,
       combatExp: 20,
     },
-  } satisfies Record<EnemyId, EnemyDef>,
+  } as Record<EnemyId, EnemyDef>,
 
   combatSkills: {
     basic_attack: {
@@ -315,7 +465,203 @@ export const CONTENT = deepFreeze({
       coefficient: 0,
       appliesGuarded: true,
     },
-  } satisfies Record<CombatSkillId, CombatSkillDef>,
+  } as Record<CombatSkillId, CombatSkillDef>,
+
+  origins: {
+    wanderer: { id: 'wanderer', name: 'Wanderer (Legacy)', selectable: false, modifiers: [] },
+    human: {
+      id: 'human',
+      name: 'Human',
+      selectable: true,
+      modifiers: [
+        { stat: 'maxHp', kind: 'flat', value: 10 },
+        { stat: 'attack', kind: 'flat', value: 1 },
+      ],
+    },
+    dwarf: {
+      id: 'dwarf',
+      name: 'Dwarf',
+      selectable: true,
+      modifiers: [
+        { stat: 'miningSpeed', kind: 'additiveRate', value: 0.15 },
+        { stat: 'armor', kind: 'flat', value: 1 },
+      ],
+    },
+    beastkin: {
+      id: 'beastkin',
+      name: 'Beastkin',
+      selectable: true,
+      modifiers: [
+        { stat: 'woodcuttingSpeed', kind: 'additiveRate', value: 0.15 },
+        { stat: 'fishingSpeed', kind: 'additiveRate', value: 0.15 },
+      ],
+    },
+  } as Record<OriginId, OriginDef>,
+
+  classes: {
+    unclassified: {
+      id: 'unclassified',
+      name: 'Unclassified',
+      minCharacterLevel: 1,
+      modifiers: [],
+    },
+    warrior: {
+      id: 'warrior',
+      name: 'Warrior',
+      minCharacterLevel: 2,
+      modifiers: [
+        { stat: 'attack', kind: 'flat', value: 4 },
+        { stat: 'armor', kind: 'flat', value: 2 },
+      ],
+    },
+    artisan: {
+      id: 'artisan',
+      name: 'Artisan',
+      minCharacterLevel: 2,
+      modifiers: [{ stat: 'productionSpeed', kind: 'additiveRate', value: 0.2 }],
+    },
+    gatherer: {
+      id: 'gatherer',
+      name: 'Gatherer',
+      minCharacterLevel: 2,
+      modifiers: [
+        { stat: 'miningSpeed', kind: 'additiveRate', value: 0.2 },
+        { stat: 'woodcuttingSpeed', kind: 'additiveRate', value: 0.2 },
+        { stat: 'fishingSpeed', kind: 'additiveRate', value: 0.2 },
+      ],
+    },
+  } as Record<ClassId, ClassDef>,
+
+  skillTree: {
+    root: { id: 'root', name: 'Awakening Root', branch: 'root', parentId: null, cost: 0, modifiers: [] },
+    combat_atk: {
+      id: 'combat_atk',
+      name: 'Blade Mastery',
+      branch: 'combat',
+      parentId: 'root',
+      cost: 1,
+      modifiers: [{ stat: 'attack', kind: 'flat', value: 3 }],
+    },
+    combat_arm: {
+      id: 'combat_arm',
+      name: 'Iron Guard',
+      branch: 'combat',
+      parentId: 'combat_atk',
+      cost: 1,
+      modifiers: [{ stat: 'armor', kind: 'flat', value: 2 }],
+    },
+    surv_hp: {
+      id: 'surv_hp',
+      name: 'Vitality I',
+      branch: 'survival',
+      parentId: 'root',
+      cost: 1,
+      modifiers: [{ stat: 'maxHp', kind: 'flat', value: 15 }],
+    },
+    surv_hp2: {
+      id: 'surv_hp2',
+      name: 'Vitality II',
+      branch: 'survival',
+      parentId: 'surv_hp',
+      cost: 2,
+      modifiers: [{ stat: 'maxHp', kind: 'flat', value: 25 }],
+    },
+    gath_spd: {
+      id: 'gath_spd',
+      name: 'Steady Hands',
+      branch: 'gathering',
+      parentId: 'root',
+      cost: 1,
+      modifiers: [
+        { stat: 'miningSpeed', kind: 'additiveRate', value: 0.15 },
+        { stat: 'woodcuttingSpeed', kind: 'additiveRate', value: 0.15 },
+      ],
+    },
+    gath_fish: {
+      id: 'gath_fish',
+      name: 'Angler Focus',
+      branch: 'gathering',
+      parentId: 'gath_spd',
+      cost: 1,
+      modifiers: [{ stat: 'fishingSpeed', kind: 'additiveRate', value: 0.2 }],
+    },
+    prod_spd: {
+      id: 'prod_spd',
+      name: 'Efficient Craft I',
+      branch: 'production',
+      parentId: 'root',
+      cost: 1,
+      modifiers: [{ stat: 'productionSpeed', kind: 'additiveRate', value: 0.15 }],
+    },
+    prod_adv: {
+      id: 'prod_adv',
+      name: 'Efficient Craft II',
+      branch: 'production',
+      parentId: 'prod_spd',
+      cost: 2,
+      modifiers: [{ stat: 'productionSpeed', kind: 'additiveRate', value: 0.25 }],
+    },
+  } as Record<SkillTreeNodeId, SkillTreeNodeDef>,
+
+  affixes: {
+    sturdy: {
+      id: 'sturdy',
+      name: 'Sturdy',
+      modifiers: [{ stat: 'armor', kind: 'flat', value: 1 }],
+    },
+    sharp: {
+      id: 'sharp',
+      name: 'Sharp',
+      modifiers: [{ stat: 'attack', kind: 'flat', value: 2 }],
+    },
+    swift: {
+      id: 'swift',
+      name: 'Swift',
+      modifiers: [
+        { stat: 'miningSpeed', kind: 'additiveRate', value: 0.1 },
+        { stat: 'woodcuttingSpeed', kind: 'additiveRate', value: 0.1 },
+      ],
+    },
+  } as Record<AffixId, AffixDef>,
+
+  masteries: [
+    {
+      track: 'mining',
+      requiredLevel: 2,
+      name: 'Mining Mastery I',
+      modifiers: [{ stat: 'miningSpeed', kind: 'additiveRate', value: 0.1 }],
+    },
+    {
+      track: 'woodcutting',
+      requiredLevel: 2,
+      name: 'Woodcutting Mastery I',
+      modifiers: [{ stat: 'woodcuttingSpeed', kind: 'additiveRate', value: 0.1 }],
+    },
+    {
+      track: 'fishing',
+      requiredLevel: 2,
+      name: 'Fishing Mastery I',
+      modifiers: [{ stat: 'fishingSpeed', kind: 'additiveRate', value: 0.1 }],
+    },
+    {
+      track: 'smithing',
+      requiredLevel: 2,
+      name: 'Smithing Mastery I',
+      modifiers: [{ stat: 'productionSpeed', kind: 'additiveRate', value: 0.1 }],
+    },
+    {
+      track: 'crafting',
+      requiredLevel: 2,
+      name: 'Crafting Mastery I',
+      modifiers: [{ stat: 'productionSpeed', kind: 'additiveRate', value: 0.1 }],
+    },
+    {
+      track: 'combat',
+      requiredLevel: 2,
+      name: 'Combat Mastery I',
+      modifiers: [{ stat: 'attack', kind: 'flat', value: 2 }],
+    },
+  ] as readonly MasteryMilestoneDef[],
 });
 
 function isPositiveInt(value: unknown): value is number {
@@ -333,6 +679,9 @@ export function validateContent(content: typeof CONTENT): string[] {
     if (item.kind === 'equipment' && !item.equipSlot) {
       errors.push(`Equipment item "${item.id}" missing equipSlot`);
     }
+    if (item.kind === 'consumable' && !isPositiveInt(item.healAmount)) {
+      errors.push(`Consumable item "${item.id}" missing positive healAmount`);
+    }
   }
 
   for (const [key, node] of Object.entries(content.nodes)) {
@@ -347,6 +696,16 @@ export function validateContent(content: typeof CONTENT): string[] {
     }
     if (!isPositiveInt(node.baseDurationMs) || !isPositiveInt(node.maxCharges) || !isPositiveInt(node.respawnMs)) {
       errors.push(`Node "${node.id}" duration/charges/respawn must be positive integers`);
+    }
+    if (node.weightedOutputs) {
+      for (const entry of node.weightedOutputs) {
+        if (!itemIds.has(entry.itemId)) {
+          errors.push(`Node "${node.id}" weighted output unknown item "${entry.itemId}"`);
+        }
+        if (!isPositiveInt(entry.quantity) || !(entry.weight > 0)) {
+          errors.push(`Node "${node.id}" weighted output invalid qty/weight`);
+        }
+      }
     }
   }
 
@@ -432,6 +791,30 @@ export function validateContent(content: typeof CONTENT): string[] {
     }
     if (!isPositiveInt(skill.durationMs)) {
       errors.push(`CombatSkill "${skill.id}" durationMs must be positive integer`);
+    }
+  }
+
+  // Validate Skill Tree: single root, valid parents, no cycles
+  const treeNodes = content.skillTree;
+  const roots = Object.values(treeNodes).filter((n) => n.parentId === null);
+  if (roots.length !== 1 || roots[0]?.id !== 'root') {
+    errors.push('SkillTree must have exactly one root node with id "root"');
+  }
+  for (const node of Object.values(treeNodes)) {
+    const visited = new Set<string>([node.id]);
+    let cursor = node.parentId;
+    while (cursor !== null) {
+      if (visited.has(cursor)) {
+        errors.push(`SkillTree cycle detected involving "${node.id}"`);
+        break;
+      }
+      visited.add(cursor);
+      const parent = treeNodes[cursor];
+      if (!parent) {
+        errors.push(`SkillTree node "${node.id}" references missing parent "${cursor}"`);
+        break;
+      }
+      cursor = parent.parentId;
     }
   }
 

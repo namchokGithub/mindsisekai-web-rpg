@@ -18,6 +18,8 @@ const RECIPE_IDS: readonly RecipeId[] = [
   'craft_iron_pickaxe',
   'craft_iron_axe',
   'craft_iron_sword',
+  'cook_grilled_fish',
+  'brew_healing_potion',
 ];
 
 export function CraftingPanel({

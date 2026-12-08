@@ -246,16 +246,16 @@ describe('P0-05 GameCoordinator', () => {
     const h1 = createHarness(storage, lock);
     await h1.coordinator.init();
     expect(await h1.coordinator.continueGame()).toBe(true);
-    expect(h1.coordinator.getSnapshot().state?.schemaVersion).toBe(3);
+    expect(h1.coordinator.getSnapshot().state?.schemaVersion).toBe(4);
     expect(h1.coordinator.getSnapshot().state?.revision).toBe(3);
     await h1.coordinator.dispose();
 
-    // Second load sees v3 with migratedFrom === null
+    // Second load sees v4 with migratedFrom === null
     const loaded = await storage.load();
     expect(loaded.status).toBe('ok');
     if (loaded.status === 'ok') {
       expect(loaded.migratedFrom).toBeNull();
-      expect(loaded.envelope.schemaVersion).toBe(3);
+      expect(loaded.envelope.schemaVersion).toBe(4);
       expect(loaded.envelope.revision).toBe(3);
     }
   });
@@ -438,7 +438,7 @@ describe('P0-05 GameCoordinator', () => {
     const { coordinator } = createHarness(storage);
     await coordinator.init();
     expect(await coordinator.continueGame()).toBe(true);
-    expect(coordinator.getSnapshot().state?.schemaVersion).toBe(3);
+    expect(coordinator.getSnapshot().state?.schemaVersion).toBe(4);
     expect(coordinator.getSnapshot().state?.activity.status).toBe('paused');
     expect(coordinator.getSnapshot().state?.activity.elapsedMs).toBe(1500);
     await coordinator.dispose();

@@ -1,5 +1,5 @@
 import { CONTENT, type EquipSlot, type ItemId } from './content';
-import { computeCharacterStats, type CharacterStats } from './modifiers';
+import { computeStatsForState, type CharacterStats } from './modifiers';
 import { reject } from './requirements';
 import type { DomainEvent, GameState } from './types';
 
@@ -12,7 +12,7 @@ export function equippedItemIds(state: GameState): ItemId[] {
 }
 
 export function currentStats(state: GameState): CharacterStats {
-  return computeCharacterStats(state.character.level, equippedItemIds(state));
+  return computeStatsForState(state);
 }
 
 function assertCanChangeEquipment(draft: GameState): void {

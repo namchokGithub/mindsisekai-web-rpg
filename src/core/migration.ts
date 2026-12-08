@@ -1,4 +1,4 @@
-import { CONTENT, RULES } from './content';
+import { CONTENT, RULES, type OriginId } from './content';
 import { assertStateInvariants } from './invariants';
 import { computeCharacterStats } from './modifiers';
 import { createRngState, seedFromString } from './rng';
@@ -6,10 +6,12 @@ import type {
   GameState,
   GameStateV1,
   GameStateV2,
+  GameStateV3,
   InventoryItem,
   SaveEnvelope,
   SaveEnvelopeV1,
   SaveEnvelopeV2,
+  SaveEnvelopeV3,
 } from './types';
 
 function isNonNegativeInt(v: unknown): v is number {
@@ -189,7 +191,7 @@ export function migrateV1ToV2(env: SaveEnvelopeV1): SaveEnvelopeV2 {
   };
 }
 
-export function migrateV2ToV3(env: SaveEnvelopeV2): SaveEnvelope {
+export function migrateV2ToV3(env: SaveEnvelopeV2): SaveEnvelopeV3 {
   const s = env.state;
   const clonedActivity = structuredClone(s.activity);
   const clonedEncounter = s.encounter ? structuredClone(s.encounter) : null;
@@ -201,7 +203,7 @@ export function migrateV2ToV3(env: SaveEnvelopeV2): SaveEnvelope {
     clonedEncounter.status = 'paused';
   }
 
-  const state: GameState = {
+  const state: GameStateV3 = {
     ...structuredClone(s),
     schemaVersion: 3,
     activity: {
@@ -230,8 +232,6 @@ export function migrateV2ToV3(env: SaveEnvelopeV2): SaveEnvelope {
     reconciliation: null,
   };
 
-  assertStateInvariants(state);
-
   return {
     schemaVersion: 3,
     saveId: env.saveId,
@@ -241,9 +241,100 @@ export function migrateV2ToV3(env: SaveEnvelopeV2): SaveEnvelope {
   };
 }
 
+export function migrateV3ToV4(env: SaveEnvelopeV3): SaveEnvelope {
+  const s = env.state;
+  const clonedActivity = structuredClone(s.activity);
+  const clonedEncounter = s.encounter ? structuredClone(s.encounter) : null;
+  if (clonedActivity.status === 'running') {
+    clonedActivity.status = 'paused';
+    clonedActivity.lastStopReason = 'lifecycle_paused';
+  }
+  if (clonedEncounter && clonedEncounter.status === 'running') {
+    clonedEncounter.status = 'paused';
+  }
+
+  const originId: OriginId =
+    s.character.originId in CONTENT.origins ? (s.character.originId as OriginId) : 'wanderer';
+
+  const state: GameState = {
+    schemaVersion: 4,
+    saveId: s.saveId,
+    revision: s.revision,
+    createdAtMs: s.createdAtMs,
+    lastUpdatedAtMs: s.lastUpdatedAtMs,
+    character: {
+      name: s.character.name,
+      originId,
+      classId: 'unclassified',
+      level: s.character.level,
+      exp: s.character.exp,
+      currentHp: s.character.currentHp,
+    },
+    skills: {
+      mining: structuredClone(s.skills.mining),
+      woodcutting: structuredClone(s.skills.woodcutting),
+      fishing: { level: 1, exp: 0 },
+      farming: { level: 1, exp: 0 },
+      smithing: structuredClone(s.skills.smithing),
+      crafting: structuredClone(s.skills.crafting),
+      cooking: { level: 1, exp: 0 },
+      alchemy: { level: 1, exp: 0 },
+      combat: structuredClone(s.skills.combat),
+    },
+    skillTree: {
+      allocatedNodeIds: ['root'],
+    },
+    inventory: structuredClone(s.inventory),
+    equipment: structuredClone(s.equipment),
+    home: {
+      storage: {
+        slots: Array.from({ length: RULES.homeStorageSlotCount }, () => null),
+      },
+      forgeLevel: 1,
+      plots: Array.from({ length: RULES.farmPlotCount }, (_, i) => ({
+        plotId: i,
+        status: 'empty' as const,
+        cropId: null,
+        growthRemainingMs: 0,
+      })),
+    },
+    worldTime: { elapsedMs: 0 },
+    nodes: {
+      starter_ore_vein: structuredClone(s.nodes.starter_ore_vein),
+      starter_oak_tree: structuredClone(s.nodes.starter_oak_tree),
+      starter_pond: {
+        charges: CONTENT.nodes.starter_pond.maxCharges,
+        respawnRemainingMs: 0,
+      },
+    },
+    activity: clonedActivity,
+    encounter: clonedEncounter,
+    cooldowns: structuredClone(s.cooldowns),
+    pendingLoot: structuredClone(s.pendingLoot),
+    rng: structuredClone(s.rng),
+    nextInstanceSeq: s.nextInstanceSeq,
+    completedActionIds: [...s.completedActionIds],
+    simulationCursor: structuredClone(s.simulationCursor),
+    offlineConsent: s.offlineConsent,
+    queue: structuredClone(s.queue),
+    autoCombat: structuredClone(s.autoCombat),
+    reconciliation: structuredClone(s.reconciliation),
+  };
+
+  assertStateInvariants(state);
+
+  return {
+    schemaVersion: 4,
+    saveId: env.saveId,
+    revision: env.revision,
+    savedAtMs: env.savedAtMs,
+    state,
+  };
+}
+
 export function parseSaveEnvelope(
   raw: unknown
-): { envelope: SaveEnvelope; migratedFrom: 1 | 2 | null } | null {
+): { envelope: SaveEnvelope; migratedFrom: 1 | 2 | 3 | null } | null {
   if (!raw || typeof raw !== 'object') {
     return null;
   }
@@ -252,7 +343,8 @@ export function parseSaveEnvelope(
     if (!isValidV1Envelope(raw)) return null;
     try {
       const v2 = migrateV1ToV2(raw);
-      return { envelope: migrateV2ToV3(v2), migratedFrom: 1 };
+      const v3 = migrateV2ToV3(v2);
+      return { envelope: migrateV3ToV4(v3), migratedFrom: 1 };
     } catch {
       return null;
     }
@@ -272,12 +364,33 @@ export function parseSaveEnvelope(
       return null;
     }
     try {
-      return { envelope: migrateV2ToV3(env as SaveEnvelopeV2), migratedFrom: 2 };
+      const v3 = migrateV2ToV3(env as SaveEnvelopeV2);
+      return { envelope: migrateV3ToV4(v3), migratedFrom: 2 };
     } catch {
       return null;
     }
   }
   if (candidate.schemaVersion === 3) {
+    const env = raw as Partial<SaveEnvelopeV3>;
+    if (
+      typeof env.saveId !== 'string' ||
+      env.saveId.trim().length === 0 ||
+      !isNonNegativeInt(env.revision) ||
+      !isNonNegativeInt(env.savedAtMs) ||
+      !env.state ||
+      env.state.schemaVersion !== 3 ||
+      env.state.saveId !== env.saveId ||
+      env.state.revision !== env.revision
+    ) {
+      return null;
+    }
+    try {
+      return { envelope: migrateV3ToV4(env as SaveEnvelopeV3), migratedFrom: 3 };
+    } catch {
+      return null;
+    }
+  }
+  if (candidate.schemaVersion === 4) {
     const env = raw as Partial<SaveEnvelope>;
     if (
       typeof env.saveId !== 'string' ||

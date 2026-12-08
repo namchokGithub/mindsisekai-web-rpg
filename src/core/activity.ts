@@ -1,5 +1,6 @@
 import { CONTENT, type NodeId, type RecipeId } from './content';
 import { currentStats } from './equipment';
+import { completeHarvest, revalidateHarvest } from './farming';
 import { completeGathering, revalidateGathering } from './gathering';
 import { computeActionDurationMs } from './modifiers';
 import { explainStartBlock, reject } from './requirements';
@@ -64,6 +65,8 @@ export function resumeActivity(
     revalidateGathering(draft, draft.activity.targetId as NodeId);
   } else if (draft.activity.kind === 'craft' && revalidateCraft) {
     revalidateCraft(draft);
+  } else if (draft.activity.kind === 'harvest') {
+    revalidateHarvest(draft);
   }
 
   draft.activity.status = 'running';
@@ -145,6 +148,8 @@ export function tickActivity(
       events.push(...completeGathering(draft, nowMs));
     } else if (kind === 'craft' && completeCraft) {
       events.push(...completeCraft(draft, nowMs));
+    } else if (kind === 'harvest') {
+      events.push(...completeHarvest(draft, nowMs));
     } else {
       break;
     }
@@ -177,7 +182,10 @@ export function tickActivity(
             CONTENT.nodes[targetId as NodeId].baseDurationMs,
             currentStats(draft)[CONTENT.nodes[targetId as NodeId].speedStat]
           )
-        : computeActionDurationMs(CONTENT.recipes[targetId as RecipeId].baseDurationMs, 1);
+        : computeActionDurationMs(
+            CONTENT.recipes[targetId as RecipeId].baseDurationMs,
+            currentStats(draft).productionSpeed
+          );
 
     draft.activity = {
       status: 'running',

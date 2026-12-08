@@ -1,4 +1,4 @@
-import { CONTENT, RULES } from './content';
+import { CONTENT, RULES, type OriginId } from './content';
 import { computeCharacterStats } from './modifiers';
 import { createRngState, seedFromString } from './rng';
 import type { GameState } from './types';
@@ -8,6 +8,7 @@ export interface CreateInitialGameStateInput {
   saveId: string;
   nowMs: number;
   rngSeed?: number;
+  originId?: OriginId;
 }
 
 export function createInitialGameState(input: CreateInitialGameStateInput): GameState {
@@ -21,8 +22,13 @@ export function createInitialGameState(input: CreateInitialGameStateInput): Game
     throw new Error('saveId must be a non-empty string');
   }
 
+  const originId: OriginId = input.originId ?? RULES.originId;
+  if (!(originId in CONTENT.origins)) {
+    throw new Error(`Invalid originId "${String(originId)}"`);
+  }
+
   const nowMs = Number.isFinite(input.nowMs) && input.nowMs >= 0 ? Math.floor(input.nowMs) : 0;
-  const stats = computeCharacterStats(1, []);
+  const stats = computeCharacterStats(1, [], { originId });
   const seed = input.rngSeed !== undefined ? input.rngSeed : seedFromString(trimmedSaveId);
 
   return {
@@ -33,7 +39,8 @@ export function createInitialGameState(input: CreateInitialGameStateInput): Game
     lastUpdatedAtMs: nowMs,
     character: {
       name: trimmedName,
-      originId: RULES.originId,
+      originId,
+      classId: 'unclassified',
       level: 1,
       exp: 0,
       currentHp: stats.maxHp,
@@ -41,9 +48,16 @@ export function createInitialGameState(input: CreateInitialGameStateInput): Game
     skills: {
       mining: { level: 1, exp: 0 },
       woodcutting: { level: 1, exp: 0 },
+      fishing: { level: 1, exp: 0 },
+      farming: { level: 1, exp: 0 },
       smithing: { level: 1, exp: 0 },
       crafting: { level: 1, exp: 0 },
+      cooking: { level: 1, exp: 0 },
+      alchemy: { level: 1, exp: 0 },
       combat: { level: 1, exp: 0 },
+    },
+    skillTree: {
+      allocatedNodeIds: ['root'],
     },
     inventory: {
       slots: Array.from({ length: RULES.inventorySlotCount }, () => null),
@@ -53,6 +67,21 @@ export function createInitialGameState(input: CreateInitialGameStateInput): Game
       pickaxe: null,
       axe: null,
     },
+    home: {
+      storage: {
+        slots: Array.from({ length: RULES.homeStorageSlotCount }, () => null),
+      },
+      forgeLevel: 1,
+      plots: Array.from({ length: RULES.farmPlotCount }, (_, i) => ({
+        plotId: i,
+        status: 'empty' as const,
+        cropId: null,
+        growthRemainingMs: 0,
+      })),
+    },
+    worldTime: {
+      elapsedMs: 0,
+    },
     nodes: {
       starter_ore_vein: {
         charges: CONTENT.nodes.starter_ore_vein.maxCharges,
@@ -60,6 +89,10 @@ export function createInitialGameState(input: CreateInitialGameStateInput): Game
       },
       starter_oak_tree: {
         charges: CONTENT.nodes.starter_oak_tree.maxCharges,
+        respawnRemainingMs: 0,
+      },
+      starter_pond: {
+        charges: CONTENT.nodes.starter_pond.maxCharges,
         respawnRemainingMs: 0,
       },
     },
