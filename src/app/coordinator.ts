@@ -55,7 +55,7 @@ export class GameCoordinator {
   private status: CoordinatorStatus = 'loading';
   private committedState: GameState | null = null;
   private pendingSavedEnvelope: SaveEnvelope | null = null;
-  private pendingMigratedFrom: 1 | 2 | 3 | null = null;
+  private pendingMigratedFrom: 1 | 2 | 3 | 4 | null = null;
   private events: DomainEvent[] = [];
   private recoveredFromBackup = false;
   private offlineSummary: OfflineSummary | null = null;
@@ -132,7 +132,7 @@ export class GameCoordinator {
     };
   }
 
-  nextActionId(prefix: 'gather' | 'craft' | 'enc' | 'harvest' = 'gather'): string {
+  nextActionId(prefix: 'gather' | 'craft' | 'enc' | 'harvest' | 'dungeon' = 'gather'): string {
     this.actionCounter += 1;
     const suffix =
       typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -223,7 +223,7 @@ export class GameCoordinator {
       }
 
       const envelope: SaveEnvelope = {
-        schemaVersion: 4,
+        schemaVersion: 5,
         saveId: initialState.saveId,
         revision: initialState.revision,
         savedAtMs: nowMs,
@@ -275,7 +275,7 @@ export class GameCoordinator {
         state.revision += 1;
         state.lastUpdatedAtMs = Math.max(state.lastUpdatedAtMs, nowMs);
         const migratedEnvelope: SaveEnvelope = {
-          schemaVersion: 4,
+          schemaVersion: 5,
           saveId: state.saveId,
           revision: state.revision,
           savedAtMs: nowMs,
@@ -296,7 +296,7 @@ export class GameCoordinator {
         this.appendEvents([
           {
             type: 'SYSTEM_NOTE',
-            message: `Migrated save from v${fromVersion} to v4.`,
+            message: `Migrated save from v${fromVersion} to v5.`,
             timestampMs: nowMs,
           },
         ]);
@@ -307,7 +307,7 @@ export class GameCoordinator {
         const rec = reconcileOffline(state, nowMs);
         if (rec.nextState.revision !== state.revision) {
           const recEnvelope: SaveEnvelope = {
-            schemaVersion: 4,
+            schemaVersion: 5,
             saveId: rec.nextState.saveId,
             revision: rec.nextState.revision,
             savedAtMs: nowMs,
@@ -342,7 +342,7 @@ export class GameCoordinator {
             return false;
           }
           const nextEnvelope: SaveEnvelope = {
-            schemaVersion: 4,
+            schemaVersion: 5,
             saveId: pausedRes.nextState.saveId,
             revision: pausedRes.nextState.revision,
             savedAtMs: nowMs,
@@ -394,7 +394,7 @@ export class GameCoordinator {
       }
 
       const envelope: SaveEnvelope = {
-        schemaVersion: 4,
+        schemaVersion: 5,
         saveId: result.nextState.saveId,
         revision: result.nextState.revision,
         savedAtMs: nowMs,
@@ -419,10 +419,13 @@ export class GameCoordinator {
         command.type === 'START_MINING' ||
         command.type === 'START_GATHERING' ||
         command.type === 'START_CRAFT' ||
+        command.type === 'START_HARVEST' ||
         command.type === 'RESUME_MINING' ||
         command.type === 'RESUME_ACTIVITY' ||
         command.type === 'START_ENCOUNTER' ||
-        command.type === 'RESUME_ENCOUNTER'
+        command.type === 'RESUME_ENCOUNTER' ||
+        command.type === 'START_DUNGEON' ||
+        command.type === 'CONTINUE_DUNGEON'
       ) {
         this.lastTickClockMs = nowMs;
       }
@@ -453,7 +456,7 @@ export class GameCoordinator {
         return;
       }
       const envelope: SaveEnvelope = {
-        schemaVersion: 4,
+        schemaVersion: 5,
         saveId: result.nextState.saveId,
         revision: result.nextState.revision,
         savedAtMs: nowMs,

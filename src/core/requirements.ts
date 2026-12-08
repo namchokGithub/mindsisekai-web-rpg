@@ -17,12 +17,19 @@ export function reject(code: RejectionCode, message: string): never {
   throw new Error(`${code}: ${message}`);
 }
 
-export function assertCanStartRewardActivity(state: GameState): void {
+export function assertCanStartRewardActivity(
+  state: GameState,
+  options?: { allowDuringDungeon?: boolean }
+): void {
   if (state.pendingLoot !== null && state.pendingLoot.entries.length > 0) {
     reject('pending_loot_unclaimed', 'claim or discard pending loot before starting a new activity');
   }
-  if (state.activity.status !== 'idle' || state.encounter !== null) {
-    reject('busy', 'another activity or encounter is already active or paused');
+  if (
+    state.activity.status !== 'idle' ||
+    state.encounter !== null ||
+    (!options?.allowDuringDungeon && state.dungeon !== null)
+  ) {
+    reject('busy', 'another activity, encounter, or dungeon run is already active or paused');
   }
 }
 
@@ -35,7 +42,7 @@ export function explainStartBlock(state: GameState, intent: StartIntent): Reject
   if (state.pendingLoot !== null && state.pendingLoot.entries.length > 0) {
     return 'pending_loot_unclaimed';
   }
-  if (state.activity.status !== 'idle' || state.encounter !== null) {
+  if (state.activity.status !== 'idle' || state.encounter !== null || state.dungeon !== null) {
     return 'busy';
   }
 

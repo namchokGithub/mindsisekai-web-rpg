@@ -23,7 +23,12 @@ export type RecipeId =
   | 'cook_grilled_fish'
   | 'brew_healing_potion';
 
-export type EnemyId = 'green_slime' | 'cave_beetle';
+export type EnemyId = 'green_slime' | 'cave_beetle' | 'ancient_guardian';
+
+export type AreaId = 'starting_home' | 'whispering_forest' | 'iron_cavern' | 'ancient_ruins';
+export type DungeonId = 'ruins_dungeon';
+export type QuestId = 'q_first_tools' | 'q_first_harvest' | 'q_first_victory';
+export type AchievementId = 'first_gather' | 'first_craft' | 'first_victory' | 'first_boss_clear';
 
 export type CombatSkillId = 'basic_attack' | 'slash' | 'guard';
 
@@ -137,9 +142,51 @@ export interface EnemyDef {
     readonly coefficient: number;
     readonly cooldownMs: number;
   } | null;
+  readonly boss?: {
+    readonly phase2HpRatio: number;
+    readonly telegraphSkillId: 'quake_slam';
+    readonly telegraphDurationMs: number;
+    readonly coefficient: number;
+    readonly cooldownMs: number;
+  };
   readonly rewards: RewardTable;
   readonly characterExp: number;
   readonly combatExp: number;
+}
+
+export interface AreaDef {
+  readonly id: AreaId;
+  readonly name: string;
+  readonly minCharacterLevel: number;
+  readonly nodes: readonly NodeId[];
+  readonly enemies: readonly EnemyId[];
+  readonly dungeonId: DungeonId | null;
+}
+
+export interface DungeonDef {
+  readonly id: DungeonId;
+  readonly name: string;
+  readonly areaId: AreaId;
+  readonly minCharacterLevel: number;
+  readonly stages: readonly EnemyId[];
+}
+
+export interface QuestDef {
+  readonly id: QuestId;
+  readonly npcName: string;
+  readonly title: string;
+  readonly description: string;
+  readonly turnInItem?: ItemQty;
+  readonly targetCount: number;
+  readonly rewardGold: number;
+  readonly rewardCharExp: number;
+  readonly rewardItems: readonly ItemQty[];
+}
+
+export interface AchievementDef {
+  readonly id: AchievementId;
+  readonly title: string;
+  readonly description: string;
 }
 
 export interface CombatSkillDef {
@@ -200,7 +247,8 @@ function deepFreeze<T>(obj: T): T {
 }
 
 export const RULES = deepFreeze({
-  schemaVersion: 4 as const,
+  schemaVersion: 5 as const,
+  startingGold: 20,
   originId: 'wanderer' as OriginId,
   originName: 'Wanderer (Fixed Origin)',
   inventorySlotCount: 8,
@@ -438,6 +486,32 @@ export const CONTENT = deepFreeze({
       characterExp: 40,
       combatExp: 20,
     },
+    ancient_guardian: {
+      id: 'ancient_guardian',
+      name: 'Ancient Guardian',
+      maxHp: 110,
+      attack: 14,
+      armor: 8,
+      attackIntervalMs: 2400,
+      special: null,
+      boss: {
+        phase2HpRatio: 0.5,
+        telegraphSkillId: 'quake_slam',
+        telegraphDurationMs: 3000,
+        coefficient: 2.0,
+        cooldownMs: 8000,
+      },
+      rewards: {
+        guaranteed: [
+          { itemId: 'iron_ingot', quantity: 2 },
+          { itemId: 'slime_gel', quantity: 2 },
+        ],
+        independent: [],
+        weighted: [],
+      },
+      characterExp: 80,
+      combatExp: 40,
+    },
   } as Record<EnemyId, EnemyDef>,
 
   combatSkills: {
@@ -662,6 +736,129 @@ export const CONTENT = deepFreeze({
       modifiers: [{ stat: 'attack', kind: 'flat', value: 2 }],
     },
   ] as readonly MasteryMilestoneDef[],
+
+  merchantBuyPrices: {
+    wheat_seed: 5,
+    herb: 8,
+  } as Partial<Record<ItemId, number>>,
+
+  merchantSellPrices: {
+    iron_ore: 4,
+    oak_wood: 3,
+    iron_ingot: 10,
+    slime_gel: 6,
+    raw_fish: 5,
+    herb: 4,
+    wheat_seed: 2,
+    wheat: 4,
+    grilled_fish: 12,
+    healing_potion: 18,
+    iron_pickaxe: 25,
+    iron_axe: 25,
+    iron_sword: 25,
+  } as Record<ItemId, number>,
+
+  areas: {
+    starting_home: {
+      id: 'starting_home',
+      name: 'Starting Area / Home',
+      minCharacterLevel: 1,
+      nodes: ['starter_ore_vein', 'starter_oak_tree', 'starter_pond'],
+      enemies: ['green_slime'],
+      dungeonId: null,
+    },
+    whispering_forest: {
+      id: 'whispering_forest',
+      name: 'Whispering Forest',
+      minCharacterLevel: 1,
+      nodes: ['starter_oak_tree'],
+      enemies: ['green_slime'],
+      dungeonId: null,
+    },
+    iron_cavern: {
+      id: 'iron_cavern',
+      name: 'Iron Cavern',
+      minCharacterLevel: 2,
+      nodes: ['starter_ore_vein'],
+      enemies: ['cave_beetle'],
+      dungeonId: null,
+    },
+    ancient_ruins: {
+      id: 'ancient_ruins',
+      name: 'Ancient Ruins',
+      minCharacterLevel: 3,
+      nodes: [],
+      enemies: ['cave_beetle'],
+      dungeonId: 'ruins_dungeon',
+    },
+  } as Record<AreaId, AreaDef>,
+
+  dungeons: {
+    ruins_dungeon: {
+      id: 'ruins_dungeon',
+      name: 'Ruins Sanctum',
+      areaId: 'ancient_ruins',
+      minCharacterLevel: 3,
+      stages: ['cave_beetle', 'ancient_guardian'],
+    },
+  } as Record<DungeonId, DungeonDef>,
+
+  quests: {
+    q_first_tools: {
+      id: 'q_first_tools',
+      npcName: 'Guide',
+      title: 'First Tools',
+      description: 'Craft an Iron Pickaxe.',
+      targetCount: 1,
+      rewardGold: 30,
+      rewardCharExp: 25,
+      rewardItems: [],
+    },
+    q_first_harvest: {
+      id: 'q_first_harvest',
+      npcName: 'Guide',
+      title: 'First Harvest',
+      description: 'Deliver 2 Wheat from your bag.',
+      turnInItem: { itemId: 'wheat', quantity: 2 },
+      targetCount: 1,
+      rewardGold: 25,
+      rewardCharExp: 20,
+      rewardItems: [{ itemId: 'wheat_seed', quantity: 2 }],
+    },
+    q_first_victory: {
+      id: 'q_first_victory',
+      npcName: 'Blacksmith',
+      title: 'First Victory',
+      description: 'Defeat 1 Green Slime.',
+      targetCount: 1,
+      rewardGold: 30,
+      rewardCharExp: 25,
+      rewardItems: [{ itemId: 'iron_ingot', quantity: 1 }],
+    },
+  } as Record<QuestId, QuestDef>,
+
+  achievements: {
+    first_gather: {
+      id: 'first_gather',
+      title: 'First Gather',
+      description: 'Complete your first gathering action.',
+    },
+    first_craft: {
+      id: 'first_craft',
+      title: 'First Craft',
+      description: 'Complete your first production recipe.',
+    },
+    first_victory: {
+      id: 'first_victory',
+      title: 'First Victory',
+      description: 'Defeat your first monster.',
+    },
+    first_boss_clear: {
+      id: 'first_boss_clear',
+      title: 'Guardian Vanquished',
+      description: 'Defeat the Ancient Guardian in Ruins Sanctum.',
+    },
+  } as Record<AchievementId, AchievementDef>,
 });
 
 function isPositiveInt(value: unknown): value is number {

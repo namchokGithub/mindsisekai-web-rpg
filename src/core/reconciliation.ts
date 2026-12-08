@@ -1,6 +1,7 @@
 import { RULES, type ItemId, type ItemQty, type SkillTrack } from './content';
 import { tickNodeRespawns } from './gathering';
 import { assertStateInvariants } from './invariants';
+import { applyCommittedEventReactions } from './records';
 import { advanceSimulation } from './simulation';
 import type { DomainEvent, GameState, OfflineSummary, StopReason } from './types';
 
@@ -155,6 +156,8 @@ export function reconcileOffline(
       allowAutoCombat: false,
     });
     events.push(...simEvents);
+    const reactionEvents = applyCommittedEventReactions(draft, simEvents, safeWallNow);
+    events.push(...reactionEvents);
   } else {
     // Only world node respawns advance when no eligible offline activity/queue is active
     events.push(...tickNodeRespawns(draft, eligibleMs, safeWallNow));

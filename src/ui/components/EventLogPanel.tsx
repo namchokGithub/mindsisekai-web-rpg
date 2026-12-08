@@ -43,6 +43,24 @@ function formatEvent(event: DomainEvent): string {
       return `${event.direction === 'deposit' ? 'Stored' : 'Withdrew'} ${event.quantity}x ${CONTENT.items[event.itemId]?.name ?? event.itemId}`;
     case 'FORGE_UPGRADED':
       return `Upgraded Forge to Lv ${event.newLevel}`;
+    case 'AREA_SELECTED':
+      return `Traveled to ${CONTENT.areas[event.areaId]?.name ?? event.areaId}`;
+    case 'MERCHANT_TRADE':
+      return `${event.direction === 'buy' ? 'Bought' : 'Sold'} ${event.quantity}x ${CONTENT.items[event.itemId]?.name ?? event.itemId} (${event.goldDelta >= 0 ? '+' : ''}${event.goldDelta}g)`;
+    case 'DUNGEON_STARTED':
+      return `Entered dungeon ${CONTENT.dungeons[event.dungeonId]?.name ?? event.dungeonId}`;
+    case 'DUNGEON_STAGE_ADVANCED':
+      return `Advanced to dungeon stage ${event.stageIndex + 1}`;
+    case 'DUNGEON_COMPLETED':
+      return `Completed dungeon ${CONTENT.dungeons[event.dungeonId]?.name ?? event.dungeonId}!`;
+    case 'DUNGEON_ABANDONED':
+      return `Abandoned dungeon ${CONTENT.dungeons[event.dungeonId]?.name ?? event.dungeonId}`;
+    case 'BOSS_TELEGRAPH':
+      return `Boss telegraphed ${event.skillId} (${(event.durationMs / 1000).toFixed(1)}s)!`;
+    case 'QUEST_CLAIMED':
+      return `Claimed quest ${CONTENT.quests[event.questId]?.title ?? event.questId} (+${event.goldGained}g, +${event.charExpGained} Char EXP)`;
+    case 'ACHIEVEMENT_UNLOCKED':
+      return `Achievement unlocked: ${CONTENT.achievements[event.achievementId]?.title ?? event.achievementId}!`;
     case 'NODE_RESPAWNED':
       return `${CONTENT.nodes[event.nodeId]?.name ?? event.nodeId} respawned (${event.charges} charges)`;
     case 'ITEM_EQUIPPED':

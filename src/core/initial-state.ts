@@ -82,6 +82,28 @@ export function createInitialGameState(input: CreateInitialGameStateInput): Game
     worldTime: {
       elapsedMs: 0,
     },
+    wallet: {
+      gold: RULES.startingGold,
+    },
+    world: {
+      currentAreaId: 'starting_home',
+      discoveredAreaIds: ['starting_home', 'whispering_forest'],
+    },
+    dungeon: null,
+    quests: {
+      q_first_tools: { status: 'active', progress: 0 },
+      q_first_harvest: { status: 'active', progress: 0 },
+      q_first_victory: { status: 'active', progress: 0 },
+    },
+    records: {
+      bestiary: {
+        green_slime: { discovered: false, defeated: 0 },
+        cave_beetle: { discovered: false, defeated: 0 },
+        ancient_guardian: { discovered: false, defeated: 0 },
+      },
+      collection: [],
+      achievements: [],
+    },
     nodes: {
       starter_ore_vein: {
         charges: CONTENT.nodes.starter_ore_vein.maxCharges,

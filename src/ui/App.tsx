@@ -9,13 +9,16 @@ import { EventLogPanel } from './components/EventLogPanel';
 import { GatheringPanel } from './components/GatheringPanel';
 import { HomePanel } from './components/HomePanel';
 import { InventoryPanel } from './components/InventoryPanel';
+import { JournalPanel } from './components/JournalPanel';
 import { MainMenu } from './components/MainMenu';
+import { MerchantPanel } from './components/MerchantPanel';
 import { OfflineSummaryBanner } from './components/OfflineSummaryBanner';
 import { PendingLootPanel } from './components/PendingLootPanel';
 import { QueuePanel } from './components/QueuePanel';
 import { SkillTreePanel } from './components/SkillTreePanel';
+import { WorldPanel } from './components/WorldPanel';
 
-type NavTab = 'overview' | 'skills' | 'home';
+type NavTab = 'overview' | 'skills' | 'home' | 'world' | 'merchant' | 'journal';
 
 interface AppProps {
   coordinator: GameCoordinator;
@@ -83,7 +86,7 @@ export function App({ coordinator }: AppProps) {
   return (
     <main className="app-shell">
       <header className="app-header">
-        <h1>MindsIsekai — P3a Character &amp; Life</h1>
+        <h1>MindsIsekai — P3 V1 Expansion</h1>
         <div className="button-row" style={{ marginTop: 0 }}>
           <button
             type="button"
@@ -106,6 +109,27 @@ export function App({ coordinator }: AppProps) {
           >
             Home
           </button>
+          <button
+            type="button"
+            className={activeTab === 'world' ? 'btn-primary' : ''}
+            onClick={() => setActiveTab('world')}
+          >
+            World
+          </button>
+          <button
+            type="button"
+            className={activeTab === 'merchant' ? 'btn-primary' : ''}
+            onClick={() => setActiveTab('merchant')}
+          >
+            Merchant
+          </button>
+          <button
+            type="button"
+            className={activeTab === 'journal' ? 'btn-primary' : ''}
+            onClick={() => setActiveTab('journal')}
+          >
+            Journal
+          </button>
           <label className="meta">
             <input
               type="checkbox"
@@ -121,7 +145,8 @@ export function App({ coordinator }: AppProps) {
             Allow Offline Progress
           </label>
           <span className="meta">
-            Save v{snapshot.state.schemaVersion} · Rev #{snapshot.state.revision}
+            {snapshot.state.wallet.gold}g · Save v{snapshot.state.schemaVersion} · Rev #
+            {snapshot.state.revision}
           </span>
         </div>
       </header>
@@ -206,6 +231,64 @@ export function App({ coordinator }: AppProps) {
               void coordinator.dispatch({ type: 'DISCARD_ITEM', slotIndex, quantity })
             }
           />
+          <EventLogPanel events={snapshot.events} />
+        </div>
+      ) : activeTab === 'world' ? (
+        <div className="layout-grid">
+          <WorldPanel
+            state={snapshot.state}
+            disabled={halted}
+            onSelectArea={(areaId) => void coordinator.dispatch({ type: 'SELECT_AREA', areaId })}
+            onStartDungeon={(dungeonId) =>
+              void coordinator.dispatch({
+                type: 'START_DUNGEON',
+                dungeonId,
+                runId: coordinator.nextActionId('dungeon'),
+              })
+            }
+            onContinueDungeon={() => void coordinator.dispatch({ type: 'CONTINUE_DUNGEON' })}
+            onAbandonDungeon={() => void coordinator.dispatch({ type: 'ABANDON_DUNGEON' })}
+            onClaimQuest={(questId) => void coordinator.dispatch({ type: 'CLAIM_QUEST', questId })}
+          />
+          <CombatPanel
+            state={snapshot.state}
+            disabled={halted}
+            onStartEncounter={(enemyId) =>
+              void coordinator.dispatch({
+                type: 'START_ENCOUNTER',
+                enemyId,
+                encounterId: coordinator.nextActionId('enc'),
+              })
+            }
+            onUseSkill={(skillId) =>
+              void coordinator.dispatch({ type: 'USE_COMBAT_SKILL', skillId })
+            }
+            onToggleAutoCombat={(enabled) =>
+              void coordinator.dispatch({ type: 'SET_AUTO_COMBAT', enabled })
+            }
+            onPause={() => void coordinator.dispatch({ type: 'PAUSE_ENCOUNTER', reason: 'user' })}
+            onResume={() => void coordinator.dispatch({ type: 'RESUME_ENCOUNTER' })}
+            onRetreat={() => void coordinator.dispatch({ type: 'RETREAT' })}
+          />
+          <EventLogPanel events={snapshot.events} />
+        </div>
+      ) : activeTab === 'merchant' ? (
+        <div className="layout-grid">
+          <MerchantPanel
+            state={snapshot.state}
+            disabled={halted}
+            onBuy={(itemId, quantity) =>
+              void coordinator.dispatch({ type: 'BUY_ITEM', itemId, quantity })
+            }
+            onSell={(slotIndex, quantity) =>
+              void coordinator.dispatch({ type: 'SELL_ITEM', slotIndex, quantity })
+            }
+          />
+          <EventLogPanel events={snapshot.events} />
+        </div>
+      ) : activeTab === 'journal' ? (
+        <div className="layout-grid">
+          <JournalPanel state={snapshot.state} />
           <EventLogPanel events={snapshot.events} />
         </div>
       ) : (

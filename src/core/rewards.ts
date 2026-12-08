@@ -99,7 +99,14 @@ export function claimPendingLoot(
     applyItemDelta(draft.inventory, [], allItems);
     const claimedIds = bundle.entries.map((e) => e.entryId);
     draft.pendingLoot = null;
-    return [{ type: 'PENDING_LOOT_CLAIMED', entryIds: claimedIds, timestampMs: nowMs }];
+    return [
+      {
+        type: 'PENDING_LOOT_CLAIMED',
+        entryIds: claimedIds,
+        itemsClaimed: allItems,
+        timestampMs: nowMs,
+      },
+    ];
   }
 
   const idx = bundle.entries.findIndex((e) => e.entryId === entryId);
@@ -116,7 +123,14 @@ export function claimPendingLoot(
   if (bundle.entries.length === 0) {
     draft.pendingLoot = null;
   }
-  return [{ type: 'PENDING_LOOT_CLAIMED', entryIds: [entryId], timestampMs: nowMs }];
+  return [
+    {
+      type: 'PENDING_LOOT_CLAIMED',
+      entryIds: [entryId],
+      itemsClaimed: [{ itemId: entry.itemId, quantity: entry.quantity }],
+      timestampMs: nowMs,
+    },
+  ];
 }
 
 export function discardPendingLoot(draft: GameState, nowMs: number): DomainEvent[] {

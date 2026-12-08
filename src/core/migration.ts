@@ -7,11 +7,13 @@ import type {
   GameStateV1,
   GameStateV2,
   GameStateV3,
+  GameStateV4,
   InventoryItem,
   SaveEnvelope,
   SaveEnvelopeV1,
   SaveEnvelopeV2,
   SaveEnvelopeV3,
+  SaveEnvelopeV4,
 } from './types';
 
 function isNonNegativeInt(v: unknown): v is number {
@@ -241,7 +243,7 @@ export function migrateV2ToV3(env: SaveEnvelopeV2): SaveEnvelopeV3 {
   };
 }
 
-export function migrateV3ToV4(env: SaveEnvelopeV3): SaveEnvelope {
+export function migrateV3ToV4(env: SaveEnvelopeV3): SaveEnvelopeV4 {
   const s = env.state;
   const clonedActivity = structuredClone(s.activity);
   const clonedEncounter = s.encounter ? structuredClone(s.encounter) : null;
@@ -256,7 +258,7 @@ export function migrateV3ToV4(env: SaveEnvelopeV3): SaveEnvelope {
   const originId: OriginId =
     s.character.originId in CONTENT.origins ? (s.character.originId as OriginId) : 'wanderer';
 
-  const state: GameState = {
+  const state: GameStateV4 = {
     schemaVersion: 4,
     saveId: s.saveId,
     revision: s.revision,
@@ -321,8 +323,6 @@ export function migrateV3ToV4(env: SaveEnvelopeV3): SaveEnvelope {
     reconciliation: structuredClone(s.reconciliation),
   };
 
-  assertStateInvariants(state);
-
   return {
     schemaVersion: 4,
     saveId: env.saveId,
@@ -332,9 +332,59 @@ export function migrateV3ToV4(env: SaveEnvelopeV3): SaveEnvelope {
   };
 }
 
+export function migrateV4ToV5(env: SaveEnvelopeV4): SaveEnvelope {
+  const s = env.state;
+  const clonedActivity = structuredClone(s.activity);
+  const clonedEncounter = s.encounter ? structuredClone(s.encounter) : null;
+  if (clonedActivity.status === 'running') {
+    clonedActivity.status = 'paused';
+    clonedActivity.lastStopReason = 'lifecycle_paused';
+  }
+  if (clonedEncounter && clonedEncounter.status === 'running') {
+    clonedEncounter.status = 'paused';
+  }
+
+  const state: GameState = {
+    ...structuredClone(s),
+    schemaVersion: 5,
+    activity: clonedActivity,
+    encounter: clonedEncounter,
+    wallet: { gold: RULES.startingGold },
+    world: {
+      currentAreaId: 'starting_home',
+      discoveredAreaIds: ['starting_home', 'whispering_forest'],
+    },
+    dungeon: null,
+    quests: {
+      q_first_tools: { status: 'active', progress: 0 },
+      q_first_harvest: { status: 'active', progress: 0 },
+      q_first_victory: { status: 'active', progress: 0 },
+    },
+    records: {
+      bestiary: {
+        green_slime: { discovered: false, defeated: 0 },
+        cave_beetle: { discovered: false, defeated: 0 },
+        ancient_guardian: { discovered: false, defeated: 0 },
+      },
+      collection: [],
+      achievements: [],
+    },
+  };
+
+  assertStateInvariants(state);
+
+  return {
+    schemaVersion: 5,
+    saveId: env.saveId,
+    revision: env.revision,
+    savedAtMs: env.savedAtMs,
+    state,
+  };
+}
+
 export function parseSaveEnvelope(
   raw: unknown
-): { envelope: SaveEnvelope; migratedFrom: 1 | 2 | 3 | null } | null {
+): { envelope: SaveEnvelope; migratedFrom: 1 | 2 | 3 | 4 | null } | null {
   if (!raw || typeof raw !== 'object') {
     return null;
   }
@@ -344,7 +394,8 @@ export function parseSaveEnvelope(
     try {
       const v2 = migrateV1ToV2(raw);
       const v3 = migrateV2ToV3(v2);
-      return { envelope: migrateV3ToV4(v3), migratedFrom: 1 };
+      const v4 = migrateV3ToV4(v3);
+      return { envelope: migrateV4ToV5(v4), migratedFrom: 1 };
     } catch {
       return null;
     }
@@ -365,7 +416,8 @@ export function parseSaveEnvelope(
     }
     try {
       const v3 = migrateV2ToV3(env as SaveEnvelopeV2);
-      return { envelope: migrateV3ToV4(v3), migratedFrom: 2 };
+      const v4 = migrateV3ToV4(v3);
+      return { envelope: migrateV4ToV5(v4), migratedFrom: 2 };
     } catch {
       return null;
     }
@@ -385,12 +437,33 @@ export function parseSaveEnvelope(
       return null;
     }
     try {
-      return { envelope: migrateV3ToV4(env as SaveEnvelopeV3), migratedFrom: 3 };
+      const v4 = migrateV3ToV4(env as SaveEnvelopeV3);
+      return { envelope: migrateV4ToV5(v4), migratedFrom: 3 };
     } catch {
       return null;
     }
   }
   if (candidate.schemaVersion === 4) {
+    const env = raw as Partial<SaveEnvelopeV4>;
+    if (
+      typeof env.saveId !== 'string' ||
+      env.saveId.trim().length === 0 ||
+      !isNonNegativeInt(env.revision) ||
+      !isNonNegativeInt(env.savedAtMs) ||
+      !env.state ||
+      env.state.schemaVersion !== 4 ||
+      env.state.saveId !== env.saveId ||
+      env.state.revision !== env.revision
+    ) {
+      return null;
+    }
+    try {
+      return { envelope: migrateV4ToV5(env as SaveEnvelopeV4), migratedFrom: 4 };
+    } catch {
+      return null;
+    }
+  }
+  if (candidate.schemaVersion === 5) {
     const env = raw as Partial<SaveEnvelope>;
     if (
       typeof env.saveId !== 'string' ||

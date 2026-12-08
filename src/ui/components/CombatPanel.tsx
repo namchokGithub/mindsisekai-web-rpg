@@ -78,11 +78,20 @@ export function CombatPanel({
       ) : (
         <div>
           <div className="row-between">
-            <strong>{CONTENT.enemies[enc.enemyId].name}</strong>
+            <strong>
+              {CONTENT.enemies[enc.enemyId].name}
+              {enc.bossPhase ? ` (Phase ${enc.bossPhase})` : ''}
+            </strong>
             <span>
               Enemy HP: <strong>{enc.enemyHp} / {CONTENT.enemies[enc.enemyId].maxHp}</strong>
             </span>
           </div>
+          {enc.telegraphing && (
+            <p role="alert" className="banner banner-warn">
+              Boss Telegraph: {enc.enemyAction.skillId} in{' '}
+              {(enc.enemyAction.remainingMs / 1000).toFixed(1)}s — Use Guard!
+            </p>
+          )}
           <div className="row-between">
             <span>
               Your HP: <strong>{state.character.currentHp} / {stats.maxHp}</strong>

@@ -193,11 +193,21 @@ export function assertStateInvariants(state: GameState): void {
     }
   }
 
-  // World Time
+  // World Time, Wallet, World, Quests, Records
   if (!state.worldTime) {
     throw new Error('Invariant violation: worldTime must exist');
   }
   assertNonNegativeInteger(state.worldTime.elapsedMs, 'worldTime.elapsedMs');
+  if (!state.wallet) {
+    throw new Error('Invariant violation: wallet must exist');
+  }
+  assertNonNegativeInteger(state.wallet.gold, 'wallet.gold');
+  if (!state.world || !(state.world.currentAreaId in CONTENT.areas)) {
+    throw new Error('Invariant violation: world.currentAreaId is invalid');
+  }
+  if (!state.quests || !state.records) {
+    throw new Error('Invariant violation: quests and records must exist');
+  }
 
   // Character HP bounds
   const stats = computeStatsForState(state);
@@ -309,7 +319,9 @@ export function assertStateInvariants(state: GameState): void {
     }
     if (
       !enc.enemyAction ||
-      (enc.enemyAction.skillId !== 'enemy_attack' && enc.enemyAction.skillId !== 'shell_bash')
+      (enc.enemyAction.skillId !== 'enemy_attack' &&
+        enc.enemyAction.skillId !== 'shell_bash' &&
+        enc.enemyAction.skillId !== 'quake_slam')
     ) {
       throw new Error('Invariant violation: encounter.enemyAction is invalid');
     }

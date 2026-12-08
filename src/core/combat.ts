@@ -9,13 +9,26 @@ import type { DomainEvent, EncounterState, GameState } from './types';
 
 function pickNextEnemyAction(
   enemyId: EnemyId,
-  enemyCooldownMs: number
-): EncounterState['enemyAction'] {
+  enemyCooldownMs: number,
+  bossPhase?: 1 | 2
+): { action: EncounterState['enemyAction']; telegraphing: boolean } {
   const def = CONTENT.enemies[enemyId];
-  if (def.special && enemyCooldownMs === 0) {
-    return { skillId: def.special.id, remainingMs: def.attackIntervalMs };
+  if (def.boss && bossPhase === 2 && enemyCooldownMs === 0) {
+    return {
+      action: { skillId: def.boss.telegraphSkillId, remainingMs: def.boss.telegraphDurationMs },
+      telegraphing: true,
+    };
   }
-  return { skillId: 'enemy_attack', remainingMs: def.attackIntervalMs };
+  if (def.special && enemyCooldownMs === 0) {
+    return {
+      action: { skillId: def.special.id, remainingMs: def.attackIntervalMs },
+      telegraphing: false,
+    };
+  }
+  return {
+    action: { skillId: 'enemy_attack', remainingMs: def.attackIntervalMs },
+    telegraphing: false,
+  };
 }
 
 function tickPlayerCooldowns(draft: GameState, deltaMs: number): void {
@@ -28,7 +41,8 @@ export function startEncounter(
   draft: GameState,
   enemyId: EnemyId,
   encounterId: string,
-  nowMs: number
+  nowMs: number,
+  options?: { allowDuringDungeon?: boolean }
 ): DomainEvent[] {
   const trimmedId = encounterId.trim();
   if (trimmedId.length === 0) {
@@ -38,12 +52,15 @@ export function startEncounter(
     reject('duplicate_action', `encounterId "${trimmedId}" was already completed`);
   }
 
-  assertCanStartRewardActivity(draft);
+  assertCanStartRewardActivity(draft, options);
 
   const def = CONTENT.enemies[enemyId];
   if (!def) {
     reject('unknown_target', `unknown enemy "${String(enemyId)}"`);
   }
+
+  const initialBossPhase: 1 | 2 | undefined = def.boss ? 1 : undefined;
+  const initialEnemyAction = pickNextEnemyAction(enemyId, 0, initialBossPhase);
 
   draft.encounter = {
     encounterId: trimmedId,
@@ -51,9 +68,10 @@ export function startEncounter(
     status: 'running',
     enemyHp: def.maxHp,
     playerAction: null,
-    enemyAction: pickNextEnemyAction(enemyId, 0),
+    enemyAction: initialEnemyAction.action,
     enemyCooldownMs: 0,
     guardedRemainingMs: 0,
+    ...(def.boss ? { bossPhase: initialBossPhase, telegraphing: initialEnemyAction.telegraphing } : {}),
   };
 
   return [
@@ -138,6 +156,7 @@ export function endEncounter(
     events.push({
       type: 'ENCOUNTER_ENDED',
       encounterId,
+      enemyId: enc.enemyId,
       outcome: 'victory',
       characterExp: enemyDef.characterExp,
       combatExp: enemyDef.combatExp,
@@ -151,6 +170,22 @@ export function endEncounter(
     }
     for (const newLevel of combatLevelUps) {
       events.push({ type: 'LEVEL_UP', track: 'combat', newLevel, timestampMs: nowMs });
+    }
+
+    if (draft.dungeon !== null) {
+      const dungeonDef = CONTENT.dungeons[draft.dungeon.dungeonId];
+      if (draft.dungeon.stageIndex + 1 >= dungeonDef.stages.length) {
+        const finishedDungeon = draft.dungeon;
+        draft.dungeon = null;
+        events.push({
+          type: 'DUNGEON_COMPLETED',
+          dungeonId: finishedDungeon.dungeonId,
+          runId: finishedDungeon.runId,
+          timestampMs: nowMs,
+        });
+      } else {
+        draft.dungeon.awaitingContinue = true;
+      }
     }
 
     if (draft.autoCombat.enabled) {
@@ -185,6 +220,7 @@ export function endEncounter(
     events.push({
       type: 'ENCOUNTER_ENDED',
       encounterId,
+      enemyId: enc.enemyId,
       outcome: 'defeat',
       characterExp: 0,
       combatExp: 0,
@@ -192,6 +228,16 @@ export function endEncounter(
       pendingLootCreated: false,
       timestampMs: nowMs,
     });
+    if (draft.dungeon !== null) {
+      const ended = draft.dungeon;
+      draft.dungeon = null;
+      events.push({
+        type: 'DUNGEON_ABANDONED',
+        dungeonId: ended.dungeonId,
+        runId: ended.runId,
+        timestampMs: nowMs,
+      });
+    }
     return events;
   }
 
@@ -199,6 +245,7 @@ export function endEncounter(
   events.push({
     type: 'ENCOUNTER_ENDED',
     encounterId,
+    enemyId: enc.enemyId,
     outcome: 'retreat',
     characterExp: 0,
     combatExp: 0,
@@ -206,6 +253,16 @@ export function endEncounter(
     pendingLootCreated: false,
     timestampMs: nowMs,
   });
+  if (draft.dungeon !== null) {
+    const ended = draft.dungeon;
+    draft.dungeon = null;
+    events.push({
+      type: 'DUNGEON_ABANDONED',
+      dungeonId: ended.dungeonId,
+      runId: ended.runId,
+      timestampMs: nowMs,
+    });
+  }
   return events;
 }
 
@@ -331,6 +388,27 @@ export function tickCombat(
           events.push(...endEncounter(draft, 'victory', nowMs));
           break;
         }
+        if (
+          enemyDef.boss &&
+          enc.bossPhase === 1 &&
+          enc.enemyHp <= Math.floor(enemyDef.maxHp * enemyDef.boss.phase2HpRatio)
+        ) {
+          enc.bossPhase = 2;
+          if (enc.enemyCooldownMs === 0 && !enc.telegraphing) {
+            enc.enemyAction = {
+              skillId: enemyDef.boss.telegraphSkillId,
+              remainingMs: enemyDef.boss.telegraphDurationMs,
+            };
+            enc.telegraphing = true;
+            events.push({
+              type: 'BOSS_TELEGRAPH',
+              enemyId: enc.enemyId,
+              skillId: enemyDef.boss.telegraphSkillId,
+              durationMs: enemyDef.boss.telegraphDurationMs,
+              timestampMs: nowMs,
+            });
+          }
+        }
       }
     }
 
@@ -348,8 +426,12 @@ export function tickCombat(
     if (enc.enemyAction.remainingMs === 0) {
       const enemyDef = CONTENT.enemies[enc.enemyId];
       const enemySkillId = enc.enemyAction.skillId;
-      const coefficient =
-        enemySkillId === 'shell_bash' && enemyDef.special ? enemyDef.special.coefficient : 1.0;
+      let coefficient = 1.0;
+      if (enemySkillId === 'shell_bash' && enemyDef.special) {
+        coefficient = enemyDef.special.coefficient;
+      } else if (enemySkillId === 'quake_slam' && enemyDef.boss) {
+        coefficient = enemyDef.boss.coefficient;
+      }
       const stats = currentStats(draft);
       const incomingMultiplier =
         enc.guardedRemainingMs > 0 ? RULES.guardedIncomingMultiplier : 1.0;
@@ -363,6 +445,9 @@ export function tickCombat(
       draft.character.currentHp = Math.max(0, draft.character.currentHp - dmg);
       if (enemySkillId === 'shell_bash' && enemyDef.special) {
         enc.enemyCooldownMs = enemyDef.special.cooldownMs;
+      } else if (enemySkillId === 'quake_slam' && enemyDef.boss) {
+        enc.enemyCooldownMs = enemyDef.boss.cooldownMs;
+        enc.telegraphing = false;
       }
 
       events.push({
@@ -379,7 +464,20 @@ export function tickCombat(
         break;
       }
 
-      enc.enemyAction = pickNextEnemyAction(enc.enemyId, enc.enemyCooldownMs);
+      const nextEnemy = pickNextEnemyAction(enc.enemyId, enc.enemyCooldownMs, enc.bossPhase);
+      enc.enemyAction = nextEnemy.action;
+      if (enemyDef.boss) {
+        enc.telegraphing = nextEnemy.telegraphing;
+        if (nextEnemy.telegraphing) {
+          events.push({
+            type: 'BOSS_TELEGRAPH',
+            enemyId: enc.enemyId,
+            skillId: enemyDef.boss.telegraphSkillId,
+            durationMs: enemyDef.boss.telegraphDurationMs,
+            timestampMs: nowMs,
+          });
+        }
+      }
     }
   }
 

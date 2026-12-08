@@ -1,7 +1,10 @@
 import type {
+  AchievementId,
   AffixId,
+  AreaId,
   ClassId,
   CombatSkillId,
+  DungeonId,
   EnemyId,
   EquipSlot,
   ItemId,
@@ -9,6 +12,7 @@ import type {
   ItemRarity,
   NodeId,
   OriginId,
+  QuestId,
   RecipeId,
   SkillTrack,
   SkillTreeNodeId,
@@ -87,9 +91,43 @@ export interface EncounterState {
   status: 'running' | 'paused';
   enemyHp: number;
   playerAction: { skillId: CombatSkillId; remainingMs: number } | null;
-  enemyAction: { skillId: 'enemy_attack' | 'shell_bash'; remainingMs: number };
+  enemyAction: { skillId: 'enemy_attack' | 'shell_bash' | 'quake_slam'; remainingMs: number };
   enemyCooldownMs: number;
   guardedRemainingMs: number;
+  bossPhase?: 1 | 2;
+  telegraphing?: boolean;
+}
+
+export interface DungeonRunState {
+  dungeonId: DungeonId;
+  runId: string;
+  stageIndex: number;
+  awaitingContinue: boolean;
+}
+
+export interface WalletState {
+  gold: number;
+}
+
+export interface WorldState {
+  currentAreaId: AreaId;
+  discoveredAreaIds: AreaId[];
+}
+
+export interface QuestProgressState {
+  status: 'active' | 'ready' | 'claimed';
+  progress: number;
+}
+
+export interface BestiaryEntry {
+  discovered: boolean;
+  defeated: number;
+}
+
+export interface RecordsState {
+  bestiary: Partial<Record<EnemyId, BestiaryEntry>>;
+  collection: ItemId[];
+  achievements: AchievementId[];
 }
 
 export interface AutoCombatStopRules {
@@ -178,6 +216,47 @@ export interface CharacterState {
 }
 
 export interface GameState {
+  schemaVersion: 5;
+  saveId: string;
+  revision: number;
+  createdAtMs: number;
+  lastUpdatedAtMs: number;
+  character: CharacterState;
+  skills: Record<SkillTrack, ExpTrack>;
+  skillTree: SkillTreeState;
+  inventory: InventoryState;
+  equipment: Record<EquipSlot, EquipmentInstance | null>;
+  home: HomeState;
+  worldTime: WorldTimeState;
+  wallet: WalletState;
+  world: WorldState;
+  dungeon: DungeonRunState | null;
+  quests: Record<QuestId, QuestProgressState>;
+  records: RecordsState;
+  nodes: Record<NodeId, NodeState>;
+  activity: ActivitySessionState;
+  encounter: EncounterState | null;
+  cooldowns: Record<CombatSkillId, number>;
+  pendingLoot: PendingLootBundle | null;
+  rng: RngState;
+  nextInstanceSeq: number;
+  completedActionIds: string[];
+  simulationCursor: SimulationCursor;
+  offlineConsent: boolean;
+  queue: ActivityQueueState;
+  autoCombat: AutoCombatState;
+  reconciliation: ReconciliationCheckpoint | null;
+}
+
+export interface SaveEnvelope {
+  schemaVersion: 5;
+  saveId: string;
+  revision: number;
+  savedAtMs: number;
+  state: GameState;
+}
+
+export interface GameStateV4 {
   schemaVersion: 4;
   saveId: string;
   revision: number;
@@ -205,12 +284,12 @@ export interface GameState {
   reconciliation: ReconciliationCheckpoint | null;
 }
 
-export interface SaveEnvelope {
+export interface SaveEnvelopeV4 {
   schemaVersion: 4;
   saveId: string;
   revision: number;
   savedAtMs: number;
-  state: GameState;
+  state: GameStateV4;
 }
 
 // Legacy P0 (v1), P1 (v2), P2 (v3) shapes for deterministic migration chain v1 -> v2 -> v3 -> v4
@@ -364,6 +443,13 @@ export type GameCommand =
   | { type: 'DEPOSIT_TO_STORAGE'; bagSlotIndex: number; quantity?: number }
   | { type: 'WITHDRAW_FROM_STORAGE'; storageSlotIndex: number; quantity?: number }
   | { type: 'UPGRADE_FORGE' }
+  | { type: 'SELECT_AREA'; areaId: AreaId }
+  | { type: 'BUY_ITEM'; itemId: ItemId; quantity: number }
+  | { type: 'SELL_ITEM'; slotIndex: number; quantity: number }
+  | { type: 'START_DUNGEON'; dungeonId: DungeonId; runId: string }
+  | { type: 'CONTINUE_DUNGEON' }
+  | { type: 'ABANDON_DUNGEON' }
+  | { type: 'CLAIM_QUEST'; questId: QuestId }
   | { type: 'START_ENCOUNTER'; enemyId: EnemyId; encounterId: string }
   | { type: 'USE_COMBAT_SKILL'; skillId: CombatSkillId }
   | { type: 'PAUSE_ENCOUNTER'; reason?: 'user' | 'lifecycle' }
@@ -446,6 +532,15 @@ export type DomainEvent =
   | { type: 'PLOT_READY'; plotId: number; cropId: 'wheat'; timestampMs: number }
   | { type: 'STORAGE_TRANSFERRED'; direction: 'deposit' | 'withdraw'; itemId: ItemId; quantity: number; timestampMs: number }
   | { type: 'FORGE_UPGRADED'; newLevel: number; timestampMs: number }
+  | { type: 'AREA_SELECTED'; areaId: AreaId; timestampMs: number }
+  | { type: 'MERCHANT_TRADE'; direction: 'buy' | 'sell'; itemId: ItemId; quantity: number; goldDelta: number; timestampMs: number }
+  | { type: 'DUNGEON_STARTED'; dungeonId: DungeonId; runId: string; timestampMs: number }
+  | { type: 'DUNGEON_STAGE_ADVANCED'; dungeonId: DungeonId; stageIndex: number; timestampMs: number }
+  | { type: 'DUNGEON_COMPLETED'; dungeonId: DungeonId; runId: string; timestampMs: number }
+  | { type: 'DUNGEON_ABANDONED'; dungeonId: DungeonId; runId: string; timestampMs: number }
+  | { type: 'BOSS_TELEGRAPH'; enemyId: EnemyId; skillId: 'quake_slam'; durationMs: number; timestampMs: number }
+  | { type: 'QUEST_CLAIMED'; questId: QuestId; goldGained: number; charExpGained: number; timestampMs: number }
+  | { type: 'ACHIEVEMENT_UNLOCKED'; achievementId: AchievementId; timestampMs: number }
   | { type: 'ENCOUNTER_STARTED'; encounterId: string; enemyId: EnemyId; timestampMs: number }
   | {
       type: 'COMBAT_ACTION_RESOLVED';
@@ -459,6 +554,7 @@ export type DomainEvent =
   | {
       type: 'ENCOUNTER_ENDED';
       encounterId: string;
+      enemyId: EnemyId;
       outcome: 'victory' | 'defeat' | 'retreat';
       characterExp: number;
       combatExp: number;
@@ -466,7 +562,7 @@ export type DomainEvent =
       pendingLootCreated: boolean;
       timestampMs: number;
     }
-  | { type: 'PENDING_LOOT_CLAIMED'; entryIds: string[]; timestampMs: number }
+  | { type: 'PENDING_LOOT_CLAIMED'; entryIds: string[]; itemsClaimed: ItemQty[]; timestampMs: number }
   | { type: 'PENDING_LOOT_DISCARDED'; entryIds: string[]; timestampMs: number }
   | { type: 'QUEUE_UPDATED'; length: number; blockedReason: StopReason | null; timestampMs: number }
   | { type: 'AUTO_COMBAT_STOPPED'; reason: string; timestampMs: number }

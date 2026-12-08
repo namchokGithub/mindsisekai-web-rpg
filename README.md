@@ -2,15 +2,14 @@
 
 An engine-first, single-player fantasy RPG featuring character progression, life skills, combat, idle progression, and reincarnation.
 
-## Current Milestone: P1 — Vertical Slice (Implemented on top of P0 Foundation)
+## Current Milestone: P3 — V1 Expansion (P0 + P1 + P2 + P3a + P3b Implemented, Save v5)
 
-- **Architecture:** `React UI` -> `Application Coordinator` -> `Headless Game Core` (pure TypeScript) <-> `Platform Adapters` (Clock, Lifecycle, IndexedDB Storage with CAS + Backup Recovery + `v1 -> v2` Migration, Web Locks Exclusive Writer).
-- **Playable Vertical Slice Loop:**
-  - **Gathering:** Mining (`Starter Ore Vein`) & Woodcutting (`Starter Oak Tree`) on Shared Gathering Engine
-  - **Production:** Smelting & Crafting (`Iron Ingot`, `Iron Pickaxe`, `Iron Axe`, `Iron Sword`) on Shared Recipe Engine (consume-on-completion)
-  - **Equipment & Modifiers:** Atomic Equip/Unequip/Swap (`Weapon`, `Pickaxe`, `Axe`) driving gathering speed and combat stats
-  - **Timed 1v1 Combat:** `Green Slime` & `Cave Beetle`, `Basic Attack` / `Slash` / `Guard`, player-first tie-break, Defeat 50% HP recovery, Retreat preserving cooldowns
-  - **Rewards & Pending Loot:** Persisted `mulberry32` RNG, bounded Pending Loot (`Claim All` / `Claim Item` / `Discard` with confirmation)
+- **Architecture:** `React UI` (Tabbed: `Overview / Skills / Home / World / Merchant / Journal`) -> `Application Coordinator` -> `Headless Game Core` (pure TypeScript) <-> `Platform Adapters` (Clock, Lifecycle, IndexedDB Storage with CAS + Backup Recovery + `v1 -> v2 -> v3 -> v4 -> v5` Migration, Web Locks Exclusive Writer).
+- **Implemented Systems:**
+  - **P0–P1 Core Loop:** Gathering (`Mining`, `Woodcutting`, `Fishing`), Production (`Smithing`, `Crafting`, `Cooking`, `Alchemy`), Equipment (`Weapon`, `Pickaxe`, `Axe`), Timed 1v1 Combat, Persisted `mulberry32` RNG, Bounded Pending Loot.
+  - **P2 Shared Progression:** Multi-boundary `advanceSimulation`, Repeat (AFK), Online Auto Combat, FIFO Activity Queue, Opt-in Offline Reconciliation (`8h` cap, clock anomaly protection).
+  - **P3a Character & Life:** Origins & Classes, Shared Skill Tree + Respec, Skill Mastery Lv2, Autonomous World Time Farming + Day/Night cycle, Home Storage (`8` slots) + Forge Lv2, Out-of-Combat Consumables, Equipment Rarity/Affix & Guaranteed Enhancement (`+1..+3`).
+  - **P3b World, Economy & Records:** World Areas, Single-Currency Gold Merchant, 2-Stage `Ruins Sanctum` Dungeon + `Ancient Guardian` Boss Phase 2 Telegraph, NPC Quests, Bestiary, Collection, and Achievements.
 
 ## Local Development
 
