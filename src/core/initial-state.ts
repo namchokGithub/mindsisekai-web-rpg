@@ -29,10 +29,12 @@ export function createInitialGameState(input: CreateInitialGameStateInput): Game
     character: {
       name: trimmedName,
       originId: P0_DEFINITIONS.originId,
+      level: 1,
       exp: 0,
     },
     skills: {
       mining: {
+        level: 1,
         exp: 0,
       },
     },

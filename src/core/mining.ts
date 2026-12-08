@@ -1,6 +1,7 @@
 import { sanitizeElapsedMs } from './clock';
 import { P0_DEFINITIONS } from './definitions';
-import { addItemToInventory, canAddItem } from './inventory';
+import { addItemToInventory, canAddItem, discardItemFromInventory } from './inventory';
+import { applyExpGain } from './progression';
 import { executeTransaction } from './transaction';
 import type { DomainEvent, GameCommand, GameState, TransactionResult } from './types';
 
@@ -91,6 +92,24 @@ function handleStopMining(draft: GameState, nowMs: number): DomainEvent[] {
   ];
 }
 
+function handleDiscardItem(
+  draft: GameState,
+  slotIndex: number,
+  quantity: number,
+  nowMs: number
+): DomainEvent[] {
+  const discarded = discardItemFromInventory(draft.inventory, slotIndex, quantity);
+  return [
+    {
+      type: 'ITEM_DISCARDED',
+      slotIndex,
+      itemId: discarded.itemId,
+      quantity: discarded.quantity,
+      timestampMs: nowMs,
+    },
+  ];
+}
+
 function handleTick(draft: GameState, rawDeltaMs: number, nowMs: number): DomainEvent[] {
   const deltaMs = sanitizeElapsedMs(rawDeltaMs);
   if (deltaMs === 0) {
@@ -160,10 +179,18 @@ function handleTick(draft: GameState, rawDeltaMs: number, nowMs: number): Domain
         return events;
       }
 
-      // Atomic completion commit: inventory, EXP, node charges, actionId, activity reset
+      // Atomic completion commit: inventory, EXP/levels, node charges, actionId, activity reset
       addItemToInventory(draft.inventory, P0_DEFINITIONS.oreItemId, P0_DEFINITIONS.miningYieldQty);
-      draft.character.exp += P0_DEFINITIONS.characterExpPerCycle;
-      draft.skills.mining.exp += P0_DEFINITIONS.miningExpPerCycle;
+      const charLevelUps = applyExpGain(
+        draft.character,
+        P0_DEFINITIONS.characterExpPerCycle,
+        P0_DEFINITIONS.characterLevelThresholds
+      );
+      const miningLevelUps = applyExpGain(
+        draft.skills.mining,
+        P0_DEFINITIONS.miningExpPerCycle,
+        P0_DEFINITIONS.miningLevelThresholds
+      );
       draft.miningNode.charges -= P0_DEFINITIONS.nodeChargeCost;
       if (draft.miningNode.charges === 0) {
         draft.miningNode.respawnRemainingMs = P0_DEFINITIONS.nodeRespawnMs;
@@ -186,6 +213,12 @@ function handleTick(draft: GameState, rawDeltaMs: number, nowMs: number): Domain
         remainingCharges: draft.miningNode.charges,
         timestampMs: nowMs,
       });
+      for (const newLevel of charLevelUps) {
+        events.push({ type: 'LEVEL_UP', track: 'character', newLevel, timestampMs: nowMs });
+      }
+      for (const newLevel of miningLevelUps) {
+        events.push({ type: 'LEVEL_UP', track: 'mining', newLevel, timestampMs: nowMs });
+      }
     }
   }
 
@@ -207,6 +240,8 @@ export function dispatchGameCommand(
         return handleResumeMining(draft, safeNowMs);
       case 'STOP_MINING':
         return handleStopMining(draft, safeNowMs);
+      case 'DISCARD_ITEM':
+        return handleDiscardItem(draft, cmd.slotIndex, cmd.quantity, safeNowMs);
       case 'TICK':
         return handleTick(draft, cmd.deltaMs, safeNowMs);
     }

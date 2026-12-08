@@ -85,4 +85,32 @@ describe('P0-05 Playable Web UI', () => {
 
     await coordinator.dispose();
   });
+
+  it('displays character/mining levels and supports manual discard with confirmation in InventoryPanel', async () => {
+    const coordinator = new GameCoordinator({
+      clock: new ManualClockAdapter(1000),
+      storage: new InMemoryStorageAdapter(),
+      writerLock: new MemoryWriterLockAdapter(),
+      lifecycle: new ManualLifecycleAdapter(),
+      autoTickIntervalMs: 0,
+    });
+    await coordinator.init();
+    await coordinator.newGame('Lyra');
+    await coordinator.dispatch({ type: 'START_MINING', actionId: 'ui-disc-1' });
+    await coordinator.tick(5000);
+
+    render(<App coordinator={coordinator} />);
+
+    expect(screen.getByText(/Lv 1 · 10 \/ 50/i)).toBeTruthy();
+    expect(screen.getByText(/Lv 1 · 5 \/ 25/i)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /^discard$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /confirm discard/i }));
+
+    await waitFor(() => {
+      expect(screen.getAllByText(/empty/i)).toHaveLength(2);
+    });
+
+    await coordinator.dispose();
+  });
 });

@@ -16,9 +16,10 @@ Shared instructions for AI coding agents working in this repository, regardless 
 - **Project:** MindsIsekai (`mindsisekai-web-rpg`)
 - **Description:** Engine-first, single-player Fantasy Life Simulation RPG / Isekai Web Prototype (V1). Text-based / UI-driven gameplay (buttons, cards, icons, progress bars, combat log) focusing on Game Core before Pixel Rendering.
 - **Core Features:**
-  - **Existing Implementation (P0 — Foundation / Playable Mining Prototype):** Character Creation (name + fixed P0 Origin), Mining Once (`5,000 ms`, `1 Ore`, `+10` Character EXP, `+5` Mining EXP), Resource Node Charges (`2` charges, `10,000 ms` respawn), Inventory (`2` slots, stack limit `10`), Foreground-only Activity Lifecycle (`Start/Pause/Resume/Stop`), durable Local IndexedDB Save/Reload with Exclusive Writer (Web Locks) + Save Identity/Revision CAS + Previous Valid Backup Recovery, and a thin React UI.
-  - **Planned P1–P4 (Candidate Specs — Not Yet Approved/Frozen):** P1 Vertical Slice (Woodcutting, Crafting, Equipment, Timed Combat), P2 Shared Progression (AFK, Auto Gathering/Combat, Offline Gathering/Production, Activity Queue), P3 V1 Expansion (Origin/Class, Skill Tree, Life Skills, World, Economy, Boss, Journal), P4 V1 Playable (Rebirth, Integration, Balance, Save Migration, Regression).
-- **Requirements:** [MindsIsekai_GDD_V1_Prototype_Rev03.pdf](file:///Users/socket9companylimited/Documents/playground/mindsisekai-web-rpg/docs/spec/MindsIsekai_GDD_V1_Prototype_Rev03.pdf) (V1 Game Design Overview, Rev.03; summary from Notion)
+  - **Existing Implementation (P0 — Foundation / Playable Mining Prototype):** Character Creation (name + fixed P0 Origin), Mining Once (`5,000 ms`, `1 Ore`, `+10` Character EXP, `+5` Mining EXP), Level & EXP Thresholds (`Character L1=50/L2=75`, `Mining L1=25` with overflow & cap), Resource Node Charges (`2` charges, `10,000 ms` respawn), Inventory (`2` slots, stack limit `10`, manual discard with confirmation), Foreground-only Activity Lifecycle (`Start/Pause/Resume/Stop`), durable Local IndexedDB Save/Reload with Exclusive Writer (Web Locks) + Save Identity/Revision CAS + Previous Valid Backup Recovery, and a thin React UI.
+  - **Planned P1 (Decisions Confirmed — Not Yet Implemented):** P1 Vertical Slice (Woodcutting, Crafting/Smithing, Equipment/Tools, Timed Combat, Basic Skills, Modifiers/RNG/Requirements, Pending Loot, `v1 -> v2` Save Migration) per [p1-vertical-slice-decisions.md](file:///Users/socket9companylimited/Documents/playground/mindsisekai-web-rpg/docs/spec/p1-vertical-slice-decisions.md).
+  - **Planned P2–P4 (Candidate Specs — Not Yet Approved/Frozen):** P2 Shared Progression (AFK, Auto Gathering/Combat, Offline Gathering/Production, Activity Queue), P3 V1 Expansion (Origin/Class, Skill Tree, Life Skills, World, Economy, Boss, Journal), P4 V1 Playable (Rebirth, Integration, Balance, Save Migration, Regression).
+- **Requirements:** [MindsIsekai_Web_RPG_Prototype_GDD.pdf](file:///Users/socket9companylimited/Documents/playground/mindsisekai-web-rpg/docs/spec/MindsIsekai_Web_RPG_Prototype_GDD.pdf) (V1 Web RPG Prototype Design Specification, Rev.04 · 22 pages; supersedes [MindsIsekai_GDD_V1_Prototype_Rev03.pdf](file:///Users/socket9companylimited/Documents/playground/mindsisekai-web-rpg/docs/spec/MindsIsekai_GDD_V1_Prototype_Rev03.pdf)) and [p1-vertical-slice-decisions.md](file:///Users/socket9companylimited/Documents/playground/mindsisekai-web-rpg/docs/spec/p1-vertical-slice-decisions.md) (Confirmed P1 Decision Boundaries & Prototype Fixture)
 - **Plan:** [2026-12-08-p0-foundation-mining-prototype.md](file:///Users/socket9companylimited/Documents/playground/mindsisekai-web-rpg/docs/superpowers/plans/2026-12-08-p0-foundation-mining-prototype.md) (P0 Foundation Implementation Plan)
 
 ## Tech Stack
@@ -35,7 +36,7 @@ Shared instructions for AI coding agents working in this repository, regardless 
 - **Package Manager:** pnpm
 - **Deployment:** Not yet locked in Approved P0 stack
 
-*(Authentication, Backend Service, Cloud Database, Multiplayer, and Native Desktop are explicit V1 Non-goals.)*
+_(Authentication, Backend Service, Cloud Database, Multiplayer, and Native Desktop are explicit V1 Non-goals.)_
 
 ## Commands
 
@@ -65,7 +66,9 @@ mindsisekai-web-rpg/
   slimekai.png                                        # Project image asset
   docs/
     spec/
-      MindsIsekai_GDD_V1_Prototype_Rev03.pdf          # V1 Game Design Overview (Rev.03)
+      MindsIsekai_Web_RPG_Prototype_GDD.pdf           # V1 Web RPG Prototype GDD (Rev.04 · primary spec)
+      MindsIsekai_GDD_V1_Prototype_Rev03.pdf          # V1 Game Design Overview (Rev.03 · superseded)
+      p1-vertical-slice-decisions.md                  # Confirmed P1 Decision Boundaries & Prototype Fixture
     superpowers/
       plans/
         2026-12-08-p0-foundation-mining-prototype.md  # P0 Implementation Plan (P0-01 to P0-06)
@@ -155,11 +158,16 @@ mindsisekai-web-rpg/
 
 ## Testing &amp; Verification
 
-- Follow the project-specific testing policy and command restrictions below.
-- Run relevant permitted validation commands after implementation, such as linting, type checking, builds, and tests.
-- Verify affected behavior and potential regressions where possible.
+- Follow the project-specific testing policy and command restrictions.
+- Test only what is necessary based on the scope and impact of the changes.
+- Prioritize testing business logic, critical functionality, and affected behavior.
+- Do not add or run automated tests for UI-only changes, such as styling, layout, or cosmetic adjustments.
+- Run only relevant tests covering modified code and affected functionality.
+- Do not run the full test suite unless changes have widespread impact or the user explicitly requests it.
+- Run linting, type checking, and builds only when relevant to the changes.
 - Do not weaken or remove tests merely to make changes pass.
-- Never claim successful verification without evidence. Report failed, skipped, or unavailable checks with reasons.
+- Never claim successful verification without evidence.
+- Report failed, skipped, or unavailable checks with reasons.
 
 ### Project Testing Policy
 
@@ -174,8 +182,8 @@ mindsisekai-web-rpg/
 
 ### Project Documentation Policy
 
-- `docs/spec/MindsIsekai_GDD_V1_Prototype_Rev03.pdf` is a V1 Game Design Overview summarized from Notion. For P0 implementation, `Confirmed P0 Decisions (D01–D09)` take precedence over any conflicting Candidate Specifications.
-- Distinguish clearly between existing implementation, approved P0 contracts, and unapproved P1–P4 Candidate Specifications. P1–P4 require Consistency Review and task breakdown before implementation begins.
+- `docs/spec/MindsIsekai_Web_RPG_Prototype_GDD.pdf` (Rev.04) is the primary V1 Design Specification summarized from Notion. For P0 implementation, `Confirmed P0 Decisions (D01–D09)` take precedence over any conflicting Candidate Specifications.
+- Distinguish clearly between existing implementation (P0), confirmed P1 decisions ([p1-vertical-slice-decisions.md](file:///Users/socket9companylimited/Documents/playground/mindsisekai-web-rpg/docs/spec/p1-vertical-slice-decisions.md)), and unapproved P2–P4 Candidate Specifications. P2–P4 require Consistency Review and confirming their Decision Boundaries (Rev.04 page 22) before implementation begins.
 
 ## Git Rules
 

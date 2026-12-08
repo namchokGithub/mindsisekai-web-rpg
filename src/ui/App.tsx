@@ -103,7 +103,13 @@ export function App({ coordinator }: AppProps) {
           onResume={() => void coordinator.dispatch({ type: 'RESUME_MINING' })}
           onStop={() => void coordinator.dispatch({ type: 'STOP_MINING' })}
         />
-        <InventoryPanel inventory={snapshot.state.inventory} />
+        <InventoryPanel
+          inventory={snapshot.state.inventory}
+          disabled={snapshot.status === 'storage_error'}
+          onDiscard={(slotIndex, quantity) =>
+            void coordinator.dispatch({ type: 'DISCARD_ITEM', slotIndex, quantity })
+          }
+        />
         <EventLogPanel events={snapshot.events} />
       </div>
     </main>

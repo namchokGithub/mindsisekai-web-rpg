@@ -16,6 +16,10 @@ function formatEvent(event: DomainEvent): string {
       return `Mining stopped (${event.reason})`;
     case 'MINING_COMPLETED':
       return `Mined +${event.quantity} Iron Ore, +${event.characterExp} Char EXP, +${event.miningExp} Mining EXP (${event.remainingCharges} charges left)`;
+    case 'LEVEL_UP':
+      return `${event.track === 'character' ? 'Character' : 'Mining'} reached Level ${event.newLevel}!`;
+    case 'ITEM_DISCARDED':
+      return `Discarded ${event.quantity}x ${event.itemId} from slot ${event.slotIndex + 1}`;
     case 'NODE_RESPAWNED':
       return `Mining node respawned (${event.charges} charges)`;
     case 'SYSTEM_NOTE':

@@ -10,6 +10,8 @@ export const P0_DEFINITIONS = Object.freeze({
   miningYieldQty: 1,
   characterExpPerCycle: 10,
   miningExpPerCycle: 5,
+  characterLevelThresholds: Object.freeze([50, 75] as const),
+  miningLevelThresholds: Object.freeze([25] as const),
   nodeMaxCharges: 2,
   nodeChargeCost: 1,
   nodeRespawnMs: 10000,

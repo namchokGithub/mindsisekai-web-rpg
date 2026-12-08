@@ -27,10 +27,24 @@ export function assertStateInvariants(state: GameState): void {
   if (state.character.originId !== P0_DEFINITIONS.originId) {
     throw new Error('Invariant violation: invalid P0 character.originId');
   }
+  assertNonNegativeInteger(state.character.level, 'character.level');
+  if (
+    state.character.level < 1 ||
+    state.character.level > P0_DEFINITIONS.characterLevelThresholds.length + 1
+  ) {
+    throw new Error('Invariant violation: character.level out of bounds');
+  }
   assertNonNegativeInteger(state.character.exp, 'character.exp');
 
   if (!state.skills || !state.skills.mining) {
     throw new Error('Invariant violation: skills.mining must exist');
+  }
+  assertNonNegativeInteger(state.skills.mining.level, 'skills.mining.level');
+  if (
+    state.skills.mining.level < 1 ||
+    state.skills.mining.level > P0_DEFINITIONS.miningLevelThresholds.length + 1
+  ) {
+    throw new Error('Invariant violation: skills.mining.level out of bounds');
   }
   assertNonNegativeInteger(state.skills.mining.exp, 'skills.mining.exp');
 

@@ -162,4 +162,72 @@ describe('P0-03 Playable Mining Domain', () => {
       expect(replay.reason).toMatch(/duplicate|already completed/i);
     }
   });
+
+  it('levels up Character (L1=50, L2=75) and Mining (L1=25) with overflow retention and cap', () => {
+    let state = createInitialGameState({ characterName: 'Aria', saveId: 's-lvl', nowMs: 0 });
+    expect(state.character.level).toBe(1);
+    expect(state.skills.mining.level).toBe(1);
+
+    // 5 completed mines = 50 Char EXP (L1->L2, 0 overflow), 25 Mining EXP (L1->L2, 0 overflow)
+    let now = 0;
+    for (let i = 1; i <= 5; i += 1) {
+      if (state.miningNode.charges === 0) {
+        now += 10000;
+        state = mustDispatch(state, { type: 'TICK', deltaMs: 10000 }, now).nextState;
+      }
+      state = mustDispatch(state, { type: 'START_MINING', actionId: `lvl-${i}` }, now).nextState;
+      now += 5000;
+      const res = mustDispatch(state, { type: 'TICK', deltaMs: 5000 }, now);
+      state = res.nextState;
+      if (i === 5) {
+        expect(res.events.some((e) => e.type === 'LEVEL_UP' && e.track === 'character' && e.newLevel === 2)).toBe(true);
+        expect(res.events.some((e) => e.type === 'LEVEL_UP' && e.track === 'mining' && e.newLevel === 2)).toBe(true);
+      }
+    }
+
+    expect(state.character.level).toBe(2);
+    expect(state.character.exp).toBe(0);
+    expect(state.skills.mining.level).toBe(2);
+    expect(state.skills.mining.exp).toBe(0);
+
+    // 8 more mines = 80 Char EXP -> L2->L3 (75) with cap at L3 (exp clamped to 0), Mining stays capped at L2
+    for (let i = 6; i <= 13; i += 1) {
+      if (state.miningNode.charges === 0) {
+        now += 10000;
+        state = mustDispatch(state, { type: 'TICK', deltaMs: 10000 }, now).nextState;
+      }
+      state = mustDispatch(state, { type: 'START_MINING', actionId: `lvl-${i}` }, now).nextState;
+      now += 5000;
+      state = mustDispatch(state, { type: 'TICK', deltaMs: 5000 }, now).nextState;
+    }
+
+    expect(state.character.level).toBe(3);
+    expect(state.character.exp).toBe(0);
+    expect(state.skills.mining.level).toBe(2);
+    expect(state.skills.mining.exp).toBe(0);
+  });
+
+  it('supports manual DISCARD_ITEM to free inventory space and validates quantity/slot', () => {
+    let state = createInitialGameState({ characterName: 'Aria', saveId: 's-disc', nowMs: 0 });
+    state.inventory.slots = [
+      { itemId: P0_DEFINITIONS.oreItemId, quantity: 10 },
+      { itemId: P0_DEFINITIONS.oreItemId, quantity: 10 },
+    ];
+
+    // Invalid slot or quantity rejected without mutation
+    expect(dispatchGameCommand(state, { type: 'DISCARD_ITEM', slotIndex: 5, quantity: 1 }, 100).ok).toBe(false);
+    expect(dispatchGameCommand(state, { type: 'DISCARD_ITEM', slotIndex: 0, quantity: 0 }, 100).ok).toBe(false);
+    expect(dispatchGameCommand(state, { type: 'DISCARD_ITEM', slotIndex: 0, quantity: 11 }, 100).ok).toBe(false);
+
+    // Partial discard
+    const partial = mustDispatch(state, { type: 'DISCARD_ITEM', slotIndex: 0, quantity: 4 }, 100);
+    state = partial.nextState;
+    expect(state.inventory.slots[0]).toEqual({ itemId: P0_DEFINITIONS.oreItemId, quantity: 6 });
+    expect(partial.events.some((e) => e.type === 'ITEM_DISCARDED' && e.quantity === 4)).toBe(true);
+
+    // Full slot discard clears slot to null and allows mining again
+    state = mustDispatch(state, { type: 'DISCARD_ITEM', slotIndex: 0, quantity: 6 }, 200).nextState;
+    expect(state.inventory.slots[0]).toBeNull();
+    expect(dispatchGameCommand(state, { type: 'START_MINING', actionId: 'after-discard' }, 200).ok).toBe(true);
+  });
 });

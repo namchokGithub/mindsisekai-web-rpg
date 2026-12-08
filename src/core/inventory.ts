@@ -51,3 +51,27 @@ export function addItemToInventory(
     }
   }
 }
+
+export function discardItemFromInventory(
+  inventory: InventoryState,
+  slotIndex: number,
+  quantity: number
+): { itemId: string; quantity: number } {
+  if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= inventory.slots.length) {
+    throw new Error(`Invalid inventory slotIndex: ${slotIndex}`);
+  }
+  const slot = inventory.slots[slotIndex];
+  if (!slot) {
+    throw new Error(`Inventory slot ${slotIndex} is empty`);
+  }
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > slot.quantity) {
+    throw new Error(
+      `Invalid discard quantity ${quantity}: must be between 1 and ${slot.quantity}`
+    );
+  }
+
+  const itemId = slot.itemId;
+  const nextQuantity = slot.quantity - quantity;
+  inventory.slots[slotIndex] = nextQuantity === 0 ? null : { itemId, quantity: nextQuantity };
+  return { itemId, quantity };
+}

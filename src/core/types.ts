@@ -1,10 +1,12 @@
 export interface CharacterState {
   name: string;
   originId: string;
+  level: number;
   exp: number;
 }
 
 export interface MiningSkillState {
+  level: number;
   exp: number;
 }
 
@@ -70,6 +72,7 @@ export type GameCommand =
   | { type: 'PAUSE_MINING'; reason?: 'user' | 'lifecycle' }
   | { type: 'RESUME_MINING' }
   | { type: 'STOP_MINING' }
+  | { type: 'DISCARD_ITEM'; slotIndex: number; quantity: number }
   | { type: 'TICK'; deltaMs: number };
 
 export type DomainEvent =
@@ -85,6 +88,14 @@ export type DomainEvent =
       characterExp: number;
       miningExp: number;
       remainingCharges: number;
+      timestampMs: number;
+    }
+  | { type: 'LEVEL_UP'; track: 'character' | 'mining'; newLevel: number; timestampMs: number }
+  | {
+      type: 'ITEM_DISCARDED';
+      slotIndex: number;
+      itemId: string;
+      quantity: number;
       timestampMs: number;
     }
   | { type: 'NODE_RESPAWNED'; nodeId: string; charges: number; timestampMs: number }
