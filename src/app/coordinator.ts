@@ -1,0 +1,424 @@
+import type { ClockAdapter } from '../adapters/clock';
+import type { LifecycleAdapter } from '../adapters/lifecycle';
+import type { StorageAdapter } from '../adapters/storage';
+import type { WriterLockAdapter, WriterLockHandle } from '../adapters/writer-lock';
+import { createInitialGameState } from '../core/initial-state';
+import { dispatchGameCommand } from '../core/mining';
+import type { DomainEvent, GameCommand, GameState, SaveEnvelope } from '../core/types';
+
+export type CoordinatorStatus = 'loading' | 'menu' | 'ready' | 'lock_denied' | 'storage_error';
+
+export interface CoordinatorSnapshot {
+  status: CoordinatorStatus;
+  state: GameState | null;
+  hasSavedGame: boolean;
+  events: DomainEvent[];
+  recoveredFromBackup: boolean;
+  errorMessage: string | null;
+}
+
+export interface GameCoordinatorDeps {
+  clock: ClockAdapter;
+  storage: StorageAdapter;
+  writerLock: WriterLockAdapter;
+  lifecycle: LifecycleAdapter;
+  lockName?: string;
+  autoTickIntervalMs?: number;
+}
+
+const MAX_EVENT_LOG = 50;
+
+export class GameCoordinator {
+  private readonly clock: ClockAdapter;
+  private readonly storage: StorageAdapter;
+  private readonly writerLock: WriterLockAdapter;
+  private readonly lifecycle: LifecycleAdapter;
+  private readonly lockName: string;
+  private readonly autoTickIntervalMs: number;
+
+  private lockHandle: WriterLockHandle | null = null;
+  private unsubscribeLifecycle: (() => void) | null = null;
+  private tickTimer: ReturnType<typeof setInterval> | null = null;
+  private lastTickClockMs: number | null = null;
+
+  private status: CoordinatorStatus = 'loading';
+  private committedState: GameState | null = null;
+  private pendingSavedEnvelope: SaveEnvelope | null = null;
+  private events: DomainEvent[] = [];
+  private recoveredFromBackup = false;
+  private errorMessage: string | null = null;
+
+  private snapshot: CoordinatorSnapshot;
+  private readonly listeners = new Set<() => void>();
+  private queue: Promise<unknown> = Promise.resolve();
+  private actionCounter = 0;
+
+  constructor(deps: GameCoordinatorDeps) {
+    this.clock = deps.clock;
+    this.storage = deps.storage;
+    this.writerLock = deps.writerLock;
+    this.lifecycle = deps.lifecycle;
+    this.lockName = deps.lockName ?? 'mindsisekai-p0-writer';
+    this.autoTickIntervalMs = deps.autoTickIntervalMs ?? 200;
+    this.snapshot = this.buildSnapshot();
+  }
+
+  private buildSnapshot(): CoordinatorSnapshot {
+    return {
+      status: this.status,
+      state: this.committedState,
+      hasSavedGame: this.pendingSavedEnvelope !== null || this.committedState !== null,
+      events: this.events,
+      recoveredFromBackup: this.recoveredFromBackup,
+      errorMessage: this.errorMessage,
+    };
+  }
+
+  private publish(): void {
+    this.snapshot = this.buildSnapshot();
+    for (const listener of this.listeners) {
+      listener();
+    }
+  }
+
+  private appendEvents(newEvents: DomainEvent[]): void {
+    if (newEvents.length === 0) return;
+    this.events = [...newEvents, ...this.events].slice(0, MAX_EVENT_LOG);
+  }
+
+  private enqueue<T>(work: () => Promise<T>): Promise<T> {
+    const next = this.queue.then(work, work);
+    this.queue = next.catch(() => undefined);
+    return next;
+  }
+
+  getSnapshot(): CoordinatorSnapshot {
+    return this.snapshot;
+  }
+
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  nextActionId(): string {
+    this.actionCounter += 1;
+    const suffix =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${this.clock.now()}-${this.actionCounter}-${Math.random().toString(36).slice(2, 8)}`;
+    return `mine-${suffix}`;
+  }
+
+  async flush(): Promise<void> {
+    await this.queue;
+  }
+
+  async init(): Promise<void> {
+    return this.enqueue(async () => {
+      if (this.status !== 'loading') {
+        return;
+      }
+      const handle = await this.writerLock.acquire(this.lockName);
+      if (!handle) {
+        this.status = 'lock_denied';
+        this.errorMessage = 'Another tab or window currently holds the exclusive save writer lock.';
+        this.publish();
+        return;
+      }
+      this.lockHandle = handle;
+
+      try {
+        const loaded = await this.storage.load();
+        if (loaded.status === 'ok') {
+          this.pendingSavedEnvelope = loaded.envelope;
+          this.recoveredFromBackup = loaded.recoveredFromBackup;
+          if (loaded.recoveredFromBackup) {
+            this.appendEvents([
+              {
+                type: 'SYSTEM_NOTE',
+                message: 'Primary save was corrupted; recovered from previous valid backup.',
+                timestampMs: this.clock.now(),
+              },
+            ]);
+          }
+          this.status = 'menu';
+        } else if (loaded.status === 'empty') {
+          this.pendingSavedEnvelope = null;
+          this.status = 'menu';
+        } else {
+          this.pendingSavedEnvelope = null;
+          this.status = 'menu';
+          this.errorMessage = loaded.reason;
+        }
+      } catch (error) {
+        this.status = 'storage_error';
+        this.errorMessage = error instanceof Error ? error.message : String(error);
+      }
+
+      this.unsubscribeLifecycle = this.lifecycle.subscribe(() => {
+        void this.pauseForLifecycle();
+      });
+
+      this.publish();
+    });
+  }
+
+  async newGame(characterName: string): Promise<boolean> {
+    return this.enqueue(async () => {
+      if (this.status !== 'menu') {
+        return false;
+      }
+      const nowMs = this.clock.now();
+      const saveId =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `save-${nowMs}-${Math.random().toString(36).slice(2, 8)}`;
+
+      let initialState: GameState;
+      try {
+        initialState = createInitialGameState({ characterName, saveId, nowMs });
+      } catch (error) {
+        this.errorMessage = error instanceof Error ? error.message : String(error);
+        this.publish();
+        return false;
+      }
+
+      const envelope: SaveEnvelope = {
+        schemaVersion: 1,
+        saveId: initialState.saveId,
+        revision: initialState.revision,
+        savedAtMs: nowMs,
+        state: initialState,
+      };
+
+      try {
+        await this.storage.commit(envelope, null);
+      } catch (error) {
+        this.status = 'storage_error';
+        this.errorMessage = error instanceof Error ? error.message : String(error);
+        this.publish();
+        return false;
+      }
+
+      this.committedState = initialState;
+      this.pendingSavedEnvelope = envelope;
+      this.status = 'ready';
+      this.errorMessage = null;
+      this.events = [
+        {
+          type: 'SYSTEM_NOTE',
+          message: `New game started for ${initialState.character.name}.`,
+          timestampMs: nowMs,
+        },
+      ];
+      this.startAutoTick();
+      this.publish();
+      return true;
+    });
+  }
+
+  async continueGame(): Promise<boolean> {
+    return this.enqueue(async () => {
+      if (this.status !== 'menu') {
+        return false;
+      }
+      if (!this.pendingSavedEnvelope) {
+        return false;
+      }
+
+      let state = structuredClone(this.pendingSavedEnvelope.state);
+      const nowMs = this.clock.now();
+
+      // P0 Foreground-only policy: partial progress loads as paused and requires manual Resume
+      if (state.activity.status === 'running') {
+        const pausedRes = dispatchGameCommand(
+          state,
+          { type: 'PAUSE_MINING', reason: 'lifecycle' },
+          nowMs
+        );
+        if (!pausedRes.ok) {
+          this.errorMessage = pausedRes.reason;
+          this.publish();
+          return false;
+        }
+        const nextEnvelope: SaveEnvelope = {
+          schemaVersion: 1,
+          saveId: pausedRes.nextState.saveId,
+          revision: pausedRes.nextState.revision,
+          savedAtMs: nowMs,
+          state: pausedRes.nextState,
+        };
+        try {
+          await this.storage.commit(nextEnvelope, state.revision);
+        } catch (error) {
+          this.status = 'storage_error';
+          this.errorMessage = error instanceof Error ? error.message : String(error);
+          this.publish();
+          return false;
+        }
+        state = pausedRes.nextState;
+        this.pendingSavedEnvelope = nextEnvelope;
+        this.appendEvents(pausedRes.events);
+      }
+
+      this.committedState = state;
+      this.status = 'ready';
+      this.errorMessage = null;
+      this.appendEvents([
+        {
+          type: 'SYSTEM_NOTE',
+          message: `Loaded save for ${state.character.name}.`,
+          timestampMs: nowMs,
+        },
+      ]);
+      this.startAutoTick();
+      this.publish();
+      return true;
+    });
+  }
+
+  async dispatch(command: GameCommand): Promise<boolean> {
+    return this.enqueue(async () => {
+      if (this.status !== 'ready' || !this.committedState) {
+        return false;
+      }
+
+      const currentState = this.committedState;
+      const nowMs = this.clock.now();
+      const result = dispatchGameCommand(currentState, command, nowMs);
+      if (!result.ok) {
+        this.errorMessage = result.reason;
+        this.publish();
+        return false;
+      }
+
+      const envelope: SaveEnvelope = {
+        schemaVersion: 1,
+        saveId: result.nextState.saveId,
+        revision: result.nextState.revision,
+        savedAtMs: nowMs,
+        state: result.nextState,
+      };
+
+      try {
+        await this.storage.commit(envelope, currentState.revision);
+      } catch (error) {
+        // Halt mutations and preserve last committed state
+        this.stopAutoTick();
+        this.status = 'storage_error';
+        this.errorMessage = error instanceof Error ? error.message : String(error);
+        this.publish();
+        return false;
+      }
+
+      this.committedState = result.nextState;
+      this.pendingSavedEnvelope = envelope;
+      this.errorMessage = null;
+      if (command.type === 'START_MINING' || command.type === 'RESUME_MINING') {
+        this.lastTickClockMs = nowMs;
+      }
+      this.appendEvents(result.events);
+      this.publish();
+      return true;
+    });
+  }
+
+  private async pauseForLifecycle(): Promise<void> {
+    return this.enqueue(async () => {
+      if (this.status !== 'ready' || !this.committedState) {
+        return;
+      }
+      if (this.committedState.activity.status !== 'running') {
+        return;
+      }
+      const currentState = this.committedState;
+      const nowMs = this.clock.now();
+      const result = dispatchGameCommand(
+        currentState,
+        { type: 'PAUSE_MINING', reason: 'lifecycle' },
+        nowMs
+      );
+      if (!result.ok) {
+        return;
+      }
+      const envelope: SaveEnvelope = {
+        schemaVersion: 1,
+        saveId: result.nextState.saveId,
+        revision: result.nextState.revision,
+        savedAtMs: nowMs,
+        state: result.nextState,
+      };
+      try {
+        await this.storage.commit(envelope, currentState.revision);
+      } catch (error) {
+        this.stopAutoTick();
+        this.status = 'storage_error';
+        this.errorMessage = error instanceof Error ? error.message : String(error);
+        this.publish();
+        return;
+      }
+      this.committedState = result.nextState;
+      this.pendingSavedEnvelope = envelope;
+      this.appendEvents(result.events);
+      this.publish();
+    });
+  }
+
+  async tick(deltaMs: number): Promise<boolean> {
+    return this.dispatch({ type: 'TICK', deltaMs });
+  }
+
+  private startAutoTick(): void {
+    if (this.autoTickIntervalMs <= 0 || this.tickTimer !== null) {
+      return;
+    }
+    this.lastTickClockMs = this.clock.now();
+    this.tickTimer = setInterval(() => {
+      const nowMs = this.clock.now();
+      const prevMs = this.lastTickClockMs ?? nowMs;
+      this.lastTickClockMs = nowMs;
+
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return;
+      }
+      const state = this.committedState;
+      if (this.status !== 'ready' || !state) {
+        return;
+      }
+      const needsTick =
+        state.activity.status === 'running' ||
+        (state.miningNode.charges === 0 && state.miningNode.respawnRemainingMs > 0);
+      if (!needsTick) {
+        return;
+      }
+      const rawDeltaMs = nowMs - prevMs;
+      const maxForegroundStepMs = Math.max(this.autoTickIntervalMs * 2, 1000);
+      const deltaMs = Math.min(rawDeltaMs, maxForegroundStepMs);
+      if (deltaMs > 0) {
+        void this.dispatch({ type: 'TICK', deltaMs });
+      }
+    }, this.autoTickIntervalMs);
+  }
+
+  private stopAutoTick(): void {
+    if (this.tickTimer !== null) {
+      clearInterval(this.tickTimer);
+      this.tickTimer = null;
+    }
+    this.lastTickClockMs = null;
+  }
+
+  async dispose(): Promise<void> {
+    this.stopAutoTick();
+    this.unsubscribeLifecycle?.();
+    this.unsubscribeLifecycle = null;
+    await this.flush();
+    if (this.lockHandle) {
+      await this.lockHandle.release();
+      this.lockHandle = null;
+    }
+  }
+}

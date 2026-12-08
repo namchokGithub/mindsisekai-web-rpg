@@ -16,22 +16,21 @@ Shared instructions for AI coding agents working in this repository, regardless 
 - **Project:** MindsIsekai (`mindsisekai-web-rpg`)
 - **Description:** Engine-first, single-player Fantasy Life Simulation RPG / Isekai Web Prototype (V1). Text-based / UI-driven gameplay (buttons, cards, icons, progress bars, combat log) focusing on Game Core before Pixel Rendering.
 - **Core Features:**
-  - **Existing Implementation:** None yet (documentation and specification only; no source code, `package.json`, or tests initialized).
-  - **Planned P0 (Approved — Foundation / Playable Mining Prototype):** Character Creation (name + fixed P0 Origin), Mining Once (`5,000 ms`, `1 Ore`, `+10` Character EXP, `+5` Mining EXP), Resource Node Charges (`2` charges, `10,000 ms` respawn), Inventory (`2` slots, stack limit `10`), Foreground-only Activity Lifecycle (`Start/Pause/Resume/Stop`), and durable Local Save/Reload with Single Writer + Backup Recovery.
+  - **Existing Implementation (P0 — Foundation / Playable Mining Prototype):** Character Creation (name + fixed P0 Origin), Mining Once (`5,000 ms`, `1 Ore`, `+10` Character EXP, `+5` Mining EXP), Resource Node Charges (`2` charges, `10,000 ms` respawn), Inventory (`2` slots, stack limit `10`), Foreground-only Activity Lifecycle (`Start/Pause/Resume/Stop`), durable Local IndexedDB Save/Reload with Exclusive Writer (Web Locks) + Save Identity/Revision CAS + Previous Valid Backup Recovery, and a thin React UI.
   - **Planned P1–P4 (Candidate Specs — Not Yet Approved/Frozen):** P1 Vertical Slice (Woodcutting, Crafting, Equipment, Timed Combat), P2 Shared Progression (AFK, Auto Gathering/Combat, Offline Gathering/Production, Activity Queue), P3 V1 Expansion (Origin/Class, Skill Tree, Life Skills, World, Economy, Boss, Journal), P4 V1 Playable (Rebirth, Integration, Balance, Save Migration, Regression).
 - **Requirements:** [MindsIsekai_GDD_V1_Prototype_Rev03.pdf](file:///Users/socket9companylimited/Documents/playground/mindsisekai-web-rpg/docs/spec/MindsIsekai_GDD_V1_Prototype_Rev03.pdf) (V1 Game Design Overview, Rev.03; summary from Notion)
 - **Plan:** [2026-12-08-p0-foundation-mining-prototype.md](file:///Users/socket9companylimited/Documents/playground/mindsisekai-web-rpg/docs/superpowers/plans/2026-12-08-p0-foundation-mining-prototype.md) (P0 Foundation Implementation Plan)
 
 ## Tech Stack
 
-> Status: Approved for P0 (not yet installed in the repository).
+> Status: Installed and verified for P0.
 
 - **Language:** TypeScript (Pure TypeScript for Headless Game Core)
-- **Framework &amp; Runtime:** React, Web Browser
-- **UI &amp; Styling:** Not yet locked in Approved P0 stack
-- **State Management:** Not yet locked in Approved P0 stack
-- **Database &amp; Storage:** IndexedDB (local persistence with Exclusive Writer + Transactional Save Identity/Revision CAS; Web Locks approach to be verified with real tests)
-- **Testing:** Vitest (plus real browser verification for Writer Lock, Lifecycle, and Persistence)
+- **Framework &amp; Runtime:** React 19, Web Browser
+- **UI &amp; Styling:** Plain CSS (`src/ui/App.css`; styling library intentionally unlocked in P0)
+- **State Management:** Coordinator subscription via `useSyncExternalStore` (state library intentionally unlocked in P0)
+- **Database &amp; Storage:** IndexedDB (local persistence with Exclusive Writer via Web Locks + Transactional Save Identity/Revision CAS + Backup Recovery)
+- **Testing:** Vitest, `@testing-library/react`, `jsdom`, `fake-indexeddb` (plus manual real-browser verification for Writer Lock & IndexedDB)
 - **Build Tools:** Vite
 - **Package Manager:** pnpm
 - **Deployment:** Not yet locked in Approved P0 stack
@@ -41,13 +40,12 @@ Shared instructions for AI coding agents working in this repository, regardless 
 ## Commands
 
 ```text
-# No package.json or scripts exist yet.
-# Planned for P0-01 (pnpm + Vite + Vitest):
-# pnpm install         # Install dependencies
-# pnpm dev             # Run locally
-# pnpm build           # Build
-# pnpm test:run        # Run tests
-# pnpm typecheck       # Type check
+pnpm install         # Install dependencies
+pnpm dev             # Run local Vite dev server
+pnpm build           # Type check and production build (tsc --noEmit && vite build)
+pnpm test            # Run Vitest in watch mode
+pnpm test:run        # Run Vitest test suite once (including P0 T01-T16 regression tests)
+pnpm typecheck       # Run TypeScript type check (tsc --noEmit)
 ```
 
 - Use existing project scripts, tooling, package manager, and lockfile conventions once initialized.
@@ -59,7 +57,11 @@ Shared instructions for AI coding agents working in this repository, regardless 
 ```text
 mindsisekai-web-rpg/
   AGENTS.md                                           # Shared AI coding agent rules & project context
-  README.md                                           # Repository overview
+  README.md                                           # Repository overview & local run guide
+  package.json                                        # pnpm manifest & scripts
+  tsconfig.json                                       # Strict TypeScript config
+  vite.config.ts                                      # Vite + Vitest config
+  index.html                                          # Web entry HTML
   slimekai.png                                        # Project image asset
   docs/
     spec/
@@ -67,12 +69,18 @@ mindsisekai-web-rpg/
     superpowers/
       plans/
         2026-12-08-p0-foundation-mining-prototype.md  # P0 Implementation Plan (P0-01 to P0-06)
-  # Planned in P0-01..P0-06 (not yet created):
-  # src/core/          # Headless Game Core (pure TypeScript)
-  # src/adapters/      # Platform Adapters (Clock, Storage, Writer Lock, Lifecycle)
-  # src/app/           # Application Coordinator (serialized commands, commit boundary)
-  # src/ui/            # React UI (read model / user intent)
-  # tests/             # Vitest unit, UI, and P0 T01-T16 regression tests
+  src/
+    main.tsx                                          # Composition root wiring adapters, coordinator & React UI
+    core/                                             # Headless Game Core (pure TypeScript, zero DOM/React/IDB imports)
+    adapters/                                         # Platform Adapters (Clock, Storage/IndexedDB, Writer Lock, Lifecycle)
+    app/                                              # Application Coordinator (serialized commands, durable commit boundary)
+    ui/                                               # React UI (read model / user intent only)
+  tests/
+    core/                                             # Core foundation, transaction, and mining domain tests
+    adapters/                                         # IndexedDB CAS, backup recovery, and writer lock tests
+    app/                                              # Coordinator serialization, reload, and failure halt tests
+    ui/                                               # React UI intent & rendering tests
+    regression/                                       # P0 T01-T16 acceptance regression suite
 ```
 
 ## Architecture Rules

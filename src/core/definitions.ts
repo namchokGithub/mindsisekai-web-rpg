@@ -1,0 +1,18 @@
+export const P0_DEFINITIONS = Object.freeze({
+  schemaVersion: 1 as const,
+  originId: 'wanderer',
+  originName: 'Wanderer (P0 Fixed Origin)',
+  oreItemId: 'iron_ore',
+  oreItemName: 'Iron Ore',
+  nodeId: 'starter_ore_vein',
+  nodeName: 'Starter Ore Vein',
+  miningDurationMs: 5000,
+  miningYieldQty: 1,
+  characterExpPerCycle: 10,
+  miningExpPerCycle: 5,
+  nodeMaxCharges: 2,
+  nodeChargeCost: 1,
+  nodeRespawnMs: 10000,
+  inventorySlotCount: 2,
+  inventoryStackLimit: 10,
+});
