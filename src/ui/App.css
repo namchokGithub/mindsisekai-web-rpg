@@ -38,6 +38,13 @@ body {
   padding: 16px;
 }
 
+.subcard {
+  border: 1px solid #21262d;
+  border-radius: 8px;
+  padding: 10px;
+  margin-top: 8px;
+}
+
 .subtitle,
 .meta,
 .empty-slot {

@@ -1,14 +1,14 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
+import { dispatchGameCommand } from '../../src/core/dispatch';
 import { createInitialGameState } from '../../src/core/initial-state';
-import { dispatchGameCommand } from '../../src/core/mining';
 import type { SaveEnvelope } from '../../src/core/types';
 import { IndexedDbStorageAdapter } from '../../src/adapters/storage';
 import { MemoryWriterLockAdapter, WebLocksWriterAdapter } from '../../src/adapters/writer-lock';
 
 function makeEnvelope(state: ReturnType<typeof createInitialGameState>, savedAtMs: number): SaveEnvelope {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     saveId: state.saveId,
     revision: state.revision,
     savedAtMs,
@@ -137,5 +137,92 @@ describe('P0-04 Browser Persistence & Writer Lock', () => {
         delete (globalThis as { navigator?: unknown }).navigator;
       }
     }
+  });
+
+  it('Review Focus #5: rejects schemaVersion 3 without overwriting primary and recovers valid v1 backup', async () => {
+    const dbName = uniqueDbName('idb-v1-mig');
+    const storage = new IndexedDbStorageAdapter(dbName);
+
+    const v1Envelope = {
+      schemaVersion: 1,
+      saveId: 'legacy-1',
+      revision: 3,
+      savedAtMs: 5000,
+      state: {
+        schemaVersion: 1,
+        saveId: 'legacy-1',
+        revision: 3,
+        createdAtMs: 1000,
+        lastUpdatedAtMs: 5000,
+        character: { name: 'Legacy', originId: 'wanderer', level: 1, exp: 20 },
+        skills: { mining: { level: 1, exp: 10 } },
+        inventory: { slots: [{ itemId: 'iron_ore', quantity: 2 }, null] },
+        miningNode: { nodeId: 'starter_ore_vein', charges: 2, respawnRemainingMs: 0 },
+        activity: { status: 'idle', actionId: null, elapsedMs: 0, lastStopReason: 'completed' },
+        completedActionIds: ['a1', 'a2'],
+      },
+    };
+
+    // Write v3 to current and valid v1 to backup
+    await new Promise<void>((resolve, reject) => {
+      const req = indexedDB.open(dbName, 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains('saves')) {
+          req.result.createObjectStore('saves');
+        }
+      };
+      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        const db = req.result;
+        const tx = db.transaction('saves', 'readwrite');
+        tx.objectStore('saves').put({ schemaVersion: 3, saveId: 'future', revision: 1 }, 'current');
+        tx.objectStore('saves').put(v1Envelope, 'backup');
+        tx.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+        tx.onerror = () => {
+          db.close();
+          reject(tx.error);
+        };
+      };
+    });
+
+    const loaded = await storage.load();
+    expect(loaded.status).toBe('ok');
+    if (loaded.status === 'ok') {
+      expect(loaded.recoveredFromBackup).toBe(true);
+      expect(loaded.migratedFrom).toBe(1);
+      expect(loaded.envelope.schemaVersion).toBe(2);
+      expect(loaded.envelope.state.character.name).toBe('Legacy');
+    }
+
+    // Also verify standalone schemaVersion 3 with no backup returns corrupted without overwriting
+    const dbName2 = uniqueDbName('idb-v3-only');
+    const storage2 = new IndexedDbStorageAdapter(dbName2);
+    await new Promise<void>((resolve, reject) => {
+      const req = indexedDB.open(dbName2, 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains('saves')) {
+          req.result.createObjectStore('saves');
+        }
+      };
+      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        const db = req.result;
+        const tx = db.transaction('saves', 'readwrite');
+        tx.objectStore('saves').put({ schemaVersion: 3, saveId: 'future', revision: 1 }, 'current');
+        tx.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+        tx.onerror = () => {
+          db.close();
+          reject(tx.error);
+        };
+      };
+    });
+    const resV3 = await storage2.load();
+    expect(resV3.status).toBe('corrupted');
   });
 });

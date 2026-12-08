@@ -3,6 +3,21 @@ export interface ExpTrack {
   exp: number;
 }
 
+export function buildThresholds(
+  base: number,
+  overrides: readonly number[],
+  cap: number
+): readonly number[] {
+  const result: number[] = [...overrides];
+  for (let level = overrides.length + 1; level < cap; level += 1) {
+    result.push(Math.max(1, Math.round(base * level ** 1.5)));
+  }
+  return Object.freeze(result);
+}
+
+export const CHARACTER_THRESHOLDS: readonly number[] = buildThresholds(50, [50, 75], 10);
+export const PROFICIENCY_THRESHOLDS: readonly number[] = buildThresholds(25, [25], 10);
+
 export function getMaxLevel(thresholds: readonly number[]): number {
   return thresholds.length + 1;
 }

@@ -1,3 +1,4 @@
+import { CONTENT } from '../../core/content';
 import type { DomainEvent } from '../../core/types';
 
 interface EventLogPanelProps {
@@ -6,22 +7,42 @@ interface EventLogPanelProps {
 
 function formatEvent(event: DomainEvent): string {
   switch (event.type) {
-    case 'MINING_STARTED':
-      return `Started mining (${event.actionId})`;
-    case 'MINING_PAUSED':
-      return `Paused mining (${event.reason})`;
-    case 'MINING_RESUMED':
-      return 'Resumed mining';
-    case 'MINING_STOPPED':
-      return `Mining stopped (${event.reason})`;
-    case 'MINING_COMPLETED':
-      return `Mined +${event.quantity} Iron Ore, +${event.characterExp} Char EXP, +${event.miningExp} Mining EXP (${event.remainingCharges} charges left)`;
+    case 'ACTIVITY_STARTED':
+      return `Started ${event.kind} (${event.targetId})`;
+    case 'ACTIVITY_PAUSED':
+      return `Paused activity (${event.reason})`;
+    case 'ACTIVITY_RESUMED':
+      return 'Resumed activity';
+    case 'ACTIVITY_STOPPED':
+      return `Activity stopped (${event.reason})`;
+    case 'ACTIVITY_COMPLETED': {
+      const gained = event.itemsGained
+        .map((i) => `+${i.quantity} ${CONTENT.items[i.itemId]?.name ?? i.itemId}`)
+        .join(', ');
+      return `Completed ${event.targetId}: ${gained}, +${event.characterExp} Char EXP, +${event.skillExp} ${event.skill} EXP`;
+    }
     case 'LEVEL_UP':
-      return `${event.track === 'character' ? 'Character' : 'Mining'} reached Level ${event.newLevel}!`;
+      return `${event.track} reached Level ${event.newLevel}!`;
     case 'ITEM_DISCARDED':
-      return `Discarded ${event.quantity}x ${event.itemId} from slot ${event.slotIndex + 1}`;
+      return `Discarded ${event.quantity}x ${CONTENT.items[event.itemId]?.name ?? event.itemId} from slot ${event.slotIndex + 1}`;
     case 'NODE_RESPAWNED':
-      return `Mining node respawned (${event.charges} charges)`;
+      return `${CONTENT.nodes[event.nodeId]?.name ?? event.nodeId} respawned (${event.charges} charges)`;
+    case 'ITEM_EQUIPPED':
+      return `Equipped ${event.instanceId} to ${event.equipSlot}`;
+    case 'ITEM_UNEQUIPPED':
+      return `Unequipped ${event.instanceId} from ${event.equipSlot}`;
+    case 'ENCOUNTER_STARTED':
+      return `Encounter started vs ${CONTENT.enemies[event.enemyId]?.name ?? event.enemyId}`;
+    case 'COMBAT_ACTION_RESOLVED':
+      return `${event.actor} used ${event.skillId} (${event.damage} dmg, target HP ${event.targetHpAfter})`;
+    case 'STATUS_CHANGED':
+      return `Status ${event.status} ${event.active ? 'applied' : 'expired'}`;
+    case 'ENCOUNTER_ENDED':
+      return `Encounter ended (${event.outcome})`;
+    case 'PENDING_LOOT_CLAIMED':
+      return `Claimed ${event.entryIds.length} pending loot entry(s)`;
+    case 'PENDING_LOOT_DISCARDED':
+      return `Discarded ${event.entryIds.length} pending loot entry(s)`;
     case 'SYSTEM_NOTE':
       return event.message;
   }

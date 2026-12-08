@@ -19,12 +19,12 @@ describe('P0-02 Core Execution', () => {
       { type: 'TICK', deltaMs: 100 },
       200,
       (draft) => {
-        draft.miningNode.charges = -1;
+        draft.nodes.starter_ore_vein.charges = -1;
         return [];
       }
     );
     expect(result.ok).toBe(false);
-    expect(initial.miningNode.charges).toBe(2);
+    expect(initial.nodes.starter_ore_vein.charges).toBe(2);
     expect(initial.revision).toBe(0);
   });
 
@@ -49,7 +49,34 @@ describe('P0-02 Core Execution', () => {
 
   it('throws on invalid inventory stack count in assertStateInvariants', () => {
     const state = createInitialGameState({ characterName: 'Kai', saveId: 's1', nowMs: 100 });
-    state.inventory.slots[0] = { itemId: 'iron_ore', quantity: 11 };
+    state.inventory.slots[0] = { kind: 'stack', itemId: 'iron_ore', quantity: 21 };
     expect(() => assertStateInvariants(state)).toThrow(/stack/i);
+  });
+
+  it('throws on invalid encounter action or mismatched activity targetId in assertStateInvariants', () => {
+    const s1 = createInitialGameState({ characterName: 'Kai', saveId: 's1', nowMs: 100 });
+    s1.activity = {
+      status: 'running',
+      kind: 'gather',
+      targetId: 'smelt_iron_ingot', // recipe id on a gather activity!
+      actionId: 'a1',
+      elapsedMs: 0,
+      durationMs: 5000,
+      lastStopReason: null,
+    };
+    expect(() => assertStateInvariants(s1)).toThrow(/targetId/i);
+
+    const s2 = createInitialGameState({ characterName: 'Kai', saveId: 's2', nowMs: 100 });
+    s2.encounter = {
+      encounterId: '',
+      enemyId: 'green_slime',
+      status: 'running',
+      enemyHp: 30,
+      playerAction: null,
+      enemyAction: { skillId: 'enemy_attack', remainingMs: 2200 },
+      enemyCooldownMs: 0,
+      guardedRemainingMs: 0,
+    };
+    expect(() => assertStateInvariants(s2)).toThrow(/encounterId/i);
   });
 });

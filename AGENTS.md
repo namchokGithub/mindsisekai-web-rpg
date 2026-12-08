@@ -16,11 +16,12 @@ Shared instructions for AI coding agents working in this repository, regardless 
 - **Project:** MindsIsekai (`mindsisekai-web-rpg`)
 - **Description:** Engine-first, single-player Fantasy Life Simulation RPG / Isekai Web Prototype (V1). Text-based / UI-driven gameplay (buttons, cards, icons, progress bars, combat log) focusing on Game Core before Pixel Rendering.
 - **Core Features:**
-  - **Existing Implementation (P0 — Foundation / Playable Mining Prototype):** Character Creation (name + fixed P0 Origin), Mining Once (`5,000 ms`, `1 Ore`, `+10` Character EXP, `+5` Mining EXP), Level & EXP Thresholds (`Character L1=50/L2=75`, `Mining L1=25` with overflow & cap), Resource Node Charges (`2` charges, `10,000 ms` respawn), Inventory (`2` slots, stack limit `10`, manual discard with confirmation), Foreground-only Activity Lifecycle (`Start/Pause/Resume/Stop`), durable Local IndexedDB Save/Reload with Exclusive Writer (Web Locks) + Save Identity/Revision CAS + Previous Valid Backup Recovery, and a thin React UI.
-  - **Planned P1 (Decisions Confirmed — Not Yet Implemented):** P1 Vertical Slice (Woodcutting, Crafting/Smithing, Equipment/Tools, Timed Combat, Basic Skills, Modifiers/RNG/Requirements, Pending Loot, `v1 -> v2` Save Migration) per [p1-vertical-slice-decisions.md](file:///Users/socket9companylimited/Documents/playground/mindsisekai-web-rpg/docs/spec/p1-vertical-slice-decisions.md).
-  - **Planned P2–P4 (Candidate Specs — Not Yet Approved/Frozen):** P2 Shared Progression (AFK, Auto Gathering/Combat, Offline Gathering/Production, Activity Queue), P3 V1 Expansion (Origin/Class, Skill Tree, Life Skills, World, Economy, Boss, Journal), P4 V1 Playable (Rebirth, Integration, Balance, Save Migration, Regression).
+  - **Existing Implementation (P0 Foundation + P1 Vertical Slice):**
+    - **P0 Foundation:** Character Creation (name + fixed Origin), Finite Resource Nodes & Respawn, Dual EXP & Level Thresholds (overflow & cap), Inventory with Manual Discard Confirmation, Foreground-only Activity Lifecycle (`Start/Pause/Resume/Stop`), Durable Local IndexedDB Save/Reload with Exclusive Writer (Web Locks) + Save Identity/Revision CAS + Previous Valid Backup Recovery.
+    - **P1 Vertical Slice:** Shared Gathering Engine (`Mining` + `Woodcutting`), Shared Recipe Engine (`Smithing` + `Crafting`, consume-on-completion), Equipment (`Weapon`/`Pickaxe`/`Axe` atomic Equip/Unequip/Swap), Modifier Engine (`computeCharacterStats`, snapshotted action duration), Persisted `mulberry32` Random Engine, Timed 1v1 Combat (`Green Slime`, `Cave Beetle`, `Basic Attack`/`Slash`/`Guard`, player-first tie-break, Defeat 50% HP recovery, Retreat preserving cooldowns), Bounded Pending Loot (`Claim All`/`Claim Item`/`Discard`), `schemaVersion: 1 -> 2` Save Migration, and Playable P1 Web UI.
+  - **Planned P2–P4 (Gated Candidate Specs — Require Task 0 Decision Gate):** P2 Shared Progression (AFK, Auto Gathering/Combat, Offline Gathering/Production, Activity Queue), P3 V1 Expansion (Origin/Class, Skill Tree, Life Skills, World, Economy, Boss, Journal), P4 V1 Playable (Rebirth, Integration, Balance, Save Migration, Regression).
 - **Requirements:** [MindsIsekai_Web_RPG_Prototype_GDD.pdf](file:///Users/socket9companylimited/Documents/playground/mindsisekai-web-rpg/docs/spec/MindsIsekai_Web_RPG_Prototype_GDD.pdf) (V1 Web RPG Prototype Design Specification, Rev.04 · 22 pages; supersedes [MindsIsekai_GDD_V1_Prototype_Rev03.pdf](file:///Users/socket9companylimited/Documents/playground/mindsisekai-web-rpg/docs/spec/MindsIsekai_GDD_V1_Prototype_Rev03.pdf)) and [p1-vertical-slice-decisions.md](file:///Users/socket9companylimited/Documents/playground/mindsisekai-web-rpg/docs/spec/p1-vertical-slice-decisions.md) (Confirmed P1 Decision Boundaries & Prototype Fixture)
-- **Plan:** [2026-12-08-p0-foundation-mining-prototype.md](file:///Users/socket9companylimited/Documents/playground/mindsisekai-web-rpg/docs/superpowers/plans/2026-12-08-p0-foundation-mining-prototype.md) (P0 Foundation Implementation Plan)
+- **Plan:** [2026-12-08-v1-roadmap.md](file:///Users/socket9companylimited/Documents/playground/mindsisekai-web-rpg/docs/superpowers/plans/2026-12-08-v1-roadmap.md) (V1 Roadmap Index), [2026-12-08-p0-foundation-mining-prototype.md](file:///Users/socket9companylimited/Documents/playground/mindsisekai-web-rpg/docs/superpowers/plans/2026-12-08-p0-foundation-mining-prototype.md) (P0), and [2026-12-08-p1-vertical-slice.md](file:///Users/socket9companylimited/Documents/playground/mindsisekai-web-rpg/docs/superpowers/plans/2026-12-08-p1-vertical-slice.md) (P1)
 
 ## Tech Stack
 
@@ -71,19 +72,24 @@ mindsisekai-web-rpg/
       p1-vertical-slice-decisions.md                  # Confirmed P1 Decision Boundaries & Prototype Fixture
     superpowers/
       plans/
-        2026-12-08-p0-foundation-mining-prototype.md  # P0 Implementation Plan (P0-01 to P0-06)
+        2026-12-08-v1-roadmap.md                      # V1 Phase Roadmap (P0-P4)
+        2026-12-08-p0-foundation-mining-prototype.md  # P0 Implementation Plan
+        2026-12-08-p1-vertical-slice.md               # P1 Vertical Slice Plan
+        2026-12-08-p2-shared-progression.md           # P2 Plan (Gated)
+        2026-12-08-p3-v1-expansion.md                 # P3 Plan (Gated)
+        2026-12-08-p4-v1-playable.md                  # P4 Plan (Gated)
   src/
     main.tsx                                          # Composition root wiring adapters, coordinator & React UI
-    core/                                             # Headless Game Core (pure TypeScript, zero DOM/React/IDB imports)
+    core/                                             # Headless Game Core (content, rng, modifiers, combat-math, requirements, progression, inventory, activity, gathering, production, equipment, rewards, combat, migration, dispatch)
     adapters/                                         # Platform Adapters (Clock, Storage/IndexedDB, Writer Lock, Lifecycle)
     app/                                              # Application Coordinator (serialized commands, durable commit boundary)
-    ui/                                               # React UI (read model / user intent only)
+    ui/                                               # React UI (Character, Equipment, Gathering, Crafting, Combat, Inventory, PendingLoot, EventLog)
   tests/
-    core/                                             # Core foundation, transaction, and mining domain tests
-    adapters/                                         # IndexedDB CAS, backup recovery, and writer lock tests
-    app/                                              # Coordinator serialization, reload, and failure halt tests
+    core/                                             # Headless core engine unit tests
+    adapters/                                         # IndexedDB CAS, backup recovery, v1 migration, and writer lock tests
+    app/                                              # Coordinator serialization, reload, encounter lifecycle, and failure halt tests
     ui/                                               # React UI intent & rendering tests
-    regression/                                       # P0 T01-T16 acceptance regression suite
+    regression/                                       # P0 T01-T16 and P1 V01-V20 acceptance regression suites
 ```
 
 ## Architecture Rules

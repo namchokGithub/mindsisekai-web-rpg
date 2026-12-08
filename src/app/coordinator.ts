@@ -2,8 +2,8 @@ import type { ClockAdapter } from '../adapters/clock';
 import type { LifecycleAdapter } from '../adapters/lifecycle';
 import type { StorageAdapter } from '../adapters/storage';
 import type { WriterLockAdapter, WriterLockHandle } from '../adapters/writer-lock';
+import { dispatchGameCommand } from '../core/dispatch';
 import { createInitialGameState } from '../core/initial-state';
-import { dispatchGameCommand } from '../core/mining';
 import type { DomainEvent, GameCommand, GameState, SaveEnvelope } from '../core/types';
 
 export type CoordinatorStatus = 'loading' | 'menu' | 'ready' | 'lock_denied' | 'storage_error';
@@ -24,6 +24,7 @@ export interface GameCoordinatorDeps {
   lifecycle: LifecycleAdapter;
   lockName?: string;
   autoTickIntervalMs?: number;
+  rngSeedSource?: () => number;
 }
 
 const MAX_EVENT_LOG = 50;
@@ -35,6 +36,7 @@ export class GameCoordinator {
   private readonly lifecycle: LifecycleAdapter;
   private readonly lockName: string;
   private readonly autoTickIntervalMs: number;
+  private readonly rngSeedSource: () => number;
 
   private lockHandle: WriterLockHandle | null = null;
   private unsubscribeLifecycle: (() => void) | null = null;
@@ -44,6 +46,7 @@ export class GameCoordinator {
   private status: CoordinatorStatus = 'loading';
   private committedState: GameState | null = null;
   private pendingSavedEnvelope: SaveEnvelope | null = null;
+  private pendingMigratedFrom: 1 | null = null;
   private events: DomainEvent[] = [];
   private recoveredFromBackup = false;
   private errorMessage: string | null = null;
@@ -60,6 +63,16 @@ export class GameCoordinator {
     this.lifecycle = deps.lifecycle;
     this.lockName = deps.lockName ?? 'mindsisekai-p0-writer';
     this.autoTickIntervalMs = deps.autoTickIntervalMs ?? 200;
+    this.rngSeedSource =
+      deps.rngSeedSource ??
+      (() => {
+        if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+          const buf = new Uint32Array(1);
+          crypto.getRandomValues(buf);
+          return buf[0] ?? 1;
+        }
+        return (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1;
+      });
     this.snapshot = this.buildSnapshot();
   }
 
@@ -103,13 +116,13 @@ export class GameCoordinator {
     };
   }
 
-  nextActionId(): string {
+  nextActionId(prefix: 'gather' | 'craft' | 'enc' = 'gather'): string {
     this.actionCounter += 1;
     const suffix =
       typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
         ? crypto.randomUUID()
         : `${this.clock.now()}-${this.actionCounter}-${Math.random().toString(36).slice(2, 8)}`;
-    return `mine-${suffix}`;
+    return `${prefix}-${suffix}`;
   }
 
   async flush(): Promise<void> {
@@ -134,6 +147,7 @@ export class GameCoordinator {
         const loaded = await this.storage.load();
         if (loaded.status === 'ok') {
           this.pendingSavedEnvelope = loaded.envelope;
+          this.pendingMigratedFrom = loaded.migratedFrom;
           this.recoveredFromBackup = loaded.recoveredFromBackup;
           if (loaded.recoveredFromBackup) {
             this.appendEvents([
@@ -179,7 +193,12 @@ export class GameCoordinator {
 
       let initialState: GameState;
       try {
-        initialState = createInitialGameState({ characterName, saveId, nowMs });
+        initialState = createInitialGameState({
+          characterName,
+          saveId,
+          nowMs,
+          rngSeed: this.rngSeedSource(),
+        });
       } catch (error) {
         this.errorMessage = error instanceof Error ? error.message : String(error);
         this.publish();
@@ -187,7 +206,7 @@ export class GameCoordinator {
       }
 
       const envelope: SaveEnvelope = {
-        schemaVersion: 1,
+        schemaVersion: 2,
         saveId: initialState.saveId,
         revision: initialState.revision,
         savedAtMs: nowMs,
@@ -231,21 +250,54 @@ export class GameCoordinator {
 
       let state = structuredClone(this.pendingSavedEnvelope.state);
       const nowMs = this.clock.now();
+      let committedMigration = false;
 
-      // P0 Foreground-only policy: partial progress loads as paused and requires manual Resume
-      if (state.activity.status === 'running') {
-        const pausedRes = dispatchGameCommand(
+      if (this.pendingMigratedFrom === 1) {
+        const expectedRevision = state.revision;
+        state.revision += 1;
+        state.lastUpdatedAtMs = Math.max(state.lastUpdatedAtMs, nowMs);
+        const migratedEnvelope: SaveEnvelope = {
+          schemaVersion: 2,
+          saveId: state.saveId,
+          revision: state.revision,
+          savedAtMs: nowMs,
           state,
-          { type: 'PAUSE_MINING', reason: 'lifecycle' },
-          nowMs
-        );
+        };
+        try {
+          await this.storage.commit(migratedEnvelope, expectedRevision);
+        } catch (error) {
+          this.status = 'storage_error';
+          this.errorMessage = error instanceof Error ? error.message : String(error);
+          this.publish();
+          return false;
+        }
+        this.pendingSavedEnvelope = migratedEnvelope;
+        this.pendingMigratedFrom = null;
+        committedMigration = true;
+        this.appendEvents([
+          {
+            type: 'SYSTEM_NOTE',
+            message: 'Migrated save from v1 to v2.',
+            timestampMs: nowMs,
+          },
+        ]);
+      }
+
+      // P0/P1 Foreground-only policy: partial progress or running encounter loads as paused
+      const needsActivityPause = !committedMigration && state.activity.status === 'running';
+      const needsEncounterPause = state.encounter !== null && state.encounter.status === 'running';
+      if (needsActivityPause || needsEncounterPause) {
+        const pauseCmd: GameCommand = needsEncounterPause
+          ? { type: 'PAUSE_ENCOUNTER', reason: 'lifecycle' }
+          : { type: 'PAUSE_ACTIVITY', reason: 'lifecycle' };
+        const pausedRes = dispatchGameCommand(state, pauseCmd, nowMs);
         if (!pausedRes.ok) {
           this.errorMessage = pausedRes.reason;
           this.publish();
           return false;
         }
         const nextEnvelope: SaveEnvelope = {
-          schemaVersion: 1,
+          schemaVersion: 2,
           saveId: pausedRes.nextState.saveId,
           revision: pausedRes.nextState.revision,
           savedAtMs: nowMs,
@@ -296,7 +348,7 @@ export class GameCoordinator {
       }
 
       const envelope: SaveEnvelope = {
-        schemaVersion: 1,
+        schemaVersion: 2,
         saveId: result.nextState.saveId,
         revision: result.nextState.revision,
         savedAtMs: nowMs,
@@ -317,7 +369,15 @@ export class GameCoordinator {
       this.committedState = result.nextState;
       this.pendingSavedEnvelope = envelope;
       this.errorMessage = null;
-      if (command.type === 'START_MINING' || command.type === 'RESUME_MINING') {
+      if (
+        command.type === 'START_MINING' ||
+        command.type === 'START_GATHERING' ||
+        command.type === 'START_CRAFT' ||
+        command.type === 'RESUME_MINING' ||
+        command.type === 'RESUME_ACTIVITY' ||
+        command.type === 'START_ENCOUNTER' ||
+        command.type === 'RESUME_ENCOUNTER'
+      ) {
         this.lastTickClockMs = nowMs;
       }
       this.appendEvents(result.events);
@@ -331,21 +391,23 @@ export class GameCoordinator {
       if (this.status !== 'ready' || !this.committedState) {
         return;
       }
-      if (this.committedState.activity.status !== 'running') {
+      const currentState = this.committedState;
+      let pauseCmd: GameCommand | null = null;
+      if (currentState.encounter && currentState.encounter.status === 'running') {
+        pauseCmd = { type: 'PAUSE_ENCOUNTER', reason: 'lifecycle' };
+      } else if (currentState.activity.status === 'running') {
+        pauseCmd = { type: 'PAUSE_ACTIVITY', reason: 'lifecycle' };
+      }
+      if (!pauseCmd) {
         return;
       }
-      const currentState = this.committedState;
       const nowMs = this.clock.now();
-      const result = dispatchGameCommand(
-        currentState,
-        { type: 'PAUSE_MINING', reason: 'lifecycle' },
-        nowMs
-      );
+      const result = dispatchGameCommand(currentState, pauseCmd, nowMs);
       if (!result.ok) {
         return;
       }
       const envelope: SaveEnvelope = {
-        schemaVersion: 1,
+        schemaVersion: 2,
         saveId: result.nextState.saveId,
         revision: result.nextState.revision,
         savedAtMs: nowMs,
@@ -388,9 +450,14 @@ export class GameCoordinator {
       if (this.status !== 'ready' || !state) {
         return;
       }
+      const cooldownsActive =
+        state.encounter?.status !== 'paused' &&
+        Object.values(state.cooldowns).some((cd) => cd > 0);
       const needsTick =
         state.activity.status === 'running' ||
-        (state.miningNode.charges === 0 && state.miningNode.respawnRemainingMs > 0);
+        (state.encounter !== null && state.encounter.status === 'running') ||
+        cooldownsActive ||
+        Object.values(state.nodes).some((n) => n.charges === 0 && n.respawnRemainingMs > 0);
       if (!needsTick) {
         return;
       }

@@ -1,9 +1,14 @@
-import { assertStateInvariants } from '../core/invariants';
+import { parseSaveEnvelope } from '../core/migration';
 import type { SaveEnvelope } from '../core/types';
 
 export type LoadResult =
   | { status: 'empty' }
-  | { status: 'ok'; envelope: SaveEnvelope; recoveredFromBackup: boolean }
+  | {
+      status: 'ok';
+      envelope: SaveEnvelope;
+      recoveredFromBackup: boolean;
+      migratedFrom: 1 | null;
+    }
   | { status: 'corrupted'; reason: string };
 
 export interface StorageAdapter {
@@ -16,31 +21,15 @@ const STORE_NAME = 'saves';
 const CURRENT_KEY = 'current';
 const BACKUP_KEY = 'backup';
 
-function isValidEnvelope(value: unknown): value is SaveEnvelope {
-  if (!value || typeof value !== 'object') {
-    return false;
-  }
-  const env = value as Partial<SaveEnvelope>;
-  if (
-    env.schemaVersion !== 1 ||
-    typeof env.saveId !== 'string' ||
-    env.saveId.trim().length === 0 ||
-    typeof env.revision !== 'number' ||
-    !Number.isInteger(env.revision) ||
-    env.revision < 0 ||
-    typeof env.savedAtMs !== 'number' ||
-    !Number.isInteger(env.savedAtMs) ||
-    env.savedAtMs < 0 ||
-    !env.state
-  ) {
-    return false;
-  }
-  try {
-    assertStateInvariants(env.state);
-    return env.state.saveId === env.saveId && env.state.revision === env.revision;
-  } catch {
-    return false;
-  }
+function isValidV2Envelope(value: unknown): value is SaveEnvelope {
+  const parsed = parseSaveEnvelope(value);
+  return parsed !== null && parsed.migratedFrom === null;
+}
+
+function getCasAnchor(value: unknown): { saveId: string; revision: number } | null {
+  const parsed = parseSaveEnvelope(value);
+  if (!parsed) return null;
+  return { saveId: parsed.envelope.saveId, revision: parsed.envelope.revision };
 }
 
 export class IndexedDbStorageAdapter implements StorageAdapter {
@@ -92,19 +81,23 @@ export class IndexedDbStorageAdapter implements StorageAdapter {
         return { status: 'empty' };
       }
 
-      if (isValidEnvelope(current)) {
+      const parsedCurrent = parseSaveEnvelope(current);
+      if (parsedCurrent) {
         return {
           status: 'ok',
-          envelope: structuredClone(current),
+          envelope: parsedCurrent.envelope,
           recoveredFromBackup: false,
+          migratedFrom: parsedCurrent.migratedFrom,
         };
       }
 
-      if (isValidEnvelope(backup)) {
+      const parsedBackup = parseSaveEnvelope(backup);
+      if (parsedBackup) {
         return {
           status: 'ok',
-          envelope: structuredClone(backup),
+          envelope: parsedBackup.envelope,
           recoveredFromBackup: true,
+          migratedFrom: parsedBackup.migratedFrom,
         };
       }
 
@@ -118,7 +111,7 @@ export class IndexedDbStorageAdapter implements StorageAdapter {
   }
 
   async commit(envelope: SaveEnvelope, expectedRevision: number | null): Promise<void> {
-    if (!isValidEnvelope(envelope)) {
+    if (!isValidV2Envelope(envelope)) {
       throw new Error('Invalid SaveEnvelope cannot be committed');
     }
 
@@ -138,12 +131,9 @@ export class IndexedDbStorageAdapter implements StorageAdapter {
         const tryCommit = () => {
           if (!currentLoaded || !backupLoaded) return;
 
-          const currentValid = isValidEnvelope(existing);
-          const casAnchor: SaveEnvelope | null = isValidEnvelope(existing)
-            ? existing
-            : isValidEnvelope(existingBackup)
-              ? existingBackup
-              : null;
+          const currentAnchor = getCasAnchor(existing);
+          const backupAnchor = getCasAnchor(existingBackup);
+          const casAnchor = currentAnchor ?? backupAnchor;
 
           if (expectedRevision !== null) {
             if (!casAnchor) {
@@ -171,7 +161,7 @@ export class IndexedDbStorageAdapter implements StorageAdapter {
             }
           }
 
-          if (currentValid) {
+          if (currentAnchor !== null) {
             store.put(structuredClone(existing), BACKUP_KEY);
           }
           store.put(structuredClone(envelope), CURRENT_KEY);
@@ -224,22 +214,30 @@ export class InMemoryStorageAdapter implements StorageAdapter {
   private backup: unknown = undefined;
   public failNextCommitMessage: string | null = null;
 
+  public seedRawCurrentForTest(raw: unknown): void {
+    this.current = structuredClone(raw);
+  }
+
   async load(): Promise<LoadResult> {
     if (this.current === undefined && this.backup === undefined) {
       return { status: 'empty' };
     }
-    if (isValidEnvelope(this.current)) {
+    const parsedCurrent = parseSaveEnvelope(this.current);
+    if (parsedCurrent) {
       return {
         status: 'ok',
-        envelope: structuredClone(this.current),
+        envelope: parsedCurrent.envelope,
         recoveredFromBackup: false,
+        migratedFrom: parsedCurrent.migratedFrom,
       };
     }
-    if (isValidEnvelope(this.backup)) {
+    const parsedBackup = parseSaveEnvelope(this.backup);
+    if (parsedBackup) {
       return {
         status: 'ok',
-        envelope: structuredClone(this.backup),
+        envelope: parsedBackup.envelope,
         recoveredFromBackup: true,
+        migratedFrom: parsedBackup.migratedFrom,
       };
     }
     return { status: 'corrupted', reason: 'Both primary and backup snapshots are invalid' };
@@ -251,15 +249,13 @@ export class InMemoryStorageAdapter implements StorageAdapter {
       this.failNextCommitMessage = null;
       throw new Error(msg);
     }
-    if (!isValidEnvelope(envelope)) {
+    if (!isValidV2Envelope(envelope)) {
       throw new Error('Invalid SaveEnvelope cannot be committed');
     }
 
-    const existing = this.current;
-    const existingValid = isValidEnvelope(existing);
-    const existingBackup = this.backup;
-    const backupValid = isValidEnvelope(existingBackup);
-    const casAnchor = existingValid ? existing : backupValid ? existingBackup : null;
+    const currentAnchor = getCasAnchor(this.current);
+    const backupAnchor = getCasAnchor(this.backup);
+    const casAnchor = currentAnchor ?? backupAnchor;
 
     if (expectedRevision !== null) {
       if (!casAnchor) {
@@ -275,8 +271,8 @@ export class InMemoryStorageAdapter implements StorageAdapter {
       }
     }
 
-    if (existingValid) {
-      this.backup = structuredClone(existing);
+    if (currentAnchor !== null) {
+      this.backup = structuredClone(this.current);
     }
     this.current = structuredClone(envelope);
   }

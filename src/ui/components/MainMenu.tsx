@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { P0_DEFINITIONS } from '../../core/definitions';
+import { RULES } from '../../core/content';
 
 interface MainMenuProps {
   hasSavedGame: boolean;
@@ -58,7 +58,7 @@ export function MainMenu({
           placeholder="Enter hero name"
           maxLength={32}
         />
-        <p className="meta">Fixed P0 Origin: {P0_DEFINITIONS.originName}</p>
+        <p className="meta">Fixed Origin: {RULES.originName}</p>
         <button type="submit" className="btn-primary">
           New Game
         </button>

@@ -1,52 +1,65 @@
 import { useState } from 'react';
-import { P0_DEFINITIONS } from '../../core/definitions';
+import { CONTENT, RULES } from '../../core/content';
 import type { InventoryState } from '../../core/types';
 
 interface InventoryPanelProps {
   inventory: InventoryState;
   disabled?: boolean;
+  canEquip?: boolean;
   onDiscard: (slotIndex: number, quantity: number) => void;
+  onEquip?: (slotIndex: number) => void;
 }
 
-export function InventoryPanel({ inventory, disabled = false, onDiscard }: InventoryPanelProps) {
+export function InventoryPanel({
+  inventory,
+  disabled = false,
+  canEquip = true,
+  onDiscard,
+  onEquip,
+}: InventoryPanelProps) {
   const [confirmSlot, setConfirmSlot] = useState<number | null>(null);
   const [discardQty, setDiscardQty] = useState<number>(1);
 
   return (
     <section className="card">
-      <h2>Inventory ({P0_DEFINITIONS.inventorySlotCount} Slots)</h2>
+      <h2>Inventory ({RULES.inventorySlotCount} Slots)</h2>
       <div className="inventory-grid">
-        {inventory.slots.map((slot, index) => (
+        {inventory.slots.map((slot, index) => {
+          const maxQty = slot?.kind === 'stack' ? slot.quantity : 1;
+          return (
           <div key={index} className="inventory-slot">
             <span className="meta">Slot {index + 1}</span>
             {slot ? (
               <div>
-                <strong>
-                  {slot.itemId === P0_DEFINITIONS.oreItemId
-                    ? P0_DEFINITIONS.oreItemName
-                    : slot.itemId}
-                </strong>
+                <strong>{CONTENT.items[slot.itemId]?.name ?? slot.itemId}</strong>
                 <div>
-                  {slot.quantity} / {P0_DEFINITIONS.inventoryStackLimit}
+                  {slot.kind === 'stack'
+                    ? `${slot.quantity} / ${RULES.materialStackLimit}`
+                    : `Equipment (${slot.instanceId})`}
                 </div>
                 {confirmSlot === index ? (
                   <div className="button-row">
-                    <input
-                      type="number"
-                      aria-label={`Discard quantity slot ${index + 1}`}
-                      min={1}
-                      max={slot.quantity}
-                      value={Math.min(Math.max(1, discardQty), slot.quantity)}
-                      disabled={disabled}
-                      onChange={(e) => setDiscardQty(Number(e.target.value))}
-                      style={{ width: '60px' }}
-                    />
+                    {slot.kind === 'stack' && (
+                      <input
+                        type="number"
+                        aria-label={`Discard quantity slot ${index + 1}`}
+                        min={1}
+                        max={maxQty}
+                        value={Math.min(Math.max(1, discardQty), maxQty)}
+                        disabled={disabled}
+                        onChange={(e) => setDiscardQty(Number(e.target.value))}
+                        style={{ width: '60px' }}
+                      />
+                    )}
                     <button
                       type="button"
                       className="btn-danger"
                       disabled={disabled}
                       onClick={() => {
-                        const qty = Math.min(Math.max(1, Math.floor(discardQty)), slot.quantity);
+                        const qty =
+                          slot.kind === 'stack'
+                            ? Math.min(Math.max(1, Math.floor(discardQty)), maxQty)
+                            : 1;
                         onDiscard(index, qty);
                         setConfirmSlot(null);
                       }}
@@ -59,6 +72,16 @@ export function InventoryPanel({ inventory, disabled = false, onDiscard }: Inven
                   </div>
                 ) : (
                   <div className="button-row">
+                    {slot.kind === 'equipment' && onEquip && (
+                      <button
+                        type="button"
+                        className="btn-primary"
+                        disabled={disabled || !canEquip}
+                        onClick={() => onEquip(index)}
+                      >
+                        Equip
+                      </button>
+                    )}
                     <button
                       type="button"
                       disabled={disabled}
@@ -76,7 +99,8 @@ export function InventoryPanel({ inventory, disabled = false, onDiscard }: Inven
               <span className="empty-slot">Empty</span>
             )}
           </div>
-        ))}
+          );
+        })}
       </div>
     </section>
   );

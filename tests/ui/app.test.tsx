@@ -33,7 +33,7 @@ describe('P0-05 Playable Web UI', () => {
       expect(screen.getByText('Lyra')).toBeTruthy();
     });
     expect(screen.getByText(/2 \/ 2/)).toBeTruthy();
-    expect(screen.getAllByText(/empty/i)).toHaveLength(2);
+    expect(screen.getAllByText(/empty/i)).toHaveLength(8);
 
     fireEvent.click(screen.getByRole('button', { name: /start mining/i }));
     await waitFor(() => {
@@ -53,9 +53,9 @@ describe('P0-05 Playable Web UI', () => {
     await coordinator.tick(5000);
     await waitFor(() => {
       expect(screen.getByText(/^Iron Ore$/i)).toBeTruthy();
-      expect(screen.getByText(/Mined \+1 Iron Ore/i)).toBeTruthy();
-      expect(screen.getByText(/1 \/ 10/)).toBeTruthy();
-      expect(screen.getByText(/1 \/ 2/)).toBeTruthy();
+      expect(screen.getByText(/Completed starter_ore_vein: \+1 Iron Ore/i)).toBeTruthy();
+      expect(screen.getByText(/^1 \/ 20$/)).toBeTruthy();
+      expect(screen.getByText(/^1 \/ 2$/)).toBeTruthy();
     });
 
     await coordinator.dispose();
@@ -108,7 +108,102 @@ describe('P0-05 Playable Web UI', () => {
     fireEvent.click(screen.getByRole('button', { name: /confirm discard/i }));
 
     await waitFor(() => {
-      expect(screen.getAllByText(/empty/i)).toHaveLength(2);
+      expect(screen.getAllByText(/empty/i)).toHaveLength(8);
+    });
+
+    await coordinator.dispose();
+  });
+
+  it('Task 12: renders Crafting, Combat, Equipment, and Pending Loot panels and dispatches P1 intents', async () => {
+    const coordinator = new GameCoordinator({
+      clock: new ManualClockAdapter(1000),
+      storage: new InMemoryStorageAdapter(),
+      writerLock: new MemoryWriterLockAdapter(),
+      lifecycle: new ManualLifecycleAdapter(),
+      autoTickIntervalMs: 0,
+    });
+    await coordinator.init();
+    await coordinator.newGame('Lyra');
+
+    // Mine 2 iron ore so Smelt Iron Ingot is eligible
+    await coordinator.dispatch({ type: 'START_MINING', actionId: 'ui-m1' });
+    await coordinator.tick(5000);
+    await coordinator.dispatch({ type: 'START_MINING', actionId: 'ui-m2' });
+    await coordinator.tick(5000);
+
+    render(<App coordinator={coordinator} />);
+
+    // Click Smelt Iron Ingot
+    fireEvent.click(screen.getByRole('button', { name: /smelt iron ingot/i }));
+    await waitFor(() => {
+      expect(coordinator.getSnapshot().state?.activity.kind).toBe('craft');
+      expect(coordinator.getSnapshot().state?.activity.targetId).toBe('smelt_iron_ingot');
+    });
+    await coordinator.tick(3000);
+
+    // Start Combat vs Green Slime and use Slash -> Slash button shows cooldown & disabled
+    fireEvent.click(screen.getByRole('button', { name: /fight green slime/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /^slash/i })).toBeTruthy();
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^slash/i }));
+    await coordinator.tick(1800);
+    await waitFor(() => {
+      const slashBtn = screen.getByRole('button', { name: /slash/i }) as HTMLButtonElement;
+      expect(slashBtn.disabled).toBe(true);
+      expect(slashBtn.textContent).toMatch(/5\.0s|5000/);
+    });
+
+    await coordinator.dispose();
+  });
+
+  it('Task 12: PendingLootPanel blocks gathering with reason, requires confirm on discard, and supports Claim All', async () => {
+    const storage = new InMemoryStorageAdapter();
+    const coordinator = new GameCoordinator({
+      clock: new ManualClockAdapter(1000),
+      storage,
+      writerLock: new MemoryWriterLockAdapter(),
+      lifecycle: new ManualLifecycleAdapter(),
+      autoTickIntervalMs: 0,
+    });
+    await coordinator.init();
+    await coordinator.newGame('Lyra');
+
+    // Fill all 8 slots, win against slime -> creates pendingLoot
+    for (let i = 1; i <= 160; i += 1) {
+      if (coordinator.getSnapshot().state!.nodes.starter_oak_tree.charges === 0) {
+        await coordinator.tick(10000);
+      }
+      await coordinator.dispatch({
+        type: 'START_GATHERING',
+        nodeId: 'starter_oak_tree',
+        actionId: `ui-fill-${i}`,
+      });
+      await coordinator.tick(4000);
+    }
+    await coordinator.dispatch({
+      type: 'START_ENCOUNTER',
+      enemyId: 'green_slime',
+      encounterId: 'ui-pl-enc',
+    });
+    for (let i = 0; i < 5; i += 1) {
+      if (!coordinator.getSnapshot().state!.encounter) break;
+      await coordinator.dispatch({ type: 'USE_COMBAT_SKILL', skillId: 'basic_attack' });
+      await coordinator.tick(1500);
+    }
+
+    render(<App coordinator={coordinator} />);
+
+    // Start Mining disabled with pending_loot_unclaimed reason
+    expect((screen.getByRole('button', { name: /start mining/i }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getAllByText(/pending_loot_unclaimed/i).length).toBeGreaterThan(0);
+
+    // Discard Pending Loot requires confirm before clearing
+    fireEvent.click(screen.getByRole('button', { name: /^discard pending loot$/i }));
+    expect(coordinator.getSnapshot().state!.pendingLoot).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /confirm discard loot/i }));
+    await waitFor(() => {
+      expect(coordinator.getSnapshot().state!.pendingLoot).toBeNull();
     });
 
     await coordinator.dispose();

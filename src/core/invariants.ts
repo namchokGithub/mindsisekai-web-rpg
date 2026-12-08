@@ -1,4 +1,13 @@
-import { P0_DEFINITIONS } from './definitions';
+import {
+  CONTENT,
+  RULES,
+  type CombatSkillId,
+  type EquipSlot,
+  type ItemId,
+  type NodeId,
+  type SkillTrack,
+} from './content';
+import { computeCharacterStats } from './modifiers';
 import type { GameState } from './types';
 
 function assertNonNegativeInteger(value: unknown, field: string): asserts value is number {
@@ -7,11 +16,22 @@ function assertNonNegativeInteger(value: unknown, field: string): asserts value 
   }
 }
 
+const SKILL_TRACKS: readonly SkillTrack[] = [
+  'mining',
+  'woodcutting',
+  'smithing',
+  'crafting',
+  'combat',
+];
+const EQUIP_SLOTS: readonly EquipSlot[] = ['weapon', 'pickaxe', 'axe'];
+const NODE_IDS: readonly NodeId[] = ['starter_ore_vein', 'starter_oak_tree'];
+const COMBAT_SKILLS: readonly CombatSkillId[] = ['basic_attack', 'slash', 'guard'];
+
 export function assertStateInvariants(state: GameState): void {
   if (!state || typeof state !== 'object') {
     throw new Error('Invariant violation: state must be an object');
   }
-  if (state.schemaVersion !== P0_DEFINITIONS.schemaVersion) {
+  if (state.schemaVersion !== RULES.schemaVersion) {
     throw new Error(`Invariant violation: unsupported schemaVersion ${String(state.schemaVersion)}`);
   }
   if (typeof state.saveId !== 'string' || state.saveId.trim().length === 0) {
@@ -24,88 +44,268 @@ export function assertStateInvariants(state: GameState): void {
   if (!state.character || typeof state.character.name !== 'string' || state.character.name.trim().length === 0) {
     throw new Error('Invariant violation: character.name must be non-empty');
   }
-  if (state.character.originId !== P0_DEFINITIONS.originId) {
-    throw new Error('Invariant violation: invalid P0 character.originId');
+  if (state.character.originId !== RULES.originId) {
+    throw new Error('Invariant violation: invalid character.originId');
   }
   assertNonNegativeInteger(state.character.level, 'character.level');
-  if (
-    state.character.level < 1 ||
-    state.character.level > P0_DEFINITIONS.characterLevelThresholds.length + 1
-  ) {
+  if (state.character.level < 1 || state.character.level > RULES.levelCap) {
     throw new Error('Invariant violation: character.level out of bounds');
   }
   assertNonNegativeInteger(state.character.exp, 'character.exp');
 
-  if (!state.skills || !state.skills.mining) {
-    throw new Error('Invariant violation: skills.mining must exist');
+  if (!state.skills) {
+    throw new Error('Invariant violation: skills must exist');
   }
-  assertNonNegativeInteger(state.skills.mining.level, 'skills.mining.level');
-  if (
-    state.skills.mining.level < 1 ||
-    state.skills.mining.level > P0_DEFINITIONS.miningLevelThresholds.length + 1
-  ) {
-    throw new Error('Invariant violation: skills.mining.level out of bounds');
+  for (const track of SKILL_TRACKS) {
+    const t = state.skills[track];
+    if (!t) {
+      throw new Error(`Invariant violation: skills.${track} must exist`);
+    }
+    assertNonNegativeInteger(t.level, `skills.${track}.level`);
+    if (t.level < 1 || t.level > RULES.levelCap) {
+      throw new Error(`Invariant violation: skills.${track}.level out of bounds`);
+    }
+    assertNonNegativeInteger(t.exp, `skills.${track}.exp`);
   }
-  assertNonNegativeInteger(state.skills.mining.exp, 'skills.mining.exp');
 
+  // Equipment & uniqueness tracking
+  const seenInstanceIds = new Set<string>();
+  const equippedItemIds: ItemId[] = [];
+  if (!state.equipment) {
+    throw new Error('Invariant violation: equipment must exist');
+  }
+  for (const slotName of EQUIP_SLOTS) {
+    const eq = state.equipment[slotName];
+    if (eq === null) continue;
+    if (!eq || eq.kind !== 'equipment') {
+      throw new Error(`Invariant violation: equipment.${slotName} must be an equipment instance`);
+    }
+    const def = CONTENT.items[eq.itemId];
+    if (!def || def.kind !== 'equipment' || def.equipSlot !== slotName) {
+      throw new Error(`Invariant violation: equipment.${slotName} holds mismatched item "${eq.itemId}"`);
+    }
+    if (typeof eq.instanceId !== 'string' || eq.instanceId.trim().length === 0) {
+      throw new Error(`Invariant violation: equipment.${slotName} missing instanceId`);
+    }
+    if (seenInstanceIds.has(eq.instanceId)) {
+      throw new Error(`Invariant violation: duplicate equipment instanceId "${eq.instanceId}"`);
+    }
+    seenInstanceIds.add(eq.instanceId);
+    equippedItemIds.push(eq.itemId);
+  }
+
+  // Character HP bounds
+  const stats = computeCharacterStats(state.character.level, equippedItemIds);
+  assertNonNegativeInteger(state.character.currentHp, 'character.currentHp');
+  if (state.character.currentHp < 1 || state.character.currentHp > stats.maxHp) {
+    throw new Error('Invariant violation: character.currentHp must be between 1 and maxHp');
+  }
+
+  // Inventory
   if (!state.inventory || !Array.isArray(state.inventory.slots)) {
     throw new Error('Invariant violation: inventory.slots must be an array');
   }
-  if (state.inventory.slots.length !== P0_DEFINITIONS.inventorySlotCount) {
+  if (state.inventory.slots.length !== RULES.inventorySlotCount) {
     throw new Error(
-      `Invariant violation: inventory must have exactly ${P0_DEFINITIONS.inventorySlotCount} slots`
+      `Invariant violation: inventory must have exactly ${RULES.inventorySlotCount} slots`
     );
   }
   for (let i = 0; i < state.inventory.slots.length; i += 1) {
     const slot = state.inventory.slots[i];
-    if (slot === null) {
-      continue;
+    if (slot === null) continue;
+    if (!slot || typeof slot !== 'object') {
+      throw new Error(`Invariant violation: inventory slot ${i} is invalid`);
     }
-    if (!slot || typeof slot.itemId !== 'string' || slot.itemId.trim().length === 0) {
-      throw new Error(`Invariant violation: inventory slot ${i} has invalid itemId`);
+    const def = CONTENT.items[slot.itemId];
+    if (!def) {
+      throw new Error(`Invariant violation: inventory slot ${i} has unknown itemId "${String(slot.itemId)}"`);
     }
-    if (
-      !Number.isInteger(slot.quantity) ||
-      slot.quantity < 1 ||
-      slot.quantity > P0_DEFINITIONS.inventoryStackLimit
-    ) {
-      throw new Error(
-        `Invariant violation: inventory slot ${i} stack quantity must be between 1 and ${P0_DEFINITIONS.inventoryStackLimit}`
-      );
+    if (slot.kind === 'stack') {
+      if (def.kind !== 'material') {
+        throw new Error(`Invariant violation: inventory slot ${i} stack holds non-material "${slot.itemId}"`);
+      }
+      if (
+        !Number.isInteger(slot.quantity) ||
+        slot.quantity < 1 ||
+        slot.quantity > RULES.materialStackLimit
+      ) {
+        throw new Error(
+          `Invariant violation: inventory slot ${i} stack quantity must be between 1 and ${RULES.materialStackLimit}`
+        );
+      }
+    } else if (slot.kind === 'equipment') {
+      if (def.kind !== 'equipment') {
+        throw new Error(`Invariant violation: inventory slot ${i} equipment holds non-equipment "${slot.itemId}"`);
+      }
+      if (typeof slot.instanceId !== 'string' || slot.instanceId.trim().length === 0) {
+        throw new Error(`Invariant violation: inventory slot ${i} equipment missing instanceId`);
+      }
+      if (seenInstanceIds.has(slot.instanceId)) {
+        throw new Error(`Invariant violation: duplicate equipment instanceId "${slot.instanceId}"`);
+      }
+      seenInstanceIds.add(slot.instanceId);
+    } else {
+      throw new Error(`Invariant violation: inventory slot ${i} has unknown kind`);
     }
   }
 
-  if (!state.miningNode) {
-    throw new Error('Invariant violation: miningNode must exist');
+  // Nodes
+  if (!state.nodes) {
+    throw new Error('Invariant violation: nodes must exist');
   }
-  assertNonNegativeInteger(state.miningNode.charges, 'miningNode.charges');
-  if (state.miningNode.charges > P0_DEFINITIONS.nodeMaxCharges) {
-    throw new Error(
-      `Invariant violation: miningNode.charges cannot exceed ${P0_DEFINITIONS.nodeMaxCharges}`
-    );
-  }
-  assertNonNegativeInteger(state.miningNode.respawnRemainingMs, 'miningNode.respawnRemainingMs');
-  if (state.miningNode.charges === 0 && state.miningNode.respawnRemainingMs === 0) {
-    throw new Error('Invariant violation: depleted miningNode must have positive respawnRemainingMs');
-  }
-  if (state.miningNode.charges > 0 && state.miningNode.respawnRemainingMs > 0) {
-    throw new Error('Invariant violation: non-depleted miningNode cannot have respawnRemainingMs');
+  for (const nodeId of NODE_IDS) {
+    const node = state.nodes[nodeId];
+    const def = CONTENT.nodes[nodeId];
+    if (!node) {
+      throw new Error(`Invariant violation: nodes.${nodeId} must exist`);
+    }
+    assertNonNegativeInteger(node.charges, `nodes.${nodeId}.charges`);
+    if (node.charges > def.maxCharges) {
+      throw new Error(`Invariant violation: nodes.${nodeId}.charges cannot exceed ${def.maxCharges}`);
+    }
+    assertNonNegativeInteger(node.respawnRemainingMs, `nodes.${nodeId}.respawnRemainingMs`);
+    if (node.charges === 0 && node.respawnRemainingMs === 0) {
+      throw new Error(`Invariant violation: depleted node ${nodeId} must have positive respawnRemainingMs`);
+    }
+    if (node.charges > 0 && node.respawnRemainingMs > 0) {
+      throw new Error(`Invariant violation: non-depleted node ${nodeId} cannot have respawnRemainingMs`);
+    }
   }
 
+  // Activity
   if (!state.activity) {
     throw new Error('Invariant violation: activity must exist');
   }
   assertNonNegativeInteger(state.activity.elapsedMs, 'activity.elapsedMs');
+  assertNonNegativeInteger(state.activity.durationMs, 'activity.durationMs');
   if (state.activity.status === 'idle') {
-    if (state.activity.actionId !== null || state.activity.elapsedMs !== 0) {
-      throw new Error('Invariant violation: idle activity must have null actionId and 0 elapsedMs');
+    if (
+      state.activity.actionId !== null ||
+      state.activity.kind !== null ||
+      state.activity.targetId !== null ||
+      state.activity.elapsedMs !== 0 ||
+      state.activity.durationMs !== 0
+    ) {
+      throw new Error('Invariant violation: idle activity must have cleared fields');
     }
   } else if (state.activity.status === 'running' || state.activity.status === 'paused') {
     if (typeof state.activity.actionId !== 'string' || state.activity.actionId.trim().length === 0) {
       throw new Error('Invariant violation: active/paused activity must have a non-empty actionId');
     }
+    if (state.activity.kind === 'gather') {
+      if (!state.activity.targetId || !(state.activity.targetId in CONTENT.nodes)) {
+        throw new Error(
+          `Invariant violation: invalid gather activity targetId "${String(state.activity.targetId)}"`
+        );
+      }
+    } else if (state.activity.kind === 'craft') {
+      if (!state.activity.targetId || !(state.activity.targetId in CONTENT.recipes)) {
+        throw new Error(
+          `Invariant violation: invalid craft activity targetId "${String(state.activity.targetId)}"`
+        );
+      }
+    } else {
+      throw new Error('Invariant violation: active/paused activity must have a valid kind');
+    }
+    if (state.activity.durationMs < RULES.minActionDurationMs) {
+      throw new Error(
+        `Invariant violation: active/paused activity durationMs must be >= ${RULES.minActionDurationMs}`
+      );
+    }
+    if (state.activity.elapsedMs > state.activity.durationMs) {
+      throw new Error('Invariant violation: activity.elapsedMs cannot exceed durationMs');
+    }
   } else {
     throw new Error(`Invariant violation: unknown activity status ${String(state.activity.status)}`);
+  }
+
+  // Mutual exclusion: activity non-idle vs encounter
+  if (state.activity.status !== 'idle' && state.encounter !== null) {
+    throw new Error('Invariant violation: cannot have both an active/paused activity and an encounter');
+  }
+
+  // Encounter
+  if (state.encounter !== null) {
+    const enc = state.encounter;
+    if (typeof enc.encounterId !== 'string' || enc.encounterId.trim().length === 0) {
+      throw new Error('Invariant violation: encounter.encounterId must be non-empty');
+    }
+    const enemyDef = CONTENT.enemies[enc.enemyId];
+    if (!enemyDef) {
+      throw new Error(`Invariant violation: encounter unknown enemyId "${String(enc.enemyId)}"`);
+    }
+    if (enc.status !== 'running' && enc.status !== 'paused') {
+      throw new Error(`Invariant violation: encounter invalid status "${String(enc.status)}"`);
+    }
+    assertNonNegativeInteger(enc.enemyHp, 'encounter.enemyHp');
+    if (enc.enemyHp < 1 || enc.enemyHp > enemyDef.maxHp) {
+      throw new Error('Invariant violation: encounter.enemyHp out of bounds');
+    }
+    if (
+      !enc.enemyAction ||
+      (enc.enemyAction.skillId !== 'enemy_attack' && enc.enemyAction.skillId !== 'shell_bash')
+    ) {
+      throw new Error('Invariant violation: encounter.enemyAction is invalid');
+    }
+    assertNonNegativeInteger(enc.enemyAction.remainingMs, 'encounter.enemyAction.remainingMs');
+    if (enc.playerAction !== null) {
+      if (!enc.playerAction || !(enc.playerAction.skillId in CONTENT.combatSkills)) {
+        throw new Error('Invariant violation: encounter.playerAction is invalid');
+      }
+      assertNonNegativeInteger(enc.playerAction.remainingMs, 'encounter.playerAction.remainingMs');
+    }
+    assertNonNegativeInteger(enc.enemyCooldownMs, 'encounter.enemyCooldownMs');
+    assertNonNegativeInteger(enc.guardedRemainingMs, 'encounter.guardedRemainingMs');
+  }
+
+  // Cooldowns
+  if (!state.cooldowns) {
+    throw new Error('Invariant violation: cooldowns must exist');
+  }
+  for (const skillId of COMBAT_SKILLS) {
+    assertNonNegativeInteger(state.cooldowns[skillId], `cooldowns.${skillId}`);
+  }
+
+  // Pending Loot
+  if (state.pendingLoot !== null) {
+    if (!Array.isArray(state.pendingLoot.entries) || state.pendingLoot.entries.length === 0) {
+      throw new Error('Invariant violation: pendingLoot.entries must be a non-empty array');
+    }
+    if (state.pendingLoot.entries.length > RULES.pendingLootMaxEntries) {
+      throw new Error(
+        `Invariant violation: pendingLoot.entries cannot exceed ${RULES.pendingLootMaxEntries}`
+      );
+    }
+    const seenEntryIds = new Set<string>();
+    for (const entry of state.pendingLoot.entries) {
+      if (!CONTENT.items[entry.itemId]) {
+        throw new Error(`Invariant violation: pendingLoot entry unknown item "${String(entry.itemId)}"`);
+      }
+      if (!Number.isInteger(entry.quantity) || entry.quantity < 1) {
+        throw new Error('Invariant violation: pendingLoot entry quantity must be positive integer');
+      }
+      if (seenEntryIds.has(entry.entryId)) {
+        throw new Error(`Invariant violation: duplicate pendingLoot entryId "${entry.entryId}"`);
+      }
+      seenEntryIds.add(entry.entryId);
+    }
+  }
+
+  // RNG
+  if (
+    !state.rng ||
+    state.rng.algorithm !== 'mulberry32' ||
+    state.rng.version !== 1 ||
+    !Number.isInteger(state.rng.state) ||
+    state.rng.state < 0 ||
+    state.rng.state > 0xffffffff
+  ) {
+    throw new Error('Invariant violation: rng must be a valid mulberry32 uint32 state');
+  }
+
+  assertNonNegativeInteger(state.nextInstanceSeq, 'nextInstanceSeq');
+  if (state.nextInstanceSeq < 1) {
+    throw new Error('Invariant violation: nextInstanceSeq must be >= 1');
   }
 
   if (!Array.isArray(state.completedActionIds)) {

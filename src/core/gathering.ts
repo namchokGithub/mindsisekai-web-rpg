@@ -1,0 +1,201 @@
+import { CONTENT, RULES, type ItemId, type NodeId } from './content';
+import { applyItemDelta, canApplyItemDelta } from './inventory';
+import { computeActionDurationMs, computeCharacterStats } from './modifiers';
+import { applyExpGain, CHARACTER_THRESHOLDS, PROFICIENCY_THRESHOLDS } from './progression';
+import { assertCanStartRewardActivity, reject } from './requirements';
+import type { DomainEvent, GameState } from './types';
+
+function getEquippedItemIds(state: GameState): ItemId[] {
+  const ids: ItemId[] = [];
+  if (state.equipment.weapon) ids.push(state.equipment.weapon.itemId);
+  if (state.equipment.pickaxe) ids.push(state.equipment.pickaxe.itemId);
+  if (state.equipment.axe) ids.push(state.equipment.axe.itemId);
+  return ids;
+}
+
+export function startGathering(
+  draft: GameState,
+  nodeId: NodeId,
+  actionId: string,
+  nowMs: number
+): DomainEvent[] {
+  const trimmedId = actionId.trim();
+  if (trimmedId.length === 0) {
+    reject('requirement_not_met', 'actionId must be a non-empty string');
+  }
+  if (draft.completedActionIds.includes(trimmedId)) {
+    reject('duplicate_action', `actionId "${trimmedId}" was already completed`);
+  }
+
+  assertCanStartRewardActivity(draft);
+
+  const def = CONTENT.nodes[nodeId];
+  const node = draft.nodes[nodeId];
+  if (!def || !node) {
+    reject('unknown_target', `unknown gathering node "${String(nodeId)}"`);
+  }
+  if (node.charges < RULES.nodeChargeCost) {
+    reject('node_depleted', `no charges remaining on ${def.name}`);
+  }
+  if (!canApplyItemDelta(draft.inventory, [], [def.output])) {
+    reject('inventory_full', 'cannot start gathering when inventory is full');
+  }
+
+  const stats = computeCharacterStats(draft.character.level, getEquippedItemIds(draft));
+  const speed = stats[def.speedStat];
+  const durationMs = computeActionDurationMs(def.baseDurationMs, speed);
+
+  draft.activity = {
+    status: 'running',
+    kind: 'gather',
+    targetId: nodeId,
+    actionId: trimmedId,
+    elapsedMs: 0,
+    durationMs,
+    lastStopReason: null,
+  };
+
+  return [
+    {
+      type: 'ACTIVITY_STARTED',
+      kind: 'gather',
+      targetId: nodeId,
+      actionId: trimmedId,
+      durationMs,
+      timestampMs: nowMs,
+    },
+  ];
+}
+
+export function revalidateGathering(draft: GameState, nodeId: NodeId): void {
+  const def = CONTENT.nodes[nodeId];
+  const node = draft.nodes[nodeId];
+  if (!def || !node) {
+    reject('unknown_target', `unknown gathering node "${String(nodeId)}"`);
+  }
+  if (node.charges < RULES.nodeChargeCost) {
+    reject('node_depleted', `no charges remaining on ${def.name}`);
+  }
+  if (!canApplyItemDelta(draft.inventory, [], [def.output])) {
+    reject('inventory_full', 'inventory is full');
+  }
+}
+
+export function completeGathering(draft: GameState, nowMs: number): DomainEvent[] {
+  const actionId = draft.activity.actionId!;
+  const nodeId = draft.activity.targetId as NodeId;
+  const def = CONTENT.nodes[nodeId];
+  const node = draft.nodes[nodeId];
+
+  if (draft.completedActionIds.includes(actionId)) {
+    reject('duplicate_action', `actionId "${actionId}" was already completed`);
+  }
+
+  if (node.charges < RULES.nodeChargeCost) {
+    draft.activity = {
+      status: 'idle',
+      kind: null,
+      targetId: null,
+      actionId: null,
+      elapsedMs: 0,
+      durationMs: 0,
+      lastStopReason: 'node_depleted',
+    };
+    return [
+      {
+        type: 'ACTIVITY_STOPPED',
+        actionId,
+        reason: 'node_depleted',
+        timestampMs: nowMs,
+      },
+    ];
+  }
+
+  if (!canApplyItemDelta(draft.inventory, [], [def.output])) {
+    draft.activity = {
+      status: 'idle',
+      kind: null,
+      targetId: null,
+      actionId: null,
+      elapsedMs: 0,
+      durationMs: 0,
+      lastStopReason: 'inventory_full',
+    };
+    return [
+      {
+        type: 'ACTIVITY_STOPPED',
+        actionId,
+        reason: 'inventory_full',
+        timestampMs: nowMs,
+      },
+    ];
+  }
+
+  applyItemDelta(draft.inventory, [], [def.output]);
+  const charLevelUps = applyExpGain(draft.character, def.characterExp, CHARACTER_THRESHOLDS);
+  const skillLevelUps = applyExpGain(draft.skills[def.skill], def.skillExp, PROFICIENCY_THRESHOLDS);
+
+  node.charges -= RULES.nodeChargeCost;
+  if (node.charges === 0) {
+    node.respawnRemainingMs = def.respawnMs;
+  }
+
+  draft.completedActionIds.push(actionId);
+  draft.activity = {
+    status: 'idle',
+    kind: null,
+    targetId: null,
+    actionId: null,
+    elapsedMs: 0,
+    durationMs: 0,
+    lastStopReason: 'completed',
+  };
+
+  const events: DomainEvent[] = [
+    {
+      type: 'ACTIVITY_COMPLETED',
+      kind: 'gather',
+      targetId: nodeId,
+      actionId,
+      itemsGained: [{ itemId: def.output.itemId, quantity: def.output.quantity }],
+      itemsConsumed: [],
+      characterExp: def.characterExp,
+      skill: def.skill,
+      skillExp: def.skillExp,
+      timestampMs: nowMs,
+    },
+  ];
+
+  for (const newLevel of charLevelUps) {
+    events.push({ type: 'LEVEL_UP', track: 'character', newLevel, timestampMs: nowMs });
+  }
+  for (const newLevel of skillLevelUps) {
+    events.push({ type: 'LEVEL_UP', track: def.skill, newLevel, timestampMs: nowMs });
+  }
+
+  return events;
+}
+
+export function tickNodeRespawns(draft: GameState, deltaMs: number, nowMs: number): DomainEvent[] {
+  const events: DomainEvent[] = [];
+  for (const nodeId of Object.keys(draft.nodes) as NodeId[]) {
+    const node = draft.nodes[nodeId];
+    const def = CONTENT.nodes[nodeId];
+    if (node.charges === 0 && node.respawnRemainingMs > 0) {
+      const nextRemaining = Math.max(0, node.respawnRemainingMs - deltaMs);
+      if (nextRemaining === 0) {
+        node.charges = def.maxCharges;
+        node.respawnRemainingMs = 0;
+        events.push({
+          type: 'NODE_RESPAWNED',
+          nodeId,
+          charges: node.charges,
+          timestampMs: nowMs,
+        });
+      } else {
+        node.respawnRemainingMs = nextRemaining;
+      }
+    }
+  }
+  return events;
+}

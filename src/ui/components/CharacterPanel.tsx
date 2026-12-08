@@ -1,5 +1,10 @@
-import { P0_DEFINITIONS } from '../../core/definitions';
-import { getLevelThreshold } from '../../core/progression';
+import { RULES } from '../../core/content';
+import { currentStats } from '../../core/equipment';
+import {
+  CHARACTER_THRESHOLDS,
+  getLevelThreshold,
+  PROFICIENCY_THRESHOLDS,
+} from '../../core/progression';
 import type { GameState } from '../../core/types';
 
 interface CharacterPanelProps {
@@ -12,6 +17,7 @@ function formatTrack(level: number, exp: number, thresholds: readonly number[]):
 }
 
 export function CharacterPanel({ state }: CharacterPanelProps) {
+  const stats = currentStats(state);
   return (
     <section className="card">
       <h2>Character</h2>
@@ -22,26 +28,64 @@ export function CharacterPanel({ state }: CharacterPanelProps) {
         </div>
         <div>
           <dt>Origin</dt>
-          <dd>{P0_DEFINITIONS.originName}</dd>
+          <dd>{RULES.originName}</dd>
         </div>
         <div>
-          <dt>Character Progress</dt>
+          <dt>HP</dt>
+          <dd>
+            {state.character.currentHp} / {stats.maxHp}
+          </dd>
+        </div>
+        <div>
+          <dt>ATK / ARM</dt>
+          <dd>
+            {stats.attack} / {stats.armor}
+          </dd>
+        </div>
+        <div>
+          <dt>Character</dt>
+          <dd>{formatTrack(state.character.level, state.character.exp, CHARACTER_THRESHOLDS)}</dd>
+        </div>
+        <div>
+          <dt>Mining</dt>
+          <dd>
+            {formatTrack(state.skills.mining.level, state.skills.mining.exp, PROFICIENCY_THRESHOLDS)}
+          </dd>
+        </div>
+        <div>
+          <dt>Woodcutting</dt>
           <dd>
             {formatTrack(
-              state.character.level,
-              state.character.exp,
-              P0_DEFINITIONS.characterLevelThresholds
+              state.skills.woodcutting.level,
+              state.skills.woodcutting.exp,
+              PROFICIENCY_THRESHOLDS
             )}
           </dd>
         </div>
         <div>
-          <dt>Mining Progress</dt>
+          <dt>Smithing</dt>
           <dd>
             {formatTrack(
-              state.skills.mining.level,
-              state.skills.mining.exp,
-              P0_DEFINITIONS.miningLevelThresholds
+              state.skills.smithing.level,
+              state.skills.smithing.exp,
+              PROFICIENCY_THRESHOLDS
             )}
+          </dd>
+        </div>
+        <div>
+          <dt>Crafting</dt>
+          <dd>
+            {formatTrack(
+              state.skills.crafting.level,
+              state.skills.crafting.exp,
+              PROFICIENCY_THRESHOLDS
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>Combat</dt>
+          <dd>
+            {formatTrack(state.skills.combat.level, state.skills.combat.exp, PROFICIENCY_THRESHOLDS)}
           </dd>
         </div>
       </dl>

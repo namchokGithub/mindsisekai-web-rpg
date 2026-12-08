@@ -5,9 +5,9 @@ import { ManualLifecycleAdapter } from '../../src/adapters/lifecycle';
 import { IndexedDbStorageAdapter, InMemoryStorageAdapter } from '../../src/adapters/storage';
 import { MemoryWriterLockAdapter } from '../../src/adapters/writer-lock';
 import { GameCoordinator } from '../../src/app/coordinator';
-import { P0_DEFINITIONS } from '../../src/core/definitions';
+import { RULES } from '../../src/core/content';
+import { dispatchGameCommand } from '../../src/core/dispatch';
 import { createInitialGameState } from '../../src/core/initial-state';
-import { dispatchGameCommand } from '../../src/core/mining';
 
 function createCoordinator(
   storage = new IndexedDbStorageAdapter(`p0-reg-${Math.random().toString(36).slice(2)}`),
@@ -24,16 +24,16 @@ function createCoordinator(
   });
 }
 
-describe('P0-06 Regression Suite (T01–T16)', () => {
-  it('T01: New Game creates valid canonical state with fixed Origin and empty 2-slot inventory', async () => {
+describe('P0-06 Regression Suite (T01–T16, re-baselined for v2)', () => {
+  it('T01: New Game creates valid canonical state with fixed Origin and empty 8-slot inventory', async () => {
     const coord = createCoordinator();
     await coord.init();
     expect(await coord.newGame('Kael')).toBe(true);
     const state = coord.getSnapshot().state!;
     expect(state.character.name).toBe('Kael');
-    expect(state.character.originId).toBe(P0_DEFINITIONS.originId);
-    expect(state.inventory.slots).toEqual([null, null]);
-    expect(state.miningNode.charges).toBe(2);
+    expect(state.character.originId).toBe(RULES.originId);
+    expect(state.inventory.slots).toEqual([null, null, null, null, null, null, null, null]);
+    expect(state.nodes.starter_ore_vein.charges).toBe(2);
     await coord.dispose();
   });
 
@@ -44,10 +44,10 @@ describe('P0-06 Regression Suite (T01–T16)', () => {
     await coord.dispatch({ type: 'START_MINING', actionId: 't02' });
     await coord.tick(5000);
     const state = coord.getSnapshot().state!;
-    expect(state.inventory.slots[0]).toEqual({ itemId: P0_DEFINITIONS.oreItemId, quantity: 1 });
+    expect(state.inventory.slots[0]).toEqual({ kind: 'stack', itemId: 'iron_ore', quantity: 1 });
     expect(state.character.exp).toBe(10);
     expect(state.skills.mining.exp).toBe(5);
-    expect(state.miningNode.charges).toBe(1);
+    expect(state.nodes.starter_ore_vein.charges).toBe(1);
     expect(state.activity.status).toBe('idle');
     await coord.dispose();
   });
@@ -62,7 +62,7 @@ describe('P0-06 Regression Suite (T01–T16)', () => {
     expect(state.activity.status).toBe('running');
     expect(state.activity.elapsedMs).toBe(4999);
     expect(state.inventory.slots[0]).toBeNull();
-    expect(state.miningNode.charges).toBe(2);
+    expect(state.nodes.starter_ore_vein.charges).toBe(2);
     await coord.dispose();
   });
 
@@ -73,10 +73,10 @@ describe('P0-06 Regression Suite (T01–T16)', () => {
     await coord.dispatch({ type: 'START_MINING', actionId: 't04' });
     await coord.tick(15000);
     const state = coord.getSnapshot().state!;
-    expect(state.inventory.slots[0]).toEqual({ itemId: P0_DEFINITIONS.oreItemId, quantity: 1 });
+    expect(state.inventory.slots[0]).toEqual({ kind: 'stack', itemId: 'iron_ore', quantity: 1 });
     expect(state.character.exp).toBe(10);
     expect(state.skills.mining.exp).toBe(5);
-    expect(state.miningNode.charges).toBe(1);
+    expect(state.nodes.starter_ore_vein.charges).toBe(1);
     expect(state.activity.status).toBe('idle');
     await coord.dispose();
   });
@@ -92,7 +92,8 @@ describe('P0-06 Regression Suite (T01–T16)', () => {
     expect(coord.getSnapshot().state?.activity.elapsedMs).toBe(2000);
     await coord.dispatch({ type: 'RESUME_MINING' });
     await coord.tick(3000);
-    expect(coord.getSnapshot().state?.inventory.slots[0]?.quantity).toBe(1);
+    const slot0 = coord.getSnapshot().state?.inventory.slots[0];
+    expect(slot0?.kind === 'stack' ? slot0.quantity : 0).toBe(1);
     await coord.dispose();
   });
 
@@ -106,7 +107,7 @@ describe('P0-06 Regression Suite (T01–T16)', () => {
     const state = coord.getSnapshot().state!;
     expect(state.activity.status).toBe('idle');
     expect(state.activity.lastStopReason).toBe('user_stopped');
-    expect(state.miningNode.charges).toBe(2);
+    expect(state.nodes.starter_ore_vein.charges).toBe(2);
     expect(state.character.exp).toBe(0);
     await coord.dispose();
   });
@@ -119,7 +120,7 @@ describe('P0-06 Regression Suite (T01–T16)', () => {
     await coord.tick(5000);
     await coord.dispatch({ type: 'START_MINING', actionId: 't07-2' });
     await coord.tick(5000);
-    expect(coord.getSnapshot().state?.miningNode.charges).toBe(0);
+    expect(coord.getSnapshot().state?.nodes.starter_ore_vein.charges).toBe(0);
     expect(await coord.dispatch({ type: 'START_MINING', actionId: 't07-3' })).toBe(false);
     expect(coord.getSnapshot().errorMessage).toContain('node_depleted');
     await coord.dispose();
@@ -135,45 +136,45 @@ describe('P0-06 Regression Suite (T01–T16)', () => {
     await coord.tick(5000);
     await coord.tick(10000);
     const state = coord.getSnapshot().state!;
-    expect(state.miningNode.charges).toBe(2);
-    expect(state.miningNode.respawnRemainingMs).toBe(0);
-    expect(state.inventory.slots[0]?.quantity).toBe(2);
+    expect(state.nodes.starter_ore_vein.charges).toBe(2);
+    expect(state.nodes.starter_ore_vein.respawnRemainingMs).toBe(0);
+    expect(state.inventory.slots[0]).toEqual({ kind: 'stack', itemId: 'iron_ore', quantity: 2 });
     expect(state.character.exp).toBe(20);
     await coord.dispose();
   });
 
-  it('T09: Inventory stacks up to 10 per slot across 2 slots (20 Ore max)', async () => {
-    const coord = createCoordinator();
-    await coord.init();
-    await coord.newGame('Kael');
-    for (let i = 1; i <= 20; i += 1) {
-      if (coord.getSnapshot().state!.miningNode.charges === 0) {
-        await coord.tick(10000);
+  it('T09: Inventory stacks up to 20 per slot across 8 slots (160 Ore max)', async () => {
+    let state = createInitialGameState({ characterName: 'Kael', saveId: 't09', nowMs: 0 });
+    for (let i = 1; i <= 160; i += 1) {
+      if (state.nodes.starter_ore_vein.charges === 0) {
+        const r = dispatchGameCommand(state, { type: 'TICK', deltaMs: 10000 }, i * 20000);
+        if (!r.ok) throw new Error(r.reason);
+        state = r.nextState;
       }
-      expect(await coord.dispatch({ type: 'START_MINING', actionId: `t09-${i}` })).toBe(true);
-      await coord.tick(5000);
+      const s = dispatchGameCommand(state, { type: 'START_MINING', actionId: `t09-${i}` }, i * 20000);
+      if (!s.ok) throw new Error(s.reason);
+      const c = dispatchGameCommand(s.nextState, { type: 'TICK', deltaMs: 5000 }, i * 20000 + 5000);
+      if (!c.ok) throw new Error(c.reason);
+      state = c.nextState;
     }
-    const state = coord.getSnapshot().state!;
-    expect(state.inventory.slots).toEqual([
-      { itemId: P0_DEFINITIONS.oreItemId, quantity: 10 },
-      { itemId: P0_DEFINITIONS.oreItemId, quantity: 10 },
-    ]);
-    await coord.dispose();
+    expect(state.inventory.slots.every((s) => s?.kind === 'stack' && s.quantity === 20)).toBe(true);
+    expect(dispatchGameCommand(state, { type: 'START_MINING', actionId: 't09-161' }, 9999999).ok).toBe(false);
   });
 
-  it('T10: Full inventory (20 Ore) blocks mining completion without losing charge or awarding EXP', () => {
+  it('T10: Full inventory (8x20 = 160 Ore) blocks mining completion without losing charge or awarding EXP', () => {
     let state = createInitialGameState({ characterName: 'Kael', saveId: 't10', nowMs: 0 });
     const started = dispatchGameCommand(state, { type: 'START_MINING', actionId: 't10-a' }, 0);
     if (!started.ok) throw new Error(started.reason);
     state = started.nextState;
-    state.inventory.slots = [
-      { itemId: P0_DEFINITIONS.oreItemId, quantity: 10 },
-      { itemId: P0_DEFINITIONS.oreItemId, quantity: 10 },
-    ];
+    state.inventory.slots = Array.from({ length: 8 }, () => ({
+      kind: 'stack' as const,
+      itemId: 'iron_ore' as const,
+      quantity: 20,
+    }));
     const completed = dispatchGameCommand(state, { type: 'TICK', deltaMs: 5000 }, 5000);
     if (!completed.ok) throw new Error(completed.reason);
     expect(completed.nextState.activity.lastStopReason).toBe('inventory_full');
-    expect(completed.nextState.miningNode.charges).toBe(2);
+    expect(completed.nextState.nodes.starter_ore_vein.charges).toBe(2);
     expect(completed.nextState.character.exp).toBe(0);
     expect(completed.nextState.skills.mining.exp).toBe(0);
   });
@@ -216,10 +217,10 @@ describe('P0-06 Regression Suite (T01–T16)', () => {
     await c2.init();
     await c2.continueGame();
     const state = c2.getSnapshot().state!;
-    expect(state.inventory.slots[0]?.quantity).toBe(1);
+    expect(state.inventory.slots[0]).toEqual({ kind: 'stack', itemId: 'iron_ore', quantity: 1 });
     expect(state.character.exp).toBe(10);
     expect(state.skills.mining.exp).toBe(5);
-    expect(state.miningNode.charges).toBe(1);
+    expect(state.nodes.starter_ore_vein.charges).toBe(1);
     await c2.dispose();
   });
 
@@ -230,7 +231,11 @@ describe('P0-06 Regression Suite (T01–T16)', () => {
     await coord.dispatch({ type: 'START_MINING', actionId: 't13-same' });
     await coord.tick(5000);
     expect(await coord.dispatch({ type: 'START_MINING', actionId: 't13-same' })).toBe(false);
-    expect(coord.getSnapshot().state?.inventory.slots[0]?.quantity).toBe(1);
+    expect(coord.getSnapshot().state?.inventory.slots[0]).toEqual({
+      kind: 'stack',
+      itemId: 'iron_ore',
+      quantity: 1,
+    });
     await coord.dispose();
   });
 
@@ -271,17 +276,24 @@ describe('P0-06 Regression Suite (T01–T16)', () => {
     expect(c2.getSnapshot().status).toBe('ready');
     expect(c2.getSnapshot().state?.character.name).toBe('Kael');
 
-    // Subsequent commits after recovery must repair primary snapshot and persist cleanly
     expect(await c2.dispatch({ type: 'RESUME_MINING' })).toBe(true);
     expect(await c2.tick(5000)).toBe(true);
-    expect(c2.getSnapshot().state?.inventory.slots[0]?.quantity).toBe(1);
+    expect(c2.getSnapshot().state?.inventory.slots[0]).toEqual({
+      kind: 'stack',
+      itemId: 'iron_ore',
+      quantity: 1,
+    });
     await c2.dispose();
 
     const c3 = createCoordinator(storage, lock);
     await c3.init();
     expect(c3.getSnapshot().recoveredFromBackup).toBe(false);
     expect(await c3.continueGame()).toBe(true);
-    expect(c3.getSnapshot().state?.inventory.slots[0]?.quantity).toBe(1);
+    expect(c3.getSnapshot().state?.inventory.slots[0]).toEqual({
+      kind: 'stack',
+      itemId: 'iron_ore',
+      quantity: 1,
+    });
     await c3.dispose();
   });
 
@@ -317,7 +329,6 @@ describe('P0-06 Regression Suite (T01–T16)', () => {
     await c2.init();
     expect(c2.getSnapshot().status).toBe('lock_denied');
 
-    // Direct stale revision CAS attempt against IndexedDB
     const staleState = createInitialGameState({
       characterName: 'Kael',
       saveId: c1.getSnapshot().state!.saveId,
@@ -327,7 +338,7 @@ describe('P0-06 Regression Suite (T01–T16)', () => {
     await expect(
       storage.commit(
         {
-          schemaVersion: 1,
+          schemaVersion: 2,
           saveId: staleState.saveId,
           revision: staleState.revision,
           savedAtMs: 2000,
