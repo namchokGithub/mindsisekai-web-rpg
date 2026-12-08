@@ -5,12 +5,15 @@ import type { WriterLockAdapter, WriterLockHandle } from '../adapters/writer-loc
 import { RULES, type OriginId } from '../core/content';
 import { dispatchGameCommand } from '../core/dispatch';
 import { createInitialGameState } from '../core/initial-state';
+import { previewRebirth } from '../core/rebirth';
 import { reconcileOffline } from '../core/reconciliation';
+import { exportSaveJson, parseImportedSaveJson } from '../core/save-io';
 import type {
   DomainEvent,
   GameCommand,
   GameState,
   OfflineSummary,
+  RebirthPreview,
   SaveEnvelope,
 } from '../core/types';
 
@@ -55,7 +58,7 @@ export class GameCoordinator {
   private status: CoordinatorStatus = 'loading';
   private committedState: GameState | null = null;
   private pendingSavedEnvelope: SaveEnvelope | null = null;
-  private pendingMigratedFrom: 1 | 2 | 3 | 4 | null = null;
+  private pendingMigratedFrom: 1 | 2 | 3 | 4 | 5 | null = null;
   private events: DomainEvent[] = [];
   private recoveredFromBackup = false;
   private offlineSummary: OfflineSummary | null = null;
@@ -223,7 +226,7 @@ export class GameCoordinator {
       }
 
       const envelope: SaveEnvelope = {
-        schemaVersion: 5,
+        schemaVersion: 6,
         saveId: initialState.saveId,
         revision: initialState.revision,
         savedAtMs: nowMs,
@@ -275,7 +278,7 @@ export class GameCoordinator {
         state.revision += 1;
         state.lastUpdatedAtMs = Math.max(state.lastUpdatedAtMs, nowMs);
         const migratedEnvelope: SaveEnvelope = {
-          schemaVersion: 5,
+          schemaVersion: 6,
           saveId: state.saveId,
           revision: state.revision,
           savedAtMs: nowMs,
@@ -296,7 +299,7 @@ export class GameCoordinator {
         this.appendEvents([
           {
             type: 'SYSTEM_NOTE',
-            message: `Migrated save from v${fromVersion} to v5.`,
+            message: `Migrated save from v${fromVersion} to v6.`,
             timestampMs: nowMs,
           },
         ]);
@@ -307,7 +310,7 @@ export class GameCoordinator {
         const rec = reconcileOffline(state, nowMs);
         if (rec.nextState.revision !== state.revision) {
           const recEnvelope: SaveEnvelope = {
-            schemaVersion: 5,
+            schemaVersion: 6,
             saveId: rec.nextState.saveId,
             revision: rec.nextState.revision,
             savedAtMs: nowMs,
@@ -342,7 +345,7 @@ export class GameCoordinator {
             return false;
           }
           const nextEnvelope: SaveEnvelope = {
-            schemaVersion: 5,
+            schemaVersion: 6,
             saveId: pausedRes.nextState.saveId,
             revision: pausedRes.nextState.revision,
             savedAtMs: nowMs,
@@ -394,7 +397,7 @@ export class GameCoordinator {
       }
 
       const envelope: SaveEnvelope = {
-        schemaVersion: 5,
+        schemaVersion: 6,
         saveId: result.nextState.saveId,
         revision: result.nextState.revision,
         savedAtMs: nowMs,
@@ -456,7 +459,7 @@ export class GameCoordinator {
         return;
       }
       const envelope: SaveEnvelope = {
-        schemaVersion: 5,
+        schemaVersion: 6,
         saveId: result.nextState.saveId,
         revision: result.nextState.revision,
         savedAtMs: nowMs,
@@ -480,6 +483,75 @@ export class GameCoordinator {
 
   async tick(deltaMs: number): Promise<boolean> {
     return this.dispatch({ type: 'TICK', deltaMs });
+  }
+
+  previewRebirth(): RebirthPreview | null {
+    if (!this.committedState) {
+      return null;
+    }
+    return previewRebirth(this.committedState);
+  }
+
+  exportSaveJson(): string | null {
+    if (!this.committedState) {
+      return null;
+    }
+    const envelope: SaveEnvelope = {
+      schemaVersion: 6,
+      saveId: this.committedState.saveId,
+      revision: this.committedState.revision,
+      savedAtMs: this.clock.now(),
+      state: this.committedState,
+    };
+    return exportSaveJson(envelope);
+  }
+
+  async importSaveJson(rawText: string): Promise<boolean> {
+    return this.enqueue(async () => {
+      if (this.status !== 'ready' && this.status !== 'menu') {
+        return false;
+      }
+      const parsed = parseImportedSaveJson(rawText);
+      if (!parsed.ok) {
+        this.errorMessage = parsed.reason;
+        this.publish();
+        return false;
+      }
+
+      const nowMs = this.clock.now();
+      const importedEnvelope: SaveEnvelope = {
+        ...parsed.envelope,
+        savedAtMs: nowMs,
+      };
+
+      try {
+        // expectedRevision: null rotates the current valid save into backup before replacing
+        await this.storage.commit(importedEnvelope, null);
+      } catch (error) {
+        this.stopAutoTick();
+        this.status = 'storage_error';
+        this.errorMessage = error instanceof Error ? error.message : String(error);
+        this.publish();
+        return false;
+      }
+
+      this.committedState = importedEnvelope.state;
+      this.pendingSavedEnvelope = importedEnvelope;
+      this.pendingMigratedFrom = null;
+      this.status = 'ready';
+      this.errorMessage = null;
+      this.offlineSummary = null;
+      this.appendEvents([
+        {
+          type: 'SYSTEM_NOTE',
+          message: `Imported save "${importedEnvelope.state.character.name}"${parsed.migratedFrom ? ` (migrated from v${parsed.migratedFrom} to v6)` : ''}.`,
+          timestampMs: nowMs,
+        },
+      ]);
+      this.startAutoTick();
+      this.publish();
+      return true;
+    });
   }
 
   private startAutoTick(): void {

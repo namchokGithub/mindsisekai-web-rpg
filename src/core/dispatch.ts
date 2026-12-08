@@ -27,6 +27,7 @@ import {
   skipQueueHead,
 } from './queue';
 import { claimQuest } from './quests';
+import { confirmRebirth } from './rebirth';
 import { applyCommittedEventReactions } from './records';
 import { claimPendingLoot, discardPendingLoot } from './rewards';
 import { advanceSimulation } from './simulation';
@@ -159,6 +160,16 @@ function runCommand(draft: GameState, cmd: GameCommand, safeNowMs: number): Doma
       return abandonDungeon(draft, safeNowMs);
     case 'CLAIM_QUEST':
       return claimQuest(draft, cmd.questId, safeNowMs);
+    case 'CONFIRM_REBIRTH':
+      return confirmRebirth(
+        draft,
+        {
+          previewRevision: cmd.previewRevision,
+          originId: cmd.originId,
+          confirmDiscardPendingLoot: cmd.confirmDiscardPendingLoot,
+        },
+        safeNowMs
+      );
     case 'CLAIM_PENDING_LOOT':
       return claimPendingLoot(draft, cmd.entryId, safeNowMs);
     case 'DISCARD_PENDING_LOOT':

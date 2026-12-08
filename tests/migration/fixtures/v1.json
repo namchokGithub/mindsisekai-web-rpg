@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "saveId": "fixture-v1",
+  "revision": 4,
+  "savedAtMs": 10000,
+  "state": {
+    "schemaVersion": 1,
+    "saveId": "fixture-v1",
+    "revision": 4,
+    "createdAtMs": 1000,
+    "lastUpdatedAtMs": 10000,
+    "character": { "name": "FixtureV1", "originId": "wanderer", "level": 2, "exp": 15 },
+    "skills": { "mining": { "level": 2, "exp": 5 } },
+    "inventory": { "slots": [{ "itemId": "iron_ore", "quantity": 3 }, null] },
+    "miningNode": { "nodeId": "starter_ore_vein", "charges": 2, "respawnRemainingMs": 0 },
+    "activity": { "status": "idle", "actionId": null, "elapsedMs": 0, "lastStopReason": "completed" },
+    "completedActionIds": ["v1-a1"]
+  }
+}

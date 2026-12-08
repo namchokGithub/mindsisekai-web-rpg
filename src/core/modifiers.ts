@@ -9,6 +9,7 @@ import {
   type SkillTrack,
   type SkillTreeNodeId,
 } from './content';
+import { legacyModifiers } from './legacy';
 import type { EquipmentInstance, ExpTrack, GameState } from './types';
 
 export interface CharacterStats {
@@ -28,6 +29,7 @@ export interface ModifierSourceContext {
   skills?: Partial<Record<SkillTrack, ExpTrack>>;
   equipmentInstances?: readonly EquipmentInstance[];
   forgeLevel?: number;
+  rebirthCount?: number;
 }
 
 export function collectStateModifiers(
@@ -71,6 +73,14 @@ export function collectStateModifiers(
     sources.set('station:forge', [
       { stat: 'productionSpeed', kind: 'additiveRate', value: 0.15 * (context.forgeLevel - 1) },
     ]);
+  }
+
+  // 5b. Rebirth Legacy (bounded gathering speed, deduped by 'legacy:rebirth')
+  if (context?.rebirthCount && context.rebirthCount > 0) {
+    const legMods = legacyModifiers(context.rebirthCount);
+    if (legMods.length > 0) {
+      sources.set('legacy:rebirth', legMods);
+    }
   }
 
   // 6. Equipment (base + affix + enhancement)
@@ -184,6 +194,7 @@ export function computeStatsForState(state: GameState): CharacterStats {
       skills: state.skills,
       equipmentInstances: instances,
       forgeLevel: state.home.forgeLevel,
+      rebirthCount: state.rebirth?.count ?? 0,
     }
   );
 }

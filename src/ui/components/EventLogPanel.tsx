@@ -61,6 +61,8 @@ function formatEvent(event: DomainEvent): string {
       return `Claimed quest ${CONTENT.quests[event.questId]?.title ?? event.questId} (+${event.goldGained}g, +${event.charExpGained} Char EXP)`;
     case 'ACHIEVEMENT_UNLOCKED':
       return `Achievement unlocked: ${CONTENT.achievements[event.achievementId]?.title ?? event.achievementId}!`;
+    case 'REBIRTH_COMPLETED':
+      return `Reborn into ${event.newLifeId} (Rebirth #${event.rebirthCount}, +${(event.legacyBonus * 100).toFixed(1)}% Gathering Speed Legacy)`;
     case 'NODE_RESPAWNED':
       return `${CONTENT.nodes[event.nodeId]?.name ?? event.nodeId} respawned (${event.charges} charges)`;
     case 'ITEM_EQUIPPED':

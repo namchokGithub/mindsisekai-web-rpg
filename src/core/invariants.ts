@@ -208,6 +208,16 @@ export function assertStateInvariants(state: GameState): void {
   if (!state.quests || !state.records) {
     throw new Error('Invariant violation: quests and records must exist');
   }
+  if (!Array.isArray(state.records.lifetimeClaimedAchievements)) {
+    throw new Error('Invariant violation: records.lifetimeClaimedAchievements must be an array');
+  }
+  if (!state.rebirth || typeof state.rebirth.lifeId !== 'string' || state.rebirth.lifeId.trim().length === 0) {
+    throw new Error('Invariant violation: rebirth.lifeId must be non-empty');
+  }
+  assertNonNegativeInteger(state.rebirth.count, 'rebirth.count');
+  if (!Array.isArray(state.rebirth.history)) {
+    throw new Error('Invariant violation: rebirth.history must be an array');
+  }
 
   // Character HP bounds
   const stats = computeStatsForState(state);

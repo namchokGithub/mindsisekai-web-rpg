@@ -8,7 +8,7 @@ import { MemoryWriterLockAdapter, WebLocksWriterAdapter } from '../../src/adapte
 
 function makeEnvelope(state: ReturnType<typeof createInitialGameState>, savedAtMs: number): SaveEnvelope {
   return {
-    schemaVersion: 5,
+    schemaVersion: 6,
     saveId: state.saveId,
     revision: state.revision,
     savedAtMs,
@@ -175,7 +175,7 @@ describe('P0-04 Browser Persistence & Writer Lock', () => {
       req.onsuccess = () => {
         const db = req.result;
         const tx = db.transaction('saves', 'readwrite');
-        tx.objectStore('saves').put({ schemaVersion: 6, saveId: 'future', revision: 1 }, 'current');
+        tx.objectStore('saves').put({ schemaVersion: 7, saveId: 'future', revision: 1 }, 'current');
         tx.objectStore('saves').put(v1Envelope, 'backup');
         tx.oncomplete = () => {
           db.close();
@@ -193,7 +193,7 @@ describe('P0-04 Browser Persistence & Writer Lock', () => {
     if (loaded.status === 'ok') {
       expect(loaded.recoveredFromBackup).toBe(true);
       expect(loaded.migratedFrom).toBe(1);
-      expect(loaded.envelope.schemaVersion).toBe(5);
+      expect(loaded.envelope.schemaVersion).toBe(6);
       expect(loaded.envelope.state.character.name).toBe('Legacy');
     }
 
@@ -211,7 +211,7 @@ describe('P0-04 Browser Persistence & Writer Lock', () => {
       req.onsuccess = () => {
         const db = req.result;
         const tx = db.transaction('saves', 'readwrite');
-        tx.objectStore('saves').put({ schemaVersion: 6, saveId: 'future', revision: 1 }, 'current');
+        tx.objectStore('saves').put({ schemaVersion: 7, saveId: 'future', revision: 1 }, 'current');
         tx.oncomplete = () => {
           db.close();
           resolve();

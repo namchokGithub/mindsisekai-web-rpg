@@ -103,6 +103,12 @@ export function createInitialGameState(input: CreateInitialGameStateInput): Game
       },
       collection: [],
       achievements: [],
+      lifetimeClaimedAchievements: [],
+    },
+    rebirth: {
+      count: 0,
+      lifeId: 'life-1',
+      history: [],
     },
     nodes: {
       starter_ore_vein: {

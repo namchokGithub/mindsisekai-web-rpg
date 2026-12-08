@@ -335,7 +335,15 @@ describe('P3b World, Economy & Records Regression Suite (D10–D16)', () => {
 
   it('D16: v4 -> v5 migration preserves P3a state, initializes P3b defaults, and rejects v6', () => {
     const v5 = makeState();
-    const { wallet: _w, world: _wo, dungeon: _d, quests: _q, records: _r, ...rest } = v5;
+    const {
+      wallet: _w,
+      world: _wo,
+      dungeon: _d,
+      quests: _q,
+      records: _r,
+      rebirth: _rb,
+      ...rest
+    } = v5;
     const v4Env: SaveEnvelopeV4 = {
       schemaVersion: 4,
       saveId: v5.saveId,
@@ -353,7 +361,7 @@ describe('P3b World, Economy & Records Regression Suite (D10–D16)', () => {
     const parsed = parseSaveEnvelope(v4Env);
     expect(parsed).not.toBeNull();
     expect(parsed?.migratedFrom).toBe(4);
-    expect(parsed?.envelope.schemaVersion).toBe(5);
+    expect(parsed?.envelope.schemaVersion).toBe(6);
     expect(parsed?.envelope.state.character.originId).toBe('dwarf');
     expect(parsed?.envelope.state.character.classId).toBe('warrior');
     expect(parsed?.envelope.state.home.forgeLevel).toBe(2);
@@ -366,7 +374,7 @@ describe('P3b World, Economy & Records Regression Suite (D10–D16)', () => {
       defeated: 0,
     });
 
-    // Reject unknown future v6
-    expect(parseSaveEnvelope({ ...parsed?.envelope, schemaVersion: 6 })).toBeNull();
+    // Reject unknown future v7
+    expect(parseSaveEnvelope({ ...parsed?.envelope, schemaVersion: 7 })).toBeNull();
   });
 });

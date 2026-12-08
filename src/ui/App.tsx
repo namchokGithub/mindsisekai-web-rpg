@@ -15,10 +15,12 @@ import { MerchantPanel } from './components/MerchantPanel';
 import { OfflineSummaryBanner } from './components/OfflineSummaryBanner';
 import { PendingLootPanel } from './components/PendingLootPanel';
 import { QueuePanel } from './components/QueuePanel';
+import { RebirthPanel } from './components/RebirthPanel';
+import { SettingsPanel } from './components/SettingsPanel';
 import { SkillTreePanel } from './components/SkillTreePanel';
 import { WorldPanel } from './components/WorldPanel';
 
-type NavTab = 'overview' | 'skills' | 'home' | 'world' | 'merchant' | 'journal';
+type NavTab = 'overview' | 'skills' | 'home' | 'world' | 'merchant' | 'journal' | 'rebirth' | 'settings';
 
 interface AppProps {
   coordinator: GameCoordinator;
@@ -86,7 +88,7 @@ export function App({ coordinator }: AppProps) {
   return (
     <main className="app-shell">
       <header className="app-header">
-        <h1>MindsIsekai — P3 V1 Expansion</h1>
+        <h1>MindsIsekai — V1 Playable</h1>
         <div className="button-row" style={{ marginTop: 0 }}>
           <button
             type="button"
@@ -130,6 +132,20 @@ export function App({ coordinator }: AppProps) {
           >
             Journal
           </button>
+          <button
+            type="button"
+            className={activeTab === 'rebirth' ? 'btn-primary' : ''}
+            onClick={() => setActiveTab('rebirth')}
+          >
+            Rebirth
+          </button>
+          <button
+            type="button"
+            className={activeTab === 'settings' ? 'btn-primary' : ''}
+            onClick={() => setActiveTab('settings')}
+          >
+            Settings
+          </button>
           <label className="meta">
             <input
               type="checkbox"
@@ -145,8 +161,8 @@ export function App({ coordinator }: AppProps) {
             Allow Offline Progress
           </label>
           <span className="meta">
-            {snapshot.state.wallet.gold}g · Save v{snapshot.state.schemaVersion} · Rev #
-            {snapshot.state.revision}
+            {snapshot.state.rebirth.lifeId} · {snapshot.state.wallet.gold}g · Save v
+            {snapshot.state.schemaVersion} · Rev #{snapshot.state.revision}
           </span>
         </div>
       </header>
@@ -289,6 +305,31 @@ export function App({ coordinator }: AppProps) {
       ) : activeTab === 'journal' ? (
         <div className="layout-grid">
           <JournalPanel state={snapshot.state} />
+          <EventLogPanel events={snapshot.events} />
+        </div>
+      ) : activeTab === 'rebirth' ? (
+        <div className="layout-grid">
+          <RebirthPanel
+            state={snapshot.state}
+            disabled={halted}
+            onConfirmRebirth={(params) =>
+              void coordinator.dispatch({
+                type: 'CONFIRM_REBIRTH',
+                ...params,
+              })
+            }
+          />
+          <EventLogPanel events={snapshot.events} />
+        </div>
+      ) : activeTab === 'settings' ? (
+        <div className="layout-grid">
+          <SettingsPanel
+            state={snapshot.state}
+            recoveredFromBackup={snapshot.recoveredFromBackup}
+            disabled={halted}
+            onExportSave={() => coordinator.exportSaveJson()}
+            onImportSave={(rawText) => coordinator.importSaveJson(rawText)}
+          />
           <EventLogPanel events={snapshot.events} />
         </div>
       ) : (

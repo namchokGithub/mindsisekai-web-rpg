@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 3,
+  "saveId": "fixture-v3",
+  "revision": 6,
+  "savedAtMs": 30000,
+  "state": {
+    "schemaVersion": 3,
+    "saveId": "fixture-v3",
+    "revision": 6,
+    "createdAtMs": 1000,
+    "lastUpdatedAtMs": 30000,
+    "character": { "name": "FixtureV3", "originId": "wanderer", "level": 3, "exp": 0, "currentHp": 70 },
+    "skills": {
+      "mining": { "level": 2, "exp": 0 },
+      "woodcutting": { "level": 1, "exp": 0 },
+      "smithing": { "level": 1, "exp": 0 },
+      "crafting": { "level": 1, "exp": 0 },
+      "combat": { "level": 2, "exp": 0 }
+    },
+    "inventory": { "slots": [{ "kind": "stack", "itemId": "oak_wood", "quantity": 5 }, null, null, null, null, null, null, null] },
+    "equipment": { "weapon": null, "pickaxe": null, "axe": null },
+    "nodes": {
+      "starter_ore_vein": { "charges": 2, "respawnRemainingMs": 0 },
+      "starter_oak_tree": { "charges": 3, "respawnRemainingMs": 0 }
+    },
+    "activity": { "status": "idle", "kind": null, "targetId": null, "actionId": null, "repeat": "once", "cycleIndex": 0, "elapsedMs": 0, "durationMs": 0, "lastStopReason": null },
+    "encounter": null,
+    "cooldowns": { "basic_attack": 0, "slash": 0, "guard": 0 },
+    "pendingLoot": null,
+    "rng": { "algorithm": "mulberry32", "version": 1, "state": 1234 },
+    "nextInstanceSeq": 3,
+    "completedActionIds": ["v3-a1"],
+    "simulationCursor": { "wallMs": 30000 },
+    "offlineConsent": true,
+    "queue": { "entries": [], "offlineAllowed": false, "blockedReason": null },
+    "autoCombat": { "enabled": false, "stopRules": { "minHpRatio": 0.25, "stopOnPendingLoot": true, "killGoal": null }, "killsCompleted": 0, "lastStopReason": null },
+    "reconciliation": null
+  }
+}

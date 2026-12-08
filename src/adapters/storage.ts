@@ -7,7 +7,7 @@ export type LoadResult =
       status: 'ok';
       envelope: SaveEnvelope;
       recoveredFromBackup: boolean;
-      migratedFrom: 1 | 2 | 3 | 4 | null;
+      migratedFrom: 1 | 2 | 3 | 4 | 5 | null;
     }
   | { status: 'corrupted'; reason: string };
 

@@ -247,8 +247,11 @@ function deepFreeze<T>(obj: T): T {
 }
 
 export const RULES = deepFreeze({
-  schemaVersion: 5 as const,
+  schemaVersion: 6 as const,
   startingGold: 20,
+  rebirthMinCharacterLevel: 5,
+  legacyBmax: 0.5,
+  legacyK: 4,
   originId: 'wanderer' as OriginId,
   originName: 'Wanderer (Fixed Origin)',
   inventorySlotCount: 8,

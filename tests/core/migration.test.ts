@@ -100,21 +100,21 @@ describe('P1 Task 5: Save Migration v1 -> v2', () => {
     expect(migrated.state.character.currentHp).toBe(70);
   });
 
-  it('parseSaveEnvelope chains v1 -> v2 -> v3 -> v4 -> v5 and rejects schemaVersion 6', () => {
+  it('parseSaveEnvelope chains v1 -> v2 -> v3 -> v4 -> v5 -> v6 and rejects schemaVersion 7', () => {
     const v1 = makeV1Envelope();
     const parsedV1 = parseSaveEnvelope(v1);
     expect(parsedV1?.migratedFrom).toBe(1);
-    expect(parsedV1?.envelope.schemaVersion).toBe(5);
+    expect(parsedV1?.envelope.schemaVersion).toBe(6);
 
     const v2 = migrateV1ToV2(v1);
     const parsedV2 = parseSaveEnvelope(v2);
     expect(parsedV2?.migratedFrom).toBe(2);
-    expect(parsedV2?.envelope.schemaVersion).toBe(5);
+    expect(parsedV2?.envelope.schemaVersion).toBe(6);
 
-    const parsedV5 = parseSaveEnvelope(parsedV1?.envelope);
-    expect(parsedV5?.migratedFrom).toBeNull();
+    const parsedV6 = parseSaveEnvelope(parsedV1?.envelope);
+    expect(parsedV6?.migratedFrom).toBeNull();
 
-    const v6 = { ...parsedV1?.envelope, schemaVersion: 6 };
-    expect(parseSaveEnvelope(v6)).toBeNull();
+    const v7 = { ...parsedV1?.envelope, schemaVersion: 7 };
+    expect(parseSaveEnvelope(v7)).toBeNull();
   });
 });

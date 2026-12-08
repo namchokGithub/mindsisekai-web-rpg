@@ -23,7 +23,7 @@ describe('P0-01 Foundation (v2 re-baselined)', () => {
       nowMs: 1000,
       rngSeed: 1,
     });
-    expect(state.schemaVersion).toBe(5);
+    expect(state.schemaVersion).toBe(6);
     expect(state.saveId).toBe('save-001');
     expect(state.revision).toBe(0);
     expect(state.character.name).toBe('Aria');

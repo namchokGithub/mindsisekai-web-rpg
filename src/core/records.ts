@@ -14,8 +14,12 @@ function unlockAchievement(
   nowMs: number,
   out: DomainEvent[]
 ): void {
-  if (!draft.records.achievements.includes(achievementId)) {
+  if (
+    !draft.records.achievements.includes(achievementId) &&
+    !draft.records.lifetimeClaimedAchievements.includes(achievementId)
+  ) {
     draft.records.achievements.push(achievementId);
+    draft.records.lifetimeClaimedAchievements.push(achievementId);
     out.push({
       type: 'ACHIEVEMENT_UNLOCKED',
       achievementId,

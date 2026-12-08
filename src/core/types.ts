@@ -128,6 +128,36 @@ export interface RecordsState {
   bestiary: Partial<Record<EnemyId, BestiaryEntry>>;
   collection: ItemId[];
   achievements: AchievementId[];
+  lifetimeClaimedAchievements: AchievementId[];
+}
+
+export interface RebirthHistoryEntry {
+  lifeId: string;
+  originId: OriginId;
+  endedAtMs: number;
+  characterLevel: number;
+  bossCleared: boolean;
+}
+
+export interface RebirthState {
+  count: number;
+  lifeId: string;
+  history: RebirthHistoryEntry[];
+}
+
+export interface RebirthPreview {
+  eligible: boolean;
+  reasons: string[];
+  revision: number;
+  currentLifeId: string;
+  nextLifeId: string;
+  nextRebirthCount: number;
+  legacyBonusBefore: number;
+  legacyBonusAfter: number;
+  hasPendingLoot: boolean;
+  origins: OriginId[];
+  keep: string[];
+  lose: string[];
 }
 
 export interface AutoCombatStopRules {
@@ -216,7 +246,7 @@ export interface CharacterState {
 }
 
 export interface GameState {
-  schemaVersion: 5;
+  schemaVersion: 6;
   saveId: string;
   revision: number;
   createdAtMs: number;
@@ -233,6 +263,7 @@ export interface GameState {
   dungeon: DungeonRunState | null;
   quests: Record<QuestId, QuestProgressState>;
   records: RecordsState;
+  rebirth: RebirthState;
   nodes: Record<NodeId, NodeState>;
   activity: ActivitySessionState;
   encounter: EncounterState | null;
@@ -249,11 +280,56 @@ export interface GameState {
 }
 
 export interface SaveEnvelope {
-  schemaVersion: 5;
+  schemaVersion: 6;
   saveId: string;
   revision: number;
   savedAtMs: number;
   state: GameState;
+}
+
+export interface GameStateV5 {
+  schemaVersion: 5;
+  saveId: string;
+  revision: number;
+  createdAtMs: number;
+  lastUpdatedAtMs: number;
+  character: CharacterState;
+  skills: Record<SkillTrack, ExpTrack>;
+  skillTree: SkillTreeState;
+  inventory: InventoryState;
+  equipment: Record<EquipSlot, EquipmentInstance | null>;
+  home: HomeState;
+  worldTime: WorldTimeState;
+  wallet: WalletState;
+  world: WorldState;
+  dungeon: DungeonRunState | null;
+  quests: Record<QuestId, QuestProgressState>;
+  records: {
+    bestiary: Partial<Record<EnemyId, BestiaryEntry>>;
+    collection: ItemId[];
+    achievements: AchievementId[];
+  };
+  nodes: Record<NodeId, NodeState>;
+  activity: ActivitySessionState;
+  encounter: EncounterState | null;
+  cooldowns: Record<CombatSkillId, number>;
+  pendingLoot: PendingLootBundle | null;
+  rng: RngState;
+  nextInstanceSeq: number;
+  completedActionIds: string[];
+  simulationCursor: SimulationCursor;
+  offlineConsent: boolean;
+  queue: ActivityQueueState;
+  autoCombat: AutoCombatState;
+  reconciliation: ReconciliationCheckpoint | null;
+}
+
+export interface SaveEnvelopeV5 {
+  schemaVersion: 5;
+  saveId: string;
+  revision: number;
+  savedAtMs: number;
+  state: GameStateV5;
 }
 
 export interface GameStateV4 {
@@ -450,6 +526,12 @@ export type GameCommand =
   | { type: 'CONTINUE_DUNGEON' }
   | { type: 'ABANDON_DUNGEON' }
   | { type: 'CLAIM_QUEST'; questId: QuestId }
+  | {
+      type: 'CONFIRM_REBIRTH';
+      previewRevision: number;
+      originId: OriginId;
+      confirmDiscardPendingLoot?: boolean;
+    }
   | { type: 'START_ENCOUNTER'; enemyId: EnemyId; encounterId: string }
   | { type: 'USE_COMBAT_SKILL'; skillId: CombatSkillId }
   | { type: 'PAUSE_ENCOUNTER'; reason?: 'user' | 'lifecycle' }
@@ -541,6 +623,15 @@ export type DomainEvent =
   | { type: 'BOSS_TELEGRAPH'; enemyId: EnemyId; skillId: 'quake_slam'; durationMs: number; timestampMs: number }
   | { type: 'QUEST_CLAIMED'; questId: QuestId; goldGained: number; charExpGained: number; timestampMs: number }
   | { type: 'ACHIEVEMENT_UNLOCKED'; achievementId: AchievementId; timestampMs: number }
+  | {
+      type: 'REBIRTH_COMPLETED';
+      previousLifeId: string;
+      newLifeId: string;
+      rebirthCount: number;
+      originId: OriginId;
+      legacyBonus: number;
+      timestampMs: number;
+    }
   | { type: 'ENCOUNTER_STARTED'; encounterId: string; enemyId: EnemyId; timestampMs: number }
   | {
       type: 'COMBAT_ACTION_RESOLVED';
