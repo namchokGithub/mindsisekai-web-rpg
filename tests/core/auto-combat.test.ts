@@ -59,10 +59,14 @@ describe('P2 Task 3: Online Auto Combat', () => {
       0
     ).nextState;
 
-    state = mustDispatch(state, { type: 'TICK', deltaMs: 100 }, 100).nextState;
+    const hpBefore = state.character.currentHp;
+    state = mustDispatch(state, { type: 'TICK', deltaMs: 10_000 }, 10_000).nextState;
     expect(state.autoCombat.enabled).toBe(false);
     expect(state.autoCombat.lastStopReason).toBe('low_hp');
     expect(state.encounter?.playerAction).toBeNull();
+    // The fight is paused, not left running without player control.
+    expect(state.encounter?.status).toBe('paused');
+    expect(state.character.currentHp).toBe(hpBefore);
   });
 
   it('auto combat disables when pending loot is created on victory', () => {

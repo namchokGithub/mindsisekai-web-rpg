@@ -1,21 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENT, RULES } from '../../src/core/content';
+import { RULES } from '../../src/core/content';
 import { createInitialGameState } from '../../src/core/initial-state';
 
 describe('P0-01 Foundation (v2 re-baselined)', () => {
-  it('exposes immutable starter mining fixture constants', () => {
-    expect(CONTENT.nodes.starter_ore_vein.baseDurationMs).toBe(5000);
-    expect(CONTENT.nodes.starter_ore_vein.output.quantity).toBe(1);
-    expect(CONTENT.nodes.starter_ore_vein.characterExp).toBe(10);
-    expect(CONTENT.nodes.starter_ore_vein.skillExp).toBe(5);
-    expect(CONTENT.nodes.starter_ore_vein.maxCharges).toBe(2);
-    expect(RULES.nodeChargeCost).toBe(1);
-    expect(CONTENT.nodes.starter_ore_vein.respawnMs).toBe(10000);
-    expect(RULES.inventorySlotCount).toBe(8);
-    expect(RULES.materialStackLimit).toBe(20);
-    expect(Object.isFrozen(RULES)).toBe(true);
-  });
-
   it('creates canonical initial v2 state with trimmed name, fixed origin, empty inventory, and full nodes', () => {
     const state = createInitialGameState({
       characterName: '  Aria  ',

@@ -34,14 +34,4 @@ describe('P1 Task 2: Random Engine (mulberry32)', () => {
     expect(s1).not.toBe(s3);
     expect(s1 >>> 0).toBe(s1);
   });
-
-  it('structuredClone of draft RNG does not advance the original RngState', () => {
-    const original = createRngState(999);
-    const initialState = original.state;
-    const draft = structuredClone(original);
-    nextFloat(draft);
-    nextFloat(draft);
-    expect(original.state).toBe(initialState);
-    expect(draft.state).not.toBe(initialState);
-  });
 });

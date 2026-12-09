@@ -184,6 +184,10 @@ mindsisekai-web-rpg/
 
 - **Planned P0 Test Stack:** Vitest for core, adapter, coordinator, UI, and P0 regression tests (`T01–T16`), plus real browser verification for Writer Lock (Web Locks), Lifecycle Detection, IndexedDB Backup/Recovery, and Save/Reload no-duplicate-reward guarantees.
 - Until a testing policy is established, ask before adding or updating automated tests or running tests that may affect external systems or data. Use safe, permitted local validation where available.
+- **What to test (approved 2026-12-09):** Write automated tests only for headless core rules (`src/core`: rewards, progression, combat, rebirth, migration, save/content validation) and complex or safety-critical flows (save/reload, writer lock, offline reconciliation, transaction rollback, coordinator command serialization). Prefer one test per behavior that a real bug or spec rule could break.
+- **What not to test:** UI rendering, styling, layout, copy/labels, simple button-to-callback wiring already covered at the core/coordinator layer, content constant values (change-detector tests that only restate `CONTENT`/`RULES`), and third-party or platform behavior (e.g. `structuredClone`, library internals).
+- **Bug fixes:** Add a regression test only when the fix changes core rules or a complex flow; put it beside the related existing test instead of duplicating an existing case.
+- **Pruning:** Remove tests that fall under "What not to test" when touching their file; never remove a test just to make a change pass.
 
 ## Documentation &amp; Progress Tracking
 

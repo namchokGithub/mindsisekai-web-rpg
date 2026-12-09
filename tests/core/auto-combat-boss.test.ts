@@ -39,30 +39,4 @@ describe('Auto combat vs boss telegraph (playtest 23cf7873)', () => {
     const state = telegraph(inFight(), 500);
     expect(chooseAutoCombatSkill(state)).not.toBe('guard');
   });
-
-  it('pauses the encounter when auto combat stops for low HP', () => {
-    let state = createInitialGameState({ characterName: 'Aria', saveId: 'acb2', nowMs: 0, rngSeed: 1 });
-    const on = dispatchGameCommand(
-      state,
-      { type: 'SET_AUTO_COMBAT', enabled: true, stopRules: { minHpRatio: 0.5 } },
-      0
-    );
-    if (!on.ok) throw new Error('enable failed');
-    state = on.nextState;
-    state.character.currentHp = 20;
-    const start = dispatchGameCommand(
-      state,
-      { type: 'START_ENCOUNTER', enemyId: 'green_slime', encounterId: 'acb-e2' },
-      0
-    );
-    if (!start.ok) throw new Error('start failed');
-    const hpBefore = start.nextState.character.currentHp;
-
-    const tick = dispatchGameCommand(start.nextState, { type: 'TICK', deltaMs: 10_000 }, 10_000);
-    expect(tick.ok).toBe(true);
-    if (!tick.ok) return;
-    expect(tick.nextState.autoCombat.lastStopReason).toBe('low_hp');
-    expect(tick.nextState.encounter?.status).toBe('paused');
-    expect(tick.nextState.character.currentHp).toBe(hpBefore);
-  });
 });

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { ManualClockAdapter } from '../../src/adapters/clock';
 import { ManualLifecycleAdapter } from '../../src/adapters/lifecycle';
 import { InMemoryStorageAdapter } from '../../src/adapters/storage';
@@ -260,33 +260,5 @@ describe('P0-05 Playable Web UI', () => {
     });
 
     await c2.dispose();
-  });
-});
-
-describe('Hardening Task 5: playtest log export', () => {
-  it('Export Playtest Log button calls exportEventLog', async () => {
-    const coordinator = new GameCoordinator({
-      clock: new ManualClockAdapter(1000),
-      storage: new InMemoryStorageAdapter(),
-      writerLock: new MemoryWriterLockAdapter(),
-      lifecycle: new ManualLifecycleAdapter(),
-      autoTickIntervalMs: 0,
-    });
-    await coordinator.init();
-    await coordinator.newGame('Tester');
-    const exportSpy = vi.spyOn(coordinator, 'exportEventLog').mockResolvedValue('{"seq":1}\n');
-    const urlApi = URL as unknown as { createObjectURL?: unknown; revokeObjectURL?: unknown };
-    urlApi.createObjectURL = vi.fn(() => 'blob:test');
-    urlApi.revokeObjectURL = vi.fn();
-    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
-
-    render(<App coordinator={coordinator} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Export Playtest Log' }));
-
-    await waitFor(() => expect(exportSpy).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(clickSpy).toHaveBeenCalledTimes(1));
-    clickSpy.mockRestore();
-    await coordinator.dispose();
   });
 });
