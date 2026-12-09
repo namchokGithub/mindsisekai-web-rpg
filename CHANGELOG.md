@@ -6,6 +6,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+### Added
+
+- **Quick Bag** drawer from the HUD backpack button or the `B` key, on every tab (equip, use, deposit, enhance, discard). `Esc` or a click outside closes it.
+
+### Changed
+
+- Activity progress bars and timers (activity, respawn, combat actions, Guard, skill cooldowns) now move smoothly between the 1s ticks, with tenths of a second under 10s (e.g. `2.3s / 5.0s`). This only changes the display: ticks, commits, saves and the event log stay the same.
+
+### Fixed
+
+- The Event Log button badge counts only entries you have not seen yet and clears after you open the log.
+
 ## [0.1.0-beta.2+20261209] — 2026-12-09
 
 Playtest fixes from save `r1228` and event log `23cf7873`, plus inventory/home quality-of-life. Save schema stays **v7**: beta.1 saves load as-is.
