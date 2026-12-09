@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CONTENT } from '../../core/content';
 import type { DomainEvent } from '../../core/types';
 import { reasonText, seconds, skillText, targetText } from '../labels';
@@ -128,7 +128,15 @@ function isNoise(event: DomainEvent): boolean {
 
 export function EventLogPanel({ events: allEvents }: EventLogPanelProps) {
   const [open, setOpen] = useState(false);
+  const seenRef = useRef<WeakSet<DomainEvent>>(new WeakSet());
   const events = allEvents.filter((event) => !isNoise(event));
+
+  if (open) {
+    for (const event of events) {
+      seenRef.current.add(event);
+    }
+  }
+  const unreadCount = open ? 0 : events.filter((event) => !seenRef.current.has(event)).length;
 
   useEffect(() => {
     if (!open) return;
@@ -183,8 +191,8 @@ export function EventLogPanel({ events: allEvents }: EventLogPanelProps) {
         onClick={() => setOpen((prev) => !prev)}
       >
         <PixelIcon name="paper" scale={2} />
-        {!open && events.length > 0 && (
-          <span className="event-log-badge num">{events.length}</span>
+        {!open && unreadCount > 0 && (
+          <span className="event-log-badge num">{unreadCount}</span>
         )}
       </button>
     </div>
