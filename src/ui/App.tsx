@@ -33,6 +33,8 @@ import { WorldPanel } from './components/WorldPanel';
 import { DockTabs, RightDock, type DockTab } from './components/RightDock';
 import { Sidebar } from './components/Sidebar';
 import { Stage } from './components/Stage';
+import { FarmPanel } from './components/FarmPanel';
+import { GatherSkillPage, ProductionSkillPage } from './components/SkillPages';
 import { hasStage, sceneFor, type PageId } from './nav';
 
 const DOCK_COLLAPSED_KEY = 'mindsisekai.ui.dockCollapsed';
@@ -269,16 +271,7 @@ export function App({ coordinator }: AppProps) {
       <QueuePanel
         state={state}
         disabled={halted}
-        onEnqueue={(kind, targetId, repeat) =>
-          void coordinator.dispatch({
-            type: 'ENQUEUE_ACTIVITY',
-            entryId: coordinator.nextActionId(kind === 'gather' ? 'gather' : 'craft'),
-            kind,
-            targetId,
-            repeat,
-            offlineAllowed: true,
-          })
-        }
+        onEnqueue={(kind, targetId, repeat) => enqueue(kind, targetId, repeat)}
         onRemove={(entryId) => void coordinator.dispatch({ type: 'REMOVE_QUEUE_ENTRY', entryId })}
         onSkipHead={() => void coordinator.dispatch({ type: 'SKIP_QUEUE_HEAD' })}
         onResumeQueue={() => void coordinator.dispatch({ type: 'RESUME_QUEUE' })}
@@ -306,14 +299,6 @@ export function App({ coordinator }: AppProps) {
       disabled={halted}
       transferPreset={transferPreset}
       onChangeTransferPreset={setTransferPreset}
-      onPlant={(plotId) => void coordinator.dispatch({ type: 'PLANT_SEED', plotId })}
-      onHarvest={(plotId) =>
-        void coordinator.dispatch({
-          type: 'START_HARVEST',
-          plotId,
-          actionId: coordinator.nextActionId('harvest'),
-        })
-      }
       onDeposit={(bagSlotIndex, quantity) =>
         void coordinator.dispatch({ type: 'DEPOSIT_TO_STORAGE', bagSlotIndex, quantity })
       }
@@ -325,20 +310,47 @@ export function App({ coordinator }: AppProps) {
     />
   );
 
+  const enqueue = (kind: 'gather' | 'craft', targetId: NodeId | RecipeId, repeat: RepeatMode) =>
+    void coordinator.dispatch({
+      type: 'ENQUEUE_ACTIVITY',
+      entryId: coordinator.nextActionId(kind === 'gather' ? 'gather' : 'craft'),
+      kind,
+      targetId,
+      repeat,
+      offlineAllowed: true,
+    });
+
   const renderPage = (): ReactNode => {
     switch (page) {
       case 'mining':
       case 'woodcutting':
       case 'fishing':
-        return <GatheringPanel state={state} disabled={halted} skill={page} onStart={startGathering} />;
+        return (
+          <GatherSkillPage state={state} disabled={halted} skill={page} onStart={startGathering} onEnqueue={enqueue} />
+        );
       case 'smithing':
       case 'crafting':
       case 'cooking':
       case 'alchemy':
-        return <CraftingPanel state={state} disabled={halted} skill={page} onStartCraft={startCraft} />;
+        return (
+          <ProductionSkillPage state={state} disabled={halted} skill={page} onStart={startCraft} onEnqueue={enqueue} />
+        );
       case 'farming':
+        return (
+          <FarmPanel
+            state={state}
+            disabled={halted}
+            onPlant={(plotId) => void coordinator.dispatch({ type: 'PLANT_SEED', plotId })}
+            onHarvest={(plotId) =>
+              void coordinator.dispatch({
+                type: 'START_HARVEST',
+                plotId,
+                actionId: coordinator.nextActionId('harvest'),
+              })
+            }
+          />
+        );
       case 'home':
-        // S2 moves the plots to their own Farming page; until then both show Home & Farming.
         return homePanel;
       case 'combat':
         return combatPanel;

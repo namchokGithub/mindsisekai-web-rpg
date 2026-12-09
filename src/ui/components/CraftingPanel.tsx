@@ -10,8 +10,6 @@ interface CraftingPanelProps {
   state: GameState;
   disabled?: boolean;
   onStartCraft: (recipeId: RecipeId, repeat: RepeatMode) => void;
-  /** Show only this skill's recipes (skill pages); omit for all. */
-  skill?: 'smithing' | 'crafting' | 'cooking' | 'alchemy';
 }
 
 const RECIPE_IDS: readonly RecipeId[] = [
@@ -23,14 +21,14 @@ const RECIPE_IDS: readonly RecipeId[] = [
   'brew_healing_potion',
 ];
 
-export function CraftingPanel({ state, disabled = false, onStartCraft, skill }: CraftingPanelProps) {
+export function CraftingPanel({ state, disabled = false, onStartCraft }: CraftingPanelProps) {
   const { activity } = state;
-  const recipeIds = skill ? RECIPE_IDS.filter((id) => CONTENT.recipes[id].skill === skill) : RECIPE_IDS;
+  const recipeIds = RECIPE_IDS;
 
   return (
     <section className="card">
       <div className="card-head">
-        <h2>{skill ? skillText(skill) : 'Crafting & Smithing'}</h2>
+        <h2>Crafting &amp; Smithing</h2>
         <span className="meta">Uses materials from your bag</span>
       </div>
       <div className="list">

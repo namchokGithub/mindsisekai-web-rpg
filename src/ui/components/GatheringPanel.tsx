@@ -10,8 +10,6 @@ interface GatheringPanelProps {
   state: GameState;
   disabled?: boolean;
   onStart: (nodeId: NodeId, repeat: RepeatMode) => void;
-  /** Show only this skill's nodes (skill pages); omit for all. */
-  skill?: 'mining' | 'woodcutting' | 'fishing';
 }
 
 const NODE_IDS: readonly NodeId[] = ['starter_ore_vein', 'starter_oak_tree', 'starter_pond'];
@@ -22,9 +20,9 @@ const START_LABEL: Record<string, string> = {
   starter_pond: 'Start Fishing',
 };
 
-export function GatheringPanel({ state, disabled = false, onStart, skill }: GatheringPanelProps) {
+export function GatheringPanel({ state, disabled = false, onStart }: GatheringPanelProps) {
   const { activity } = state;
-  const nodeIds = skill ? NODE_IDS.filter((id) => CONTENT.nodes[id].skill === skill) : NODE_IDS;
+  const nodeIds = NODE_IDS;
   const respawning = nodeIds.some((id) => state.nodes[id].charges === 0 && state.nodes[id].respawnRemainingMs > 0);
   // Display-only interpolation between 1s commits; committed state and logs are unchanged.
   const sinceCommit = useSinceCommit(state, respawning);
@@ -32,7 +30,7 @@ export function GatheringPanel({ state, disabled = false, onStart, skill }: Gath
   return (
     <section className="card">
       <div className="card-head">
-        <h2>{skill ? skillText(skill) : 'Gathering'}</h2>
+        <h2>Gathering</h2>
         <span className="meta">Repeat keeps going until you stop it</span>
       </div>
       <div className="list">

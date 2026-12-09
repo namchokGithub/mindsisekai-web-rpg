@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { getBagUpgradeInfo } from '../../core/bag';
 import { CONTENT, RULES } from '../../core/content';
-import { getDayPhase } from '../../core/farming';
 import { countItem } from '../../core/inventory';
 import type { GameState } from '../../core/types';
 import {
@@ -16,37 +15,25 @@ import {
   type InventorySortKey,
   type TransferPreset,
 } from '../drag';
-import { seconds } from '../labels';
 import { itemIcon } from '../pixel/icon-map';
 import { PixelIcon } from '../pixel/PixelIcon';
-import { Bar } from './Bar';
 
 interface HomePanelProps {
   state: GameState;
   disabled?: boolean;
   transferPreset: TransferPreset;
   onChangeTransferPreset: (preset: TransferPreset) => void;
-  onPlant: (plotId: number) => void;
-  onHarvest: (plotId: number) => void;
   onDeposit?: (bagSlotIndex: number, quantity?: number) => void;
   onWithdraw: (storageSlotIndex: number, quantity?: number) => void;
   onUpgradeForge: () => void;
   onUpgradeBag: () => void;
 }
 
-const PLOT_STATUS: Record<string, { text: string; chip: string }> = {
-  empty: { text: 'Empty', chip: 'chip' },
-  growing: { text: 'Growing', chip: 'chip chip-active' },
-  ready: { text: 'Ready', chip: 'chip chip-ok' },
-};
-
 export function HomePanel({
   state,
   disabled = false,
   transferPreset,
   onChangeTransferPreset,
-  onPlant,
-  onHarvest,
   onDeposit,
   onWithdraw,
   onUpgradeForge,
@@ -56,9 +43,7 @@ export function HomePanel({
   const [dropActive, setDropActive] = useState(false);
   const [sortBy, setSortBy] = useState<InventorySortKey>('slot');
   const busy = state.activity.status !== 'idle' || state.encounter !== null;
-  const seeds = countItem(state.inventory, 'wheat_seed');
   const ingots = countItem(state.inventory, 'iron_ingot');
-  const dayPhase = getDayPhase(state.worldTime.elapsedMs);
   const forgeMaxed = state.home.forgeLevel >= RULES.forgeMaxLevel;
   const bag = getBagUpgradeInfo(state);
   const bagNeeds = bag.cost
@@ -77,8 +62,8 @@ export function HomePanel({
   return (
     <section className="card">
       <div className="card-head">
-        <h2>Home &amp; Farming</h2>
-        <span className="chip">{dayPhase}</span>
+        <h2>Home</h2>
+        <span className="meta">Farm plots are on the Farming page</span>
       </div>
 
       <div className="list">
@@ -138,52 +123,6 @@ export function HomePanel({
             )}
           </div>
         </div>
-      </div>
-
-      <h3 style={{ marginTop: 'var(--space-4)' }}>Farm Plots</h3>
-      <p className="meta" style={{ margin: 0 }}>
-        Wheat seeds in bag: <strong className="num">{seeds}</strong> · Crops grow on world time, even
-        while you do other things.
-      </p>
-      <div className="list" style={{ marginTop: 'var(--space-2)' }}>
-        {state.home.plots.map((plot) => {
-          const status = PLOT_STATUS[plot.status] ?? { text: plot.status, chip: 'chip' };
-          const growTotal = RULES.wheatGrowthMs;
-          return (
-            <div key={plot.plotId} className="row has-icon" data-active={plot.status === 'ready'}>
-              <PixelIcon name={plot.status === 'empty' ? 'wheat_seed' : 'wheat'} scale={2} />
-              <div>
-                <div className="row-title">Plot {plot.plotId + 1}</div>
-                <div className="row-sub">
-                  <span className={status.chip}>{status.text}</span>
-                  {plot.status === 'growing' && <span>{seconds(plot.growthRemainingMs)} left</span>}
-                </div>
-                {plot.status === 'growing' && growTotal > 0 && (
-                  <div style={{ marginTop: 6 }}>
-                    <Bar value={growTotal - plot.growthRemainingMs} max={growTotal} tone="exp" />
-                  </div>
-                )}
-              </div>
-              <div className="row-actions">
-                {plot.status === 'empty' && (
-                  <button type="button" disabled={disabled || seeds < 1} onClick={() => onPlant(plot.plotId)}>
-                    Plant Wheat
-                  </button>
-                )}
-                {plot.status === 'ready' && (
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    disabled={disabled || busy}
-                    onClick={() => onHarvest(plot.plotId)}
-                  >
-                    Harvest
-                  </button>
-                )}
-              </div>
-            </div>
-          );
-        })}
       </div>
 
       <div className="row-between" style={{ marginTop: 'var(--space-4)', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
