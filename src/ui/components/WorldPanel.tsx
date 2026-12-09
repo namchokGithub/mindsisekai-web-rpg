@@ -6,6 +6,7 @@ import {
 import type { GameState } from '../../core/types';
 import { isAreaUnlocked } from '../../core/world';
 import { itemText } from '../labels';
+import { artUrl } from '../art/art';
 import { areaIcon } from '../pixel/icon-map';
 import { PixelIcon } from '../pixel/PixelIcon';
 
@@ -22,6 +23,11 @@ const AREA_IDS: readonly AreaId[] = [
   'iron_cavern',
   'ancient_ruins',
 ];
+
+/** Stage scene of an area; the starting area uses the town background. */
+function areaScene(areaId: AreaId): string {
+  return areaId === 'starting_home' ? 'town' : areaId;
+}
 
 const QUEST_IDS: readonly QuestId[] = ['q_first_tools', 'q_first_harvest', 'q_first_victory'];
 
@@ -44,24 +50,37 @@ export function WorldPanel({
       <h2>World &amp; Quests</h2>
 
       <h3 style={{ marginTop: 'var(--space-3)' }}>Areas</h3>
-      <div className="list">
+      <div className="action-grid">
         {AREA_IDS.map((areaId) => {
           const area = CONTENT.areas[areaId];
           const unlocked = isAreaUnlocked(state, areaId);
           const isCurrent = state.world.currentAreaId === areaId;
+          const bg = artUrl('backgrounds', areaScene(areaId));
+          const titleId = `area-${areaId}`;
           return (
-            <div key={areaId} className="row has-icon" data-active={isCurrent}>
-              <PixelIcon name={areaIcon(areaId) ?? 'globe'} scale={2} />
-              <div>
-                <div className="row-title">{area.name}</div>
-                <div className="row-sub">
-                  <span className={`chip${unlocked ? '' : ' chip-missing'}`}>
-                    Lv {area.minCharacterLevel}+
-                  </span>
-                  {isCurrent && <span className="chip chip-active">You are here</span>}
-                </div>
+            <article key={areaId} className="action-card area-card" data-active={isCurrent} aria-labelledby={titleId}>
+              <div
+                className={`action-card-art area-card-art${bg ? '' : ' stage-fallback'}`}
+                data-scene={areaScene(areaId)}
+                style={bg ? { backgroundImage: `url(${bg})` } : undefined}
+              >
+                {!bg && <PixelIcon name={areaIcon(areaId) ?? 'globe'} scale={4} />}
               </div>
-              <div className="row-actions">
+              <div className="action-card-head">
+                <h3 className="action-card-title" id={titleId}>
+                  {area.name}
+                </h3>
+                {isCurrent && <span className="chip chip-active">You are here</span>}
+              </div>
+              <div className="action-card-details">
+                <span className={`chip${unlocked ? '' : ' chip-missing'}`}>Lv {area.minCharacterLevel}+</span>
+                {area.enemies.map((id) => (
+                  <span key={id} className="chip">
+                    {CONTENT.enemies[id].name}
+                  </span>
+                ))}
+              </div>
+              <div className="action-card-actions">
                 <button
                   type="button"
                   className={isCurrent || !unlocked ? '' : 'btn-primary'}
@@ -71,7 +90,7 @@ export function WorldPanel({
                   {isCurrent ? 'Current' : unlocked ? 'Travel' : 'Locked'}
                 </button>
               </div>
-            </div>
+            </article>
           );
         })}
       </div>

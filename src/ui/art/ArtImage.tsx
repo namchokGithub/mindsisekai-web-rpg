@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import type { IconName } from '../pixel/icons';
 import { PixelIcon } from '../pixel/PixelIcon';
-import { artUrl, type ArtKind } from './art';
+import { artUrl, isHiResFor, type ArtKind } from './art';
 
 interface ArtImageProps {
   kind: ArtKind;
@@ -15,10 +16,12 @@ interface ArtImageProps {
 /** Pixel art from `src/assets/art`, or the built-in 16×16 icon when the file is not there yet. */
 export function ArtImage({ kind, id, fallbackIcon, size, className }: ArtImageProps) {
   const url = artUrl(kind, id);
+  const [smooth, setSmooth] = useState(false);
   if (url) {
     return (
       <img
-        className={`art-img${className ? ` ${className}` : ''}`}
+        className={`art-img${smooth ? ' art-smooth' : ''}${className ? ` ${className}` : ''}`}
+        onLoad={(e) => setSmooth(isHiResFor(e.currentTarget.naturalWidth, size))}
         src={url}
         alt=""
         width={size}

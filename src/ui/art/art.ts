@@ -20,3 +20,8 @@ export function artUrl(kind: ArtKind, id: string | null | undefined): string | n
   if (!id) return null;
   return byKey.get(`${kind}/${id}`) ?? null;
 }
+
+/** Art drawn larger than ~2× its display size is smoothed when scaled; small pixel art stays crisp. */
+export function isHiResFor(naturalWidth: number, displayWidth: number): boolean {
+  return naturalWidth > displayWidth * 2;
+}

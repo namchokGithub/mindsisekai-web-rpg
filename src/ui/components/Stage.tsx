@@ -1,9 +1,9 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { isWaitingForRespawn } from '../../core/activity';
 import { CONTENT, type NodeId, type RecipeId } from '../../core/content';
 import { currentStats } from '../../core/equipment';
 import type { GameState } from '../../core/types';
-import { artUrl } from '../art/art';
+import { artUrl, isHiResFor } from '../art/art';
 import { ArtImage } from '../art/ArtImage';
 import { useSinceCommit } from '../hooks/useSinceCommit';
 import { liveSeconds, targetText } from '../labels';
@@ -18,6 +18,21 @@ interface StageProps {
   page: PageId;
   /** Background scene id (`src/assets/art/backgrounds/<scene>.png`). */
   scene: string;
+}
+
+/** Backgrounds are specced at 320×180; anything much larger is smoothed instead of pixelated. */
+function useSmoothBackground(url: string | null): boolean {
+  const [smooth, setSmooth] = useState(false);
+  useEffect(() => {
+    if (!url) return;
+    const img = new Image();
+    img.onload = () => setSmooth(isHiResFor(img.naturalWidth, 320));
+    img.src = url;
+    return () => {
+      img.onload = null;
+    };
+  }, [url]);
+  return url !== null && smooth;
 }
 
 const VERB: Record<string, string> = { gather: 'Gathering', craft: 'Crafting', harvest: 'Harvesting' };
@@ -58,6 +73,7 @@ export function Stage({ state, page, scene }: StageProps) {
   const waiting = isWaitingForRespawn(state);
   const sinceCommit = useSinceCommit(state, showsWork && running);
   const bg = artUrl('backgrounds', scene);
+  const smoothBg = useSmoothBackground(bg);
   const originId = state.character.originId;
   const originName = CONTENT.origins[originId]?.name ?? originId;
 
@@ -131,7 +147,7 @@ export function Stage({ state, page, scene }: StageProps) {
 
   return (
     <section
-      className={`stage${bg ? '' : ' stage-fallback'}`}
+      className={`stage${bg ? '' : ' stage-fallback'}${smoothBg ? ' art-smooth' : ''}`}
       data-scene={scene}
       style={bg ? { backgroundImage: `url(${bg})` } : undefined}
       aria-label="Stage"

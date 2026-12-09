@@ -8,10 +8,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ### Added
 
+- **UI v2 layout** ([spec](docs/superpowers/specs/2026-12-09-ui-v2-design.md)):
+  - Grouped sidebar (Gathering, Production, Combat, Character, World, Records) with each skill's level, EXP bar and a dot on the running skill.
+  - A **Stage** at the top of every main page: location background, player and target, and a live overlay with the current task or fight.
+  - Right dock with Bag / Equipment / Queue tabs on screens 1280px and wider; narrower screens open the same tabs in a drawer.
+  - Skill pages with a header (level, speed, tool, next mastery) and action cards with Start / Repeat / + Queue.
+  - Farming has its own page.
+  - Combat page: enemy and dungeon cards, fighter cards with HP and action bars, and skill buttons that show their cooldown.
+  - A Dashboard (replaces Overview) with next steps, resources, queue and quests.
+  - World areas shown as cards with the area background.
+- Custom art: drop PNGs into `src/assets/art/<backgrounds|actors|cards|icons>/<id>.png` (see the README there). Missing files fall back to the built-in icons; large images are smoothed instead of pixelated.
 - **Quick Bag** drawer from the HUD backpack button or the `B` key, on every tab (equip, use, deposit, enhance, discard). `Esc` or a click outside closes it.
 
 ### Changed
 
+- The dungeon moved from the World tab to the Combat page. The Skills tab is now **Talents**, and Home no longer shows the farm plots.
 - **Repeat gathering waits for the node to respawn** instead of stopping when it runs out, so leaving the game (or offline progress) keeps gathering. The Now bar shows "Waiting" with the respawn timer. A repeat gather now keeps going until you press Stop and does not hand over to the queue; it still stops when the bag is full. Spec P2 D6 amended (playtest `23cf7873`: 48 depletion stops, 4 h idle with no gains).
 - Starter Ore Vein has 3 charges (was 2), the same as the oak tree and the pond.
 - Activity progress bars and timers (activity, respawn, combat actions, Guard, skill cooldowns) now move smoothly between the 1s ticks, with tenths of a second under 10s (e.g. `2.3s / 5.0s`). This only changes the display: ticks, commits, saves and the event log stay the same.

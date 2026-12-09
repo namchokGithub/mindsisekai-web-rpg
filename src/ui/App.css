@@ -1025,9 +1025,22 @@ progress {
   flex: 1 1 auto;
 }
 
+.area-card-art {
+  background-size: cover;
+  background-position: center;
+}
+
 /* Pixel art from src/assets/art */
 .art-img {
   image-rendering: pixelated;
+  object-fit: contain;
+}
+
+/* High-resolution art (see isHiResFor) scales smoothly instead of nearest-neighbour. */
+.art-smooth,
+.stage.art-smooth,
+.stage-actor-img.art-smooth {
+  image-rendering: auto;
 }
 
 /* Stage: the main screen with a location background */
@@ -1111,9 +1124,11 @@ progress {
   gap: 4px;
   border: 2px dashed var(--border-strong);
   border-radius: var(--radius);
-  background: rgba(10, 12, 24, 0.45);
-  color: var(--text-muted);
+  background: rgba(10, 12, 24, 0.72);
+  color: var(--text);
   font-size: 0.8rem;
+  text-align: center;
+  padding: 4px;
 }
 
 .stage-overlay {
@@ -2115,6 +2130,11 @@ progress {
 }
 
 @media (max-width: 767px) {
+  /* Touch target: the HUD bag toggle is the main way to open the bag on phones. */
+  .hud-bag-btn {
+    min-height: 44px;
+  }
+
   .game-shell {
     grid-template-columns: minmax(0, 1fr);
   }

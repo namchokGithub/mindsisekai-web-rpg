@@ -129,6 +129,7 @@ export function SettingsPanel({
         </p>
         <input
           type="file"
+          aria-label="Import save file"
           accept="application/json,.json"
           disabled={disabled}
           onChange={(e) => void handleFileChange(e.target.files?.[0])}
