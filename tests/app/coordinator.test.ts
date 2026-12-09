@@ -623,3 +623,74 @@ describe('Final review fix: content-only migration does not resume running work'
     }
   });
 });
+
+describe('Foreground tick: long wall-clock gaps (sleep/resume) and mid-activity commands', () => {
+  function autoTicking(clock: ManualClockAdapter) {
+    return new GameCoordinator({
+      clock,
+      storage: new InMemoryStorageAdapter(),
+      writerLock: new MemoryWriterLockAdapter(),
+      lifecycle: new ManualLifecycleAdapter(),
+      autoTickIntervalMs: 50,
+    });
+  }
+  const nextInterval = () => new Promise((resolve) => setTimeout(resolve, 120));
+
+  it('a long gap without offline consent grants nothing and pauses the running activity', async () => {
+    const clock = new ManualClockAdapter(1000);
+    const coordinator = autoTicking(clock);
+    await coordinator.init();
+    await coordinator.newGame('Sleeper');
+    await coordinator.dispatch({ type: 'START_MINING', actionId: 'sleep-1' });
+
+    clock.advance(60 * 60 * 1000); // laptop lid closed for 1h
+    await nextInterval();
+    await coordinator.flush();
+
+    const state = coordinator.getSnapshot().state!;
+    expect(state.activity.status).toBe('paused');
+    expect(state.inventory.slots.every((s) => s === null)).toBe(true);
+    expect(state.character.exp).toBe(0);
+    await coordinator.dispose();
+  });
+
+  it('a long gap with offline consent goes through offline reconciliation and shows a summary', async () => {
+    const clock = new ManualClockAdapter(1000);
+    const coordinator = autoTicking(clock);
+    await coordinator.init();
+    await coordinator.newGame('Sleeper');
+    await coordinator.dispatch({ type: 'SET_OFFLINE_CONSENT', enabled: true });
+    await coordinator.dispatch({ type: 'START_MINING', actionId: 'sleep-2' });
+
+    clock.advance(60 * 60 * 1000);
+    await nextInterval();
+    await coordinator.flush();
+
+    const snap = coordinator.getSnapshot();
+    expect(snap.offlineSummary).not.toBeNull();
+    expect(snap.offlineSummary!.eligibleMs).toBeGreaterThan(0);
+    await coordinator.dispose();
+  });
+
+  it('enqueueing while an activity runs does not drop progress since the last tick', async () => {
+    const clock = new ManualClockAdapter(1000);
+    const coordinator = autoTicking(clock);
+    await coordinator.init();
+    await coordinator.newGame('Queuer');
+    await coordinator.dispatch({ type: 'START_MINING', actionId: 'q-run' });
+
+    clock.advance(800);
+    await coordinator.dispatch({
+      type: 'ENQUEUE_ACTIVITY',
+      entryId: 'q-next',
+      kind: 'gather',
+      targetId: 'starter_oak_tree',
+    });
+    clock.advance(200);
+    await nextInterval();
+    await coordinator.flush();
+
+    expect(coordinator.getSnapshot().state?.activity.elapsedMs).toBe(1000);
+    await coordinator.dispose();
+  });
+});

@@ -297,6 +297,11 @@ export const RULES = deepFreeze({
   nodeChargeCost: 1,
   levelCap: 10,
   offlineCapMs: 8 * 60 * 60 * 1000,
+  /**
+   * Largest wall-clock gap one foreground auto tick may catch up (hidden-tab timer throttling).
+   * Longer gaps (sleep/resume) go through offline reconciliation, or pause without consent.
+   */
+  foregroundCatchUpMaxMs: 2 * 60 * 1000,
   checkpointCadenceMs: 1000,
   queueMaxEntries: 5,
   autoCombatGuardHpRatio: 0.4,

@@ -13,6 +13,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ### Fixed
 
+- Waking a laptop from sleep no longer credits the whole gap (up to 8h) as foreground play. A foreground tick now catches up at most 2 minutes (`RULES.foregroundCatchUpMaxMs`, enough for hidden-tab timer throttling). Longer gaps go through offline reconciliation and its summary when Offline is on; otherwise running work is paused and the gap earns nothing.
+- Planting a seed or queueing an activity while something is running no longer drops up to 1s of that activity's progress.
 - Rebirth eligibility now needs character Lv 5 **or a boss clear in the current life**. Before, a boss clear from any earlier life kept every new Lv 1 life eligible, so legacy could be farmed in seconds.
 - Past-life history `bossCleared` now reflects that life only (stored as optional `rebirth.bossClearedThisLife`; missing in older v7 saves means `false`, no schema bump).
 - The legacy **Wanderer** origin is no longer offered or accepted on Rebirth. Lives already on Wanderer default to the first selectable origin at their next Rebirth.

@@ -314,67 +314,11 @@ export class GameCoordinator {
       }
 
       // Offline reconciliation (if consent enabled) or P0/P1 foreground pause on reload
-      if (state.offlineConsent) {
-        const rec = reconcileOffline(state, nowMs);
-        if (rec.nextState.revision !== state.revision) {
-          const recEnvelope: SaveEnvelope = {
-            schemaVersion: RULES.schemaVersion,
-            contentVersion: RULES.contentVersion,
-            saveId: rec.nextState.saveId,
-            revision: rec.nextState.revision,
-            savedAtMs: nowMs,
-            state: rec.nextState,
-          };
-          try {
-            await this.storage.commit(recEnvelope, expectedRevision, rec.events);
-          } catch (error) {
-            this.status = 'storage_error';
-            this.errorMessage = error instanceof Error ? error.message : String(error);
-            this.publish();
-            return false;
-          }
-          state = rec.nextState;
-          this.pendingSavedEnvelope = recEnvelope;
-        }
-        if (rec.summary.clockAnomaly || rec.summary.completedActions > 0 || rec.summary.eligibleMs > 0) {
-          this.offlineSummary = rec.summary;
-        }
-        this.appendEvents(rec.events);
-      } else {
-        // Always pause running work on load: content-only migrations do not pause it themselves.
-        const needsActivityPause = state.activity.status === 'running';
-        const needsEncounterPause = state.encounter !== null && state.encounter.status === 'running';
-        if (needsActivityPause || needsEncounterPause) {
-          const pauseCmd: GameCommand = needsEncounterPause
-            ? { type: 'PAUSE_ENCOUNTER', reason: 'lifecycle' }
-            : { type: 'PAUSE_ACTIVITY', reason: 'lifecycle' };
-          const pausedRes = dispatchGameCommand(state, pauseCmd, nowMs);
-          if (!pausedRes.ok) {
-            this.errorMessage = pausedRes.reason;
-            this.publish();
-            return false;
-          }
-          const nextEnvelope: SaveEnvelope = {
-            schemaVersion: RULES.schemaVersion,
-            contentVersion: RULES.contentVersion,
-            saveId: pausedRes.nextState.saveId,
-            revision: pausedRes.nextState.revision,
-            savedAtMs: nowMs,
-            state: pausedRes.nextState,
-          };
-          try {
-            await this.storage.commit(nextEnvelope, expectedRevision, pausedRes.events);
-          } catch (error) {
-            this.status = 'storage_error';
-            this.errorMessage = error instanceof Error ? error.message : String(error);
-            this.publish();
-            return false;
-          }
-          state = pausedRes.nextState;
-          this.pendingSavedEnvelope = nextEnvelope;
-          this.appendEvents(pausedRes.events);
-        }
+      const resolved = await this.resolveWallClockGap(state, nowMs, expectedRevision);
+      if (resolved === null) {
+        return false;
       }
+      state = resolved;
 
       this.committedState = state;
       this.status = 'ready';
@@ -441,8 +385,9 @@ export class GameCoordinator {
         command.type === 'RESUME_ENCOUNTER' ||
         command.type === 'START_DUNGEON' ||
         command.type === 'CONTINUE_DUNGEON' ||
-        command.type === 'PLANT_SEED' ||
-        command.type === 'ENQUEUE_ACTIVITY'
+        // These can happen mid-activity: only rebase when nothing was ticking, or progress is lost.
+        ((command.type === 'PLANT_SEED' || command.type === 'ENQUEUE_ACTIVITY') &&
+          !this.needsTick(currentState))
       ) {
         this.lastTickClockMs = nowMs;
       }
@@ -580,6 +525,128 @@ export class GameCoordinator {
     });
   }
 
+  /**
+   * Applies a wall-clock gap the foreground simulation did not see (reload, or sleep/resume):
+   * offline reconciliation when the player consented, otherwise pause running work so the gap
+   * earns nothing. Commits durably. Returns the new state, or null after a failure was published.
+   */
+  private async resolveWallClockGap(
+    state: GameState,
+    nowMs: number,
+    expectedRevision: number
+  ): Promise<GameState | null> {
+    if (state.offlineConsent) {
+      const rec = reconcileOffline(state, nowMs);
+      let next = state;
+      if (rec.nextState.revision !== state.revision) {
+        const recEnvelope: SaveEnvelope = {
+          schemaVersion: RULES.schemaVersion,
+          contentVersion: RULES.contentVersion,
+          saveId: rec.nextState.saveId,
+          revision: rec.nextState.revision,
+          savedAtMs: nowMs,
+          state: rec.nextState,
+        };
+        try {
+          await this.storage.commit(recEnvelope, expectedRevision, rec.events);
+        } catch (error) {
+          this.stopAutoTick();
+          this.status = 'storage_error';
+          this.errorMessage = error instanceof Error ? error.message : String(error);
+          this.publish();
+          return null;
+        }
+        next = rec.nextState;
+        this.pendingSavedEnvelope = recEnvelope;
+      }
+      if (rec.summary.clockAnomaly || rec.summary.completedActions > 0 || rec.summary.eligibleMs > 0) {
+        this.offlineSummary = rec.summary;
+      }
+      this.appendEvents(rec.events);
+      return next;
+    }
+
+    // Always pause running work: content-only migrations do not pause it themselves.
+    const needsActivityPause = state.activity.status === 'running';
+    const needsEncounterPause = state.encounter !== null && state.encounter.status === 'running';
+    if (!needsActivityPause && !needsEncounterPause) {
+      return state;
+    }
+    const pauseCmd: GameCommand = needsEncounterPause
+      ? { type: 'PAUSE_ENCOUNTER', reason: 'lifecycle' }
+      : { type: 'PAUSE_ACTIVITY', reason: 'lifecycle' };
+    const pausedRes = dispatchGameCommand(state, pauseCmd, nowMs);
+    if (!pausedRes.ok) {
+      this.errorMessage = pausedRes.reason;
+      this.publish();
+      return null;
+    }
+    const nextEnvelope: SaveEnvelope = {
+      schemaVersion: RULES.schemaVersion,
+      contentVersion: RULES.contentVersion,
+      saveId: pausedRes.nextState.saveId,
+      revision: pausedRes.nextState.revision,
+      savedAtMs: nowMs,
+      state: pausedRes.nextState,
+    };
+    try {
+      await this.storage.commit(nextEnvelope, expectedRevision, pausedRes.events);
+    } catch (error) {
+      this.stopAutoTick();
+      this.status = 'storage_error';
+      this.errorMessage = error instanceof Error ? error.message : String(error);
+      this.publish();
+      return null;
+    }
+    this.pendingSavedEnvelope = nextEnvelope;
+    this.appendEvents(pausedRes.events);
+    return pausedRes.nextState;
+  }
+
+  /** Sleep/resume while playing: never credit the gap as foreground time. */
+  private catchUpAfterLongGap(): Promise<boolean> {
+    return this.enqueue(async () => {
+      const state = this.committedState;
+      if (this.status !== 'ready' || !state) {
+        return false;
+      }
+      const resolved = await this.resolveWallClockGap(state, this.clock.now(), state.revision);
+      if (resolved === null) {
+        return false;
+      }
+      this.committedState = resolved;
+      this.publish();
+      return true;
+    });
+  }
+
+  /** True while foreground ticks would change state (running work, timers, queue, crops). */
+  private needsTick(state: GameState): boolean {
+    const cooldownsActive =
+      state.encounter?.status !== 'paused' &&
+      Object.values(state.cooldowns).some((cd) => cd > 0);
+    const head = state.queue.entries[0];
+    const respawnUnblocked =
+      state.queue.blockedReason === 'node_depleted' &&
+      head?.kind === 'gather' &&
+      (state.nodes[head.targetId as keyof typeof state.nodes]?.charges ?? 0) >=
+        RULES.nodeChargeCost;
+    const queueReady =
+      state.activity.status === 'idle' &&
+      state.encounter === null &&
+      (state.queue.blockedReason === null || respawnUnblocked) &&
+      state.queue.entries.length > 0;
+    const plotsGrowing = state.home.plots.some((p) => p.status === 'growing');
+    return (
+      state.activity.status === 'running' ||
+      (state.encounter !== null && state.encounter.status === 'running') ||
+      cooldownsActive ||
+      queueReady ||
+      plotsGrowing ||
+      Object.values(state.nodes).some((n) => n.charges === 0 && n.respawnRemainingMs > 0)
+    );
+  }
+
   private startAutoTick(): void {
     if (this.autoTickIntervalMs <= 0 || this.tickTimer !== null) {
       return;
@@ -594,35 +661,16 @@ export class GameCoordinator {
       if (this.status !== 'ready' || !state) {
         return;
       }
-      const cooldownsActive =
-        state.encounter?.status !== 'paused' &&
-        Object.values(state.cooldowns).some((cd) => cd > 0);
-      const head = state.queue.entries[0];
-      const respawnUnblocked =
-        state.queue.blockedReason === 'node_depleted' &&
-        head?.kind === 'gather' &&
-        (state.nodes[head.targetId as keyof typeof state.nodes]?.charges ?? 0) >=
-          RULES.nodeChargeCost;
-      const queueReady =
-        state.activity.status === 'idle' &&
-        state.encounter === null &&
-        (state.queue.blockedReason === null || respawnUnblocked) &&
-        state.queue.entries.length > 0;
-      const plotsGrowing = state.home.plots.some((p) => p.status === 'growing');
-      const needsTick =
-        state.activity.status === 'running' ||
-        (state.encounter !== null && state.encounter.status === 'running') ||
-        cooldownsActive ||
-        queueReady ||
-        plotsGrowing ||
-        Object.values(state.nodes).some((n) => n.charges === 0 && n.respawnRemainingMs > 0);
-      if (!needsTick) {
+      if (!this.needsTick(state)) {
         return;
       }
       const rawDeltaMs = nowMs - prevMs;
-      const deltaMs = Math.min(rawDeltaMs, RULES.offlineCapMs);
-      if (deltaMs > 0) {
-        void this.dispatch({ type: 'TICK', deltaMs });
+      if (rawDeltaMs > RULES.foregroundCatchUpMaxMs) {
+        void this.catchUpAfterLongGap();
+        return;
+      }
+      if (rawDeltaMs > 0) {
+        void this.dispatch({ type: 'TICK', deltaMs: rawDeltaMs });
       }
     }, this.autoTickIntervalMs);
   }
