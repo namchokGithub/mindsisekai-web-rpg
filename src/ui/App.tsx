@@ -222,6 +222,9 @@ export function App({ coordinator }: AppProps) {
                     actionId: coordinator.nextActionId('harvest'),
                   })
                 }
+                onDeposit={(bagSlotIndex) =>
+                  void coordinator.dispatch({ type: 'DEPOSIT_TO_STORAGE', bagSlotIndex })
+                }
                 onWithdraw={(storageSlotIndex) =>
                   void coordinator.dispatch({ type: 'WITHDRAW_FROM_STORAGE', storageSlotIndex })
                 }
@@ -236,6 +239,9 @@ export function App({ coordinator }: AppProps) {
                 onUseItem={(slotIndex) => void coordinator.dispatch({ type: 'USE_ITEM', slotIndex })}
                 onDeposit={(bagSlotIndex) =>
                   void coordinator.dispatch({ type: 'DEPOSIT_TO_STORAGE', bagSlotIndex })
+                }
+                onWithdraw={(storageSlotIndex) =>
+                  void coordinator.dispatch({ type: 'WITHDRAW_FROM_STORAGE', storageSlotIndex })
                 }
                 onEnhanceBag={(slotIndex) =>
                   void coordinator.dispatch({

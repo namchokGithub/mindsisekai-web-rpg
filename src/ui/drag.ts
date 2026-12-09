@@ -1,0 +1,28 @@
+export const BAG_DRAG_MIME = 'application/x-mindsisekai-bag';
+export const STORAGE_DRAG_MIME = 'application/x-mindsisekai-storage';
+
+export function startSlotDrag(
+  dataTransfer: DataTransfer,
+  mime: typeof BAG_DRAG_MIME | typeof STORAGE_DRAG_MIME,
+  slotIndex: number
+): void {
+  dataTransfer.setData(mime, String(slotIndex));
+  dataTransfer.effectAllowed = 'move';
+}
+
+export function canAcceptDrag(
+  dataTransfer: DataTransfer,
+  expectedMime: typeof BAG_DRAG_MIME | typeof STORAGE_DRAG_MIME
+): boolean {
+  return Array.from(dataTransfer.types).includes(expectedMime);
+}
+
+export function readDroppedSlotIndex(
+  dataTransfer: DataTransfer,
+  expectedMime: typeof BAG_DRAG_MIME | typeof STORAGE_DRAG_MIME
+): number | null {
+  const raw = dataTransfer.getData(expectedMime);
+  if (!raw) return null;
+  const parsed = Number(raw);
+  return Number.isInteger(parsed) && parsed >= 0 ? parsed : null;
+}

@@ -1,7 +1,15 @@
+import { useState } from 'react';
 import { CONTENT, RULES } from '../../core/content';
 import { getDayPhase } from '../../core/farming';
 import { countItem } from '../../core/inventory';
 import type { GameState } from '../../core/types';
+import {
+  BAG_DRAG_MIME,
+  canAcceptDrag,
+  readDroppedSlotIndex,
+  startSlotDrag,
+  STORAGE_DRAG_MIME,
+} from '../drag';
 import { seconds } from '../labels';
 import { itemIcon } from '../pixel/icon-map';
 import { PixelIcon } from '../pixel/PixelIcon';
@@ -12,6 +20,7 @@ interface HomePanelProps {
   disabled?: boolean;
   onPlant: (plotId: number) => void;
   onHarvest: (plotId: number) => void;
+  onDeposit?: (bagSlotIndex: number) => void;
   onWithdraw: (storageSlotIndex: number) => void;
   onUpgradeForge: () => void;
 }
@@ -27,9 +36,12 @@ export function HomePanel({
   disabled = false,
   onPlant,
   onHarvest,
+  onDeposit,
   onWithdraw,
   onUpgradeForge,
 }: HomePanelProps) {
+  const [draggingSlot, setDraggingSlot] = useState<number | null>(null);
+  const [dropActive, setDropActive] = useState(false);
   const busy = state.activity.status !== 'idle' || state.encounter !== null;
   const seeds = countItem(state.inventory, 'wheat_seed');
   const ingots = countItem(state.inventory, 'iron_ingot');
@@ -127,36 +139,77 @@ export function HomePanel({
       </h3>
       <p className="meta" style={{ margin: 0 }}>
         Stored items are safe but are never used by recipes — withdraw them to your bag first.
+        {onDeposit && ' Drag items between Bag and Storage or use the buttons.'}
       </p>
-      <div className="inventory-grid" style={{ marginTop: 'var(--space-2)' }}>
-        {state.home.storage.slots.map((slot, idx) => (
-          <div
-            key={idx}
-            className="inventory-slot"
-            data-empty={slot === null}
-            role="group"
-            aria-label={`Storage box ${idx + 1}`}
-          >
-            {slot ? (
-              <>
-                {itemIcon(slot.itemId) && <PixelIcon name={itemIcon(slot.itemId)!} scale={2} />}
-                <strong className="slot-name">{CONTENT.items[slot.itemId]?.name ?? slot.itemId}</strong>
-                <div className="slot-qty">
-                  {slot.kind === 'stack'
-                    ? `${slot.quantity} / ${RULES.materialStackLimit}`
-                    : `${slot.rarity ?? 'common'} · +${slot.enhancementLevel ?? 0}`}
-                </div>
-                <div className="button-row">
-                  <button type="button" disabled={disabled} onClick={() => onWithdraw(idx)}>
-                    Withdraw
-                  </button>
-                </div>
-              </>
-            ) : (
-              <span className="empty-slot">Empty Box</span>
-            )}
-          </div>
-        ))}
+      <div
+        className="drop-zone"
+        data-drop-target={dropActive}
+        onDragOver={(e) => {
+          if (disabled || !onDeposit || !canAcceptDrag(e.dataTransfer, BAG_DRAG_MIME)) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+          if (!dropActive) setDropActive(true);
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            setDropActive(false);
+          }
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDropActive(false);
+          if (disabled || !onDeposit) return;
+          const bagSlotIndex = readDroppedSlotIndex(e.dataTransfer, BAG_DRAG_MIME);
+          if (bagSlotIndex !== null) {
+            onDeposit(bagSlotIndex);
+          }
+        }}
+      >
+        {dropActive && <div className="drop-hint">Drop to store in Home Storage</div>}
+        <div className="inventory-grid" style={{ marginTop: 'var(--space-2)' }}>
+          {state.home.storage.slots.map((slot, idx) => {
+            const canDrag = !disabled && slot !== null;
+            return (
+              <div
+                key={idx}
+                className="inventory-slot"
+                data-empty={slot === null}
+                data-draggable={canDrag || undefined}
+                data-dragging={draggingSlot === idx || undefined}
+                draggable={canDrag}
+                onDragStart={(e) => {
+                  if (!canDrag) return;
+                  startSlotDrag(e.dataTransfer, STORAGE_DRAG_MIME, idx);
+                  setDraggingSlot(idx);
+                }}
+                onDragEnd={() => setDraggingSlot(null)}
+                role="group"
+                aria-label={`Storage box ${idx + 1}`}
+              >
+                {slot ? (
+                  <>
+                    {itemIcon(slot.itemId) && <PixelIcon name={itemIcon(slot.itemId)!} scale={2} />}
+                    <strong className="slot-name">
+                      {CONTENT.items[slot.itemId]?.name ?? slot.itemId}
+                    </strong>
+                    <div className="slot-qty">
+                      {slot.kind === 'stack'
+                        ? `${slot.quantity} / ${RULES.materialStackLimit}`
+                        : `${slot.rarity ?? 'common'} · +${slot.enhancementLevel ?? 0}`}
+                    </div>
+                    <div className="button-row">
+                      <button type="button" disabled={disabled} onClick={() => onWithdraw(idx)}>
+                        Withdraw
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <span className="empty-slot">Empty Box</span>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
     </section>
   );

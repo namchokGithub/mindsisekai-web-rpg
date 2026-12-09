@@ -1051,6 +1051,47 @@ progress {
   gap: 4px;
 }
 
+.inventory-slot[data-draggable='true'] {
+  cursor: grab;
+}
+
+.inventory-slot[data-draggable='true']:hover {
+  border-color: var(--primary);
+}
+
+.inventory-slot[data-dragging='true'] {
+  opacity: 0.5;
+  cursor: grabbing;
+  border-style: dashed;
+  border-color: var(--primary);
+}
+
+.drop-zone {
+  border-radius: var(--radius);
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    outline-color 120ms ease;
+}
+
+.drop-zone[data-drop-target='true'] {
+  background-color: var(--primary-soft);
+  outline: 2px dashed var(--primary);
+  outline-offset: 4px;
+}
+
+.drop-hint {
+  margin: var(--space-2) 0;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 2px dashed var(--primary);
+  background: var(--bg-raised);
+  color: var(--focus);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: center;
+}
+
 .inventory-slot button {
   min-height: 28px;
   padding: 2px 8px;

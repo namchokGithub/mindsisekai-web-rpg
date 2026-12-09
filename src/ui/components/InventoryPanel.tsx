@@ -1,6 +1,13 @@
 import { useState } from 'react';
 import { CONTENT, RULES } from '../../core/content';
 import type { InventoryState } from '../../core/types';
+import {
+  BAG_DRAG_MIME,
+  canAcceptDrag,
+  readDroppedSlotIndex,
+  startSlotDrag,
+  STORAGE_DRAG_MIME,
+} from '../drag';
 import { itemIcon } from '../pixel/icon-map';
 import { PixelIcon } from '../pixel/PixelIcon';
 
@@ -13,6 +20,7 @@ interface InventoryPanelProps {
   onEquip?: (slotIndex: number) => void;
   onUseItem?: (slotIndex: number) => void;
   onDeposit?: (slotIndex: number) => void;
+  onWithdraw?: (storageSlotIndex: number) => void;
   onEnhanceBag?: (slotIndex: number) => void;
 }
 
@@ -25,29 +33,66 @@ export function InventoryPanel({
   onEquip,
   onUseItem,
   onDeposit,
+  onWithdraw,
   onEnhanceBag,
 }: InventoryPanelProps) {
   const [confirmSlot, setConfirmSlot] = useState<number | null>(null);
   const [discardQty, setDiscardQty] = useState<number>(1);
+  const [draggingSlot, setDraggingSlot] = useState<number | null>(null);
+  const [dropActive, setDropActive] = useState(false);
 
   const used = inventory.slots.filter((slot) => slot !== null).length;
 
   return (
-    <section className="card">
+    <section
+      className="card drop-zone"
+      data-drop-target={dropActive}
+      onDragOver={(e) => {
+        if (disabled || !onWithdraw || !canAcceptDrag(e.dataTransfer, STORAGE_DRAG_MIME)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        if (!dropActive) setDropActive(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setDropActive(false);
+        }
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDropActive(false);
+        if (disabled || !onWithdraw) return;
+        const storageSlotIndex = readDroppedSlotIndex(e.dataTransfer, STORAGE_DRAG_MIME);
+        if (storageSlotIndex !== null) {
+          onWithdraw(storageSlotIndex);
+        }
+      }}
+    >
       <div className="card-head">
         <h2>Bag</h2>
         <span className="num meta">
           {used}/{RULES.inventorySlotCount} slots
         </span>
       </div>
+      {dropActive && <div className="drop-hint">Drop to withdraw to Bag</div>}
       <div className="inventory-grid">
         {inventory.slots.map((slot, index) => {
           const maxQty = slot?.kind === 'stack' ? slot.quantity : 1;
+          const canDrag = !disabled && Boolean(onDeposit) && slot !== null && confirmSlot !== index;
           return (
           <div
             key={index}
             className="inventory-slot"
             data-empty={slot === null}
+            data-draggable={canDrag || undefined}
+            data-dragging={draggingSlot === index || undefined}
+            draggable={canDrag}
+            onDragStart={(e) => {
+              if (!canDrag) return;
+              startSlotDrag(e.dataTransfer, BAG_DRAG_MIME, index);
+              setDraggingSlot(index);
+            }}
+            onDragEnd={() => setDraggingSlot(null)}
             aria-label={`Bag slot ${index + 1}`}
             role="group"
           >
