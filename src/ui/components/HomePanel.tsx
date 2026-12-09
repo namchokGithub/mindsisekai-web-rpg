@@ -134,7 +134,7 @@ export function HomePanel({
       <h3 style={{ marginTop: 'var(--space-4)' }}>
         Home Storage{' '}
         <span className="num meta">
-          {state.home.storage.slots.filter((s) => s !== null).length}/{RULES.homeStorageSlotCount}
+          {state.home.storage.slots.filter((s) => s !== null).length} stored · Unlimited
         </span>
       </h3>
       <p className="meta" style={{ margin: 0 }}>

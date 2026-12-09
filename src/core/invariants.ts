@@ -32,14 +32,14 @@ const COMBAT_SKILLS: readonly CombatSkillId[] = ['basic_attack', 'slash', 'guard
 
 function validateContainer(
   container: InventoryState,
-  expectedSlots: number,
+  expectedSlots: number | null,
   label: string,
   seenInstanceIds: Set<string>
 ): void {
   if (!container || !Array.isArray(container.slots)) {
     throw new Error(`Invariant violation: ${label}.slots must be an array`);
   }
-  if (container.slots.length !== expectedSlots) {
+  if (expectedSlots !== null && container.slots.length !== expectedSlots) {
     throw new Error(`Invariant violation: ${label} must have exactly ${expectedSlots} slots`);
   }
   for (let i = 0; i < container.slots.length; i += 1) {
@@ -178,7 +178,7 @@ export function assertStateInvariants(state: GameState): void {
   if (!state.home) {
     throw new Error('Invariant violation: home must exist');
   }
-  validateContainer(state.home.storage, RULES.homeStorageSlotCount, 'home.storage', seenInstanceIds);
+  validateContainer(state.home.storage, null, 'home.storage', seenInstanceIds);
   assertNonNegativeInteger(state.home.forgeLevel, 'home.forgeLevel');
   if (state.home.forgeLevel < 1 || state.home.forgeLevel > RULES.forgeMaxLevel) {
     throw new Error('Invariant violation: home.forgeLevel out of bounds');

@@ -165,6 +165,21 @@ describe('P3a Character & Life Regression Suite', () => {
     state = mustDispatch(state, { type: 'UPGRADE_FORGE' }, 200).nextState;
     expect(state.home.forgeLevel).toBe(2);
     expect(currentStats(state).productionSpeed).toBeCloseTo(1.15);
+
+    // Home Storage is unlimited: expands beyond 8 slots and trims trailing empty slots on withdraw
+    state.home.storage.slots = Array.from({ length: 8 }, () => ({
+      kind: 'stack' as const,
+      itemId: 'oak_wood' as const,
+      quantity: 20,
+    }));
+    state.inventory.slots[0] = { kind: 'stack', itemId: 'iron_ore', quantity: 5 };
+    state = mustDispatch(state, { type: 'DEPOSIT_TO_STORAGE', bagSlotIndex: 0 }, 300).nextState;
+    expect(state.home.storage.slots).toHaveLength(9);
+    expect(state.home.storage.slots[8]).toEqual({ kind: 'stack', itemId: 'iron_ore', quantity: 5 });
+
+    state = mustDispatch(state, { type: 'WITHDRAW_FROM_STORAGE', storageSlotIndex: 8 }, 400).nextState;
+    expect(state.home.storage.slots).toHaveLength(8);
+    expect(state.inventory.slots[0]).toEqual({ kind: 'stack', itemId: 'iron_ore', quantity: 5 });
   });
 
   it('Equipment rolls rarity/affix once on craft, persists across equip/unequip, and supports guaranteed Enhancement +1..+3', () => {

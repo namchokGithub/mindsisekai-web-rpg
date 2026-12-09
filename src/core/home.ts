@@ -7,7 +7,8 @@ function transferSlot(
   source: InventoryState,
   dest: InventoryState,
   slotIndex: number,
-  requestedQty: number | undefined
+  requestedQty: number | undefined,
+  unlimitedDest = false
 ): { itemId: GameState['inventory']['slots'][number] extends infer T ? T extends { itemId: infer I } ? I : never : never; quantity: number } {
   if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= source.slots.length) {
     reject('invalid_slot', `invalid slotIndex ${slotIndex}`);
@@ -23,9 +24,14 @@ function transferSlot(
     }
     const emptyDest = dest.slots.findIndex((s) => s === null);
     if (emptyDest === -1) {
-      reject('inventory_full', 'destination container has no empty slot');
+      if (unlimitedDest) {
+        dest.slots.push(item);
+      } else {
+        reject('inventory_full', 'destination container has no empty slot');
+      }
+    } else {
+      dest.slots[emptyDest] = item;
     }
-    dest.slots[emptyDest] = item;
     source.slots[slotIndex] = null;
     return { itemId: item.itemId, quantity: 1 };
   }
@@ -34,7 +40,11 @@ function transferSlot(
   if (!Number.isInteger(qty) || qty < 1 || qty > item.quantity) {
     reject('invalid_slot', `transfer quantity ${qty} must be between 1 and ${item.quantity}`);
   }
-  if (!canApplyItemDelta(dest, [], [{ itemId: item.itemId, quantity: qty }])) {
+  if (unlimitedDest) {
+    while (!canApplyItemDelta(dest, [], [{ itemId: item.itemId, quantity: qty }])) {
+      dest.slots.push(null);
+    }
+  } else if (!canApplyItemDelta(dest, [], [{ itemId: item.itemId, quantity: qty }])) {
     reject('inventory_full', 'destination container has insufficient capacity');
   }
 
@@ -50,7 +60,7 @@ export function depositToStorage(
   quantity: number | undefined,
   nowMs: number
 ): DomainEvent[] {
-  const moved = transferSlot(draft.inventory, draft.home.storage, bagSlotIndex, quantity);
+  const moved = transferSlot(draft.inventory, draft.home.storage, bagSlotIndex, quantity, true);
   return [
     {
       type: 'STORAGE_TRANSFERRED',
@@ -68,7 +78,14 @@ export function withdrawFromStorage(
   quantity: number | undefined,
   nowMs: number
 ): DomainEvent[] {
-  const moved = transferSlot(draft.home.storage, draft.inventory, storageSlotIndex, quantity);
+  const moved = transferSlot(draft.home.storage, draft.inventory, storageSlotIndex, quantity, false);
+  // Trim trailing empty slots beyond the base display size so storage stays tidy
+  while (
+    draft.home.storage.slots.length > RULES.homeStorageSlotCount &&
+    draft.home.storage.slots[draft.home.storage.slots.length - 1] === null
+  ) {
+    draft.home.storage.slots.pop();
+  }
   return [
     {
       type: 'STORAGE_TRANSFERRED',
