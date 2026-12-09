@@ -117,7 +117,13 @@ function toneOf(event: DomainEvent): 'loot' | 'level' | 'combat' | 'system' | 'd
   }
 }
 
-export function EventLogPanel({ events }: EventLogPanelProps) {
+/** "Queued Basic Attack (1500 ms)" notes duplicate the resolved hits that follow; keep them out of the log. */
+function isNoise(event: DomainEvent): boolean {
+  return event.type === 'SYSTEM_NOTE' && event.message.startsWith('Queued ');
+}
+
+export function EventLogPanel({ events: allEvents }: EventLogPanelProps) {
+  const events = allEvents.filter((event) => !isNoise(event));
   return (
     <section className="card">
       <h2>Event Log</h2>

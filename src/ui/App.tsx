@@ -1,5 +1,6 @@
 import { useState, useSyncExternalStore } from 'react';
 import type { GameCoordinator } from '../app/coordinator';
+import type { NodeId } from '../core/content';
 import type { RepeatMode } from '../core/types';
 import './App.css';
 import { CharacterPanel } from './components/CharacterPanel';
@@ -114,6 +115,13 @@ export function App({ coordinator }: AppProps) {
     onPause: () => void coordinator.dispatch({ type: 'PAUSE_ACTIVITY', reason: 'user' }),
     onResume: () => void coordinator.dispatch({ type: 'RESUME_ACTIVITY' }),
     onStop: () => void coordinator.dispatch({ type: 'STOP_ACTIVITY' }),
+    onStartGather: (nodeId: NodeId) =>
+      void coordinator.dispatch({
+        type: 'START_GATHERING',
+        nodeId,
+        actionId: coordinator.nextActionId('gather'),
+        repeat: 'once',
+      }),
   };
 
   return (

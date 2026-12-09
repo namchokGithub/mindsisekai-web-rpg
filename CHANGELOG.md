@@ -11,6 +11,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - Rebirth eligibility now needs character Lv 5 **or a boss clear in the current life**. Before, a boss clear from any earlier life kept every new Lv 1 life eligible, so legacy could be farmed in seconds.
 - Past-life history `bossCleared` now reflects that life only (stored as optional `rebirth.bossClearedThisLife`; missing in older v7 saves means `false`, no schema bump).
 - The legacy **Wanderer** origin is no longer offered or accepted on Rebirth. Lives already on Wanderer default to the first selectable origin at their next Rebirth.
+- Auto Combat now Guards against a telegraphed boss skill when Guard can land in time (before, it kept attacking into `quake_slam`).
+- When Auto Combat stops for low HP, the fight is paused instead of continuing without player input.
+
+### Changed
+
+- Combat card compares Guard timing with a telegraphed hit ("Guard is up and will block it", "Guard ends 1.0s before the hit", "on cooldown — won't be ready in time") and explains a low-HP auto pause.
+- Idle Now bar shows respawn timers for depleted resource nodes and offers "Gather at …" for nodes that still have charges.
+- Skills tab shows each class's stat changes versus the current build before switching.
+- Event Log hides "Queued …" combat-action notes; the resolved hits are still logged.
 
 ## [0.1.0-beta.1+20261209] — 2026-12-09
 

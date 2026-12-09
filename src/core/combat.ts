@@ -324,6 +324,10 @@ export function tickCombat(
         draft.autoCombat.enabled = false;
         draft.autoCombat.lastStopReason = 'low_hp';
         events.push({ type: 'AUTO_COMBAT_STOPPED', reason: 'low_hp', timestampMs: nowMs });
+        // Hand control back safely: freeze the fight until the player resumes, heals or retreats.
+        enc.status = 'paused';
+        events.push({ type: 'SYSTEM_NOTE', message: 'Encounter paused (low HP)', timestampMs: nowMs });
+        break;
       } else {
         const chosen = chooseAutoCombatSkill(draft);
         events.push(...useCombatSkill(draft, chosen, nowMs));

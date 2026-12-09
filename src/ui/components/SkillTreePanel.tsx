@@ -1,9 +1,33 @@
 import { useState } from 'react';
 import { CONTENT, type ClassId, type SkillTreeNodeId } from '../../core/content';
+import { computeStatsForState, type CharacterStats } from '../../core/modifiers';
 import { getSkillPoints, previewRespecSkillTree } from '../../core/skill-tree';
 import type { GameState } from '../../core/types';
 import { PixelIcon } from '../pixel/PixelIcon';
 import type { IconName } from '../pixel/icons';
+
+const STAT_LABEL: Array<[keyof CharacterStats, string, 'flat' | 'rate']> = [
+  ['maxHp', 'Max HP', 'flat'],
+  ['attack', 'ATK', 'flat'],
+  ['armor', 'ARM', 'flat'],
+  ['miningSpeed', 'Mining speed', 'rate'],
+  ['woodcuttingSpeed', 'Woodcutting speed', 'rate'],
+  ['fishingSpeed', 'Fishing speed', 'rate'],
+  ['productionSpeed', 'Crafting speed', 'rate'],
+];
+
+/** What switching to `classId` would change, versus the current build. */
+function classDiff(state: GameState, classId: ClassId): string[] {
+  const now = computeStatsForState(state);
+  const next = computeStatsForState({ ...state, character: { ...state.character, classId } });
+  return STAT_LABEL.flatMap(([key, label, kind]) => {
+    const delta = next[key] - now[key];
+    if (Math.abs(delta) < 1e-9) return [];
+    const sign = delta > 0 ? '+' : '−';
+    const value = kind === 'rate' ? `${Math.round(Math.abs(delta) * 100)}%` : `${Math.abs(delta)}`;
+    return [`${label} ${sign}${value}`];
+  });
+}
 
 const BRANCH: Record<string, { label: string; icon: IconName }> = {
   combat: { label: 'Combat', icon: 'iron_sword' },
@@ -53,23 +77,37 @@ export function SkillTreePanel({
           <strong>Class: {CONTENT.classes[state.character.classId].name}</strong>
           <span className="meta">Unlocks at character Lv 2</span>
         </div>
-        <div className="button-row">
+        <div className="list" style={{ marginTop: 'var(--space-2)' }}>
           {SELECTABLE_CLASSES.map((classId) => {
             const def = CONTENT.classes[classId];
+            const isCurrent = state.character.classId === classId;
             const eligible =
-              !disabled &&
-              !busy &&
-              state.character.level >= def.minCharacterLevel &&
-              state.character.classId !== classId;
+              !disabled && !busy && state.character.level >= def.minCharacterLevel && !isCurrent;
+            const diff = isCurrent ? [] : classDiff(state, classId);
             return (
-              <button
-                key={classId}
-                type="button"
-                disabled={!eligible}
-                onClick={() => onSelectClass(classId)}
-              >
-                {def.name}
-              </button>
+              <div key={classId} className="row" data-active={isCurrent}>
+                <div>
+                  <div className="row-title">{def.name}</div>
+                  <div className="row-sub">
+                    {isCurrent ? (
+                      <span className="chip chip-active">Current class</span>
+                    ) : diff.length === 0 ? (
+                      <span>No stat change</span>
+                    ) : (
+                      diff.map((d) => (
+                        <span key={d} className={`chip ${d.includes('−') ? 'chip-missing' : 'chip-ok'}`}>
+                          {d}
+                        </span>
+                      ))
+                    )}
+                  </div>
+                </div>
+                <div className="row-actions">
+                  <button type="button" disabled={!eligible} onClick={() => onSelectClass(classId)}>
+                    {isCurrent ? 'Selected' : `Switch to ${def.name}`}
+                  </button>
+                </div>
+              </div>
             );
           })}
         </div>

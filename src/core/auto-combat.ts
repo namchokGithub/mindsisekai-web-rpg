@@ -1,4 +1,4 @@
-import { RULES, type CombatSkillId } from './content';
+import { CONTENT, RULES, type CombatSkillId } from './content';
 import { currentStats } from './equipment';
 import type { AutoCombatStopRules, DomainEvent, GameState } from './types';
 
@@ -52,6 +52,17 @@ export function chooseAutoCombatSkill(state: GameState): CombatSkillId {
   const enc = state.encounter;
   const stats = currentStats(state);
   const hpRatio = state.character.currentHp / stats.maxHp;
+
+  // Telegraphed boss skill: Guard if it resolves before the hit and won't already cover it.
+  if (
+    enc &&
+    enc.telegraphing === true &&
+    state.cooldowns.guard === 0 &&
+    enc.enemyAction.remainingMs >= CONTENT.combatSkills.guard.durationMs &&
+    enc.guardedRemainingMs < enc.enemyAction.remainingMs
+  ) {
+    return 'guard';
+  }
 
   if (
     enc &&

@@ -21,6 +21,39 @@ interface CombatPanelProps {
 const ENEMY_IDS: readonly EnemyId[] = ['green_slime', 'cave_beetle'];
 const SKILL_IDS: readonly CombatSkillId[] = ['basic_attack', 'slash', 'guard'];
 
+/** Compares Guard timing with the telegraphed hit so the player knows whether Guard will cover it. */
+function guardAdvice(state: GameState): string {
+  const enc = state.encounter;
+  if (!enc) return '';
+  const hitIn = enc.enemyAction.remainingMs;
+  const guardCast = CONTENT.combatSkills.guard.durationMs;
+  if (enc.guardedRemainingMs > 0) {
+    return enc.guardedRemainingMs >= hitIn
+      ? `Guard is up (${seconds(enc.guardedRemainingMs)}) and will block it.`
+      : `Guard ends ${seconds(hitIn - enc.guardedRemainingMs)} before the hit.`;
+  }
+  if (enc.playerAction?.skillId === 'guard') {
+    return enc.playerAction.remainingMs <= hitIn
+      ? `Guard goes up in ${seconds(enc.playerAction.remainingMs)} — in time.`
+      : 'Guard will go up too late.';
+  }
+  if (enc.playerAction) {
+    const free = enc.playerAction.remainingMs;
+    return free + guardCast <= hitIn
+      ? `Guard after your current move (${seconds(free)}) still makes it.`
+      : `Your current move ends in ${seconds(free)} — too late to Guard.`;
+  }
+  const cd = state.cooldowns.guard;
+  if (cd > 0) {
+    return cd + guardCast <= hitIn
+      ? `Guard ready in ${seconds(cd)} — use it then.`
+      : `Guard is on cooldown (${seconds(cd)}) — it won't be ready in time.`;
+  }
+  return guardCast <= hitIn
+    ? `Use Guard now (takes ${seconds(guardCast)}).`
+    : 'Too late to Guard.';
+}
+
 export function CombatPanel({
   state,
   disabled = false,
@@ -107,11 +140,19 @@ export function CombatPanel({
               <Bar value={enc.enemyHp} max={CONTENT.enemies[enc.enemyId].maxHp} tone="hp" />
             </div>
           </div>
-          {enc.telegraphing && (
+          {enc.status === 'paused' && state.autoCombat.lastStopReason === 'low_hp' && (
             <p role="alert" className="banner banner-warn">
-              Boss is charging {enc.enemyAction.skillId.replace(/_/g, ' ')} in{' '}
-              {seconds(enc.enemyAction.remainingMs)} — use Guard!
+              Auto combat stopped at low HP and paused the fight. Retreat, or queue Guard and resume.
             </p>
+          )}
+          {enc.telegraphing && (
+            <div role="alert" className="banner banner-warn">
+              <strong>
+                {CONTENT.enemies[enc.enemyId].name} is charging{' '}
+                {enc.enemyAction.skillId.replace(/_/g, ' ')} — hits in {seconds(enc.enemyAction.remainingMs)}
+              </strong>
+              <div>{guardAdvice(state)}</div>
+            </div>
           )}
           <p className="meta">
             {enc.status === 'paused' ? 'Paused · ' : ''}

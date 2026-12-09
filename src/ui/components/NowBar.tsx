@@ -1,4 +1,4 @@
-import { CONTENT, RULES } from '../../core/content';
+import { CONTENT, RULES, type NodeId } from '../../core/content';
 import type { GameState, RepeatMode } from '../../core/types';
 import { reasonText, seconds, targetText } from '../labels';
 import { Bar } from './Bar';
@@ -10,6 +10,7 @@ interface NowBarProps {
   onPause: () => void;
   onResume: () => void;
   onStop: () => void;
+  onStartGather?: (nodeId: NodeId) => void;
 }
 
 const KIND_VERB: Record<string, string> = {
@@ -19,7 +20,15 @@ const KIND_VERB: Record<string, string> = {
 };
 
 /** The single place that shows and controls the current activity, on every tab. */
-export function NowBar({ state, disabled = false, onToggleRepeat, onPause, onResume, onStop }: NowBarProps) {
+export function NowBar({
+  state,
+  disabled = false,
+  onToggleRepeat,
+  onPause,
+  onResume,
+  onStop,
+  onStartGather,
+}: NowBarProps) {
   const { activity, encounter, queue } = state;
   const queued = queue.entries.length;
   const queueChip =
@@ -114,6 +123,10 @@ export function NowBar({ state, disabled = false, onToggleRepeat, onPause, onRes
     );
   }
 
+  const nodeIds = Object.keys(state.nodes) as NodeId[];
+  const depleted = nodeIds.filter((id) => state.nodes[id].charges === 0);
+  const available = nodeIds.filter((id) => state.nodes[id].charges > 0);
+
   return (
     <section className="now-bar" data-state="idle" aria-label="Current activity">
       <div>
@@ -127,7 +140,31 @@ export function NowBar({ state, disabled = false, onToggleRepeat, onPause, onRes
             Last activity: {reasonText(activity.lastStopReason)}
           </p>
         )}
+        {depleted.length > 0 && (
+          <div className="row-sub">
+            {depleted.map((id) => (
+              <span key={id} className="chip chip-missing">
+                {CONTENT.nodes[id].name} back in {seconds(state.nodes[id].respawnRemainingMs)}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
+      {depleted.length > 0 && onStartGather && available.length > 0 && (
+        <div className="now-actions">
+          {available.map((id) => (
+            <button
+              key={id}
+              type="button"
+              className="btn-sm"
+              disabled={disabled || state.pendingLoot !== null}
+              onClick={() => onStartGather(id)}
+            >
+              Gather at {CONTENT.nodes[id].name}
+            </button>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
