@@ -440,7 +440,9 @@ export class GameCoordinator {
         command.type === 'START_ENCOUNTER' ||
         command.type === 'RESUME_ENCOUNTER' ||
         command.type === 'START_DUNGEON' ||
-        command.type === 'CONTINUE_DUNGEON'
+        command.type === 'CONTINUE_DUNGEON' ||
+        command.type === 'PLANT_SEED' ||
+        command.type === 'ENQUEUE_ACTIVITY'
       ) {
         this.lastTickClockMs = nowMs;
       }
@@ -588,9 +590,6 @@ export class GameCoordinator {
       const prevMs = this.lastTickClockMs ?? nowMs;
       this.lastTickClockMs = nowMs;
 
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
-        return;
-      }
       const state = this.committedState;
       if (this.status !== 'ready' || !state) {
         return;
@@ -615,8 +614,7 @@ export class GameCoordinator {
         return;
       }
       const rawDeltaMs = nowMs - prevMs;
-      const maxForegroundStepMs = Math.max(this.autoTickIntervalMs * 2, 1000);
-      const deltaMs = Math.min(rawDeltaMs, maxForegroundStepMs);
+      const deltaMs = Math.min(rawDeltaMs, RULES.offlineCapMs);
       if (deltaMs > 0) {
         void this.dispatch({ type: 'TICK', deltaMs });
       }

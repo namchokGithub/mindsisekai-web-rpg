@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ManualClockAdapter } from '../../src/adapters/clock';
-import { ManualLifecycleAdapter } from '../../src/adapters/lifecycle';
+import { BrowserLifecycleAdapter, ManualLifecycleAdapter } from '../../src/adapters/lifecycle';
 import { InMemoryStorageAdapter } from '../../src/adapters/storage';
 import { MemoryWriterLockAdapter } from '../../src/adapters/writer-lock';
 import { GameCoordinator } from '../../src/app/coordinator';
@@ -555,5 +555,71 @@ describe('Final review fix: content-only migration does not resume running work'
     await second.coordinator.init();
     expect(await second.coordinator.continueGame()).toBe(true);
     expect(second.coordinator.getSnapshot().state!.activity.status).toBe('paused');
+  });
+
+  it('does not pause on browser tab switch (visibilitychange), still pauses on pagehide, and ticks in background', async () => {
+    const fakeDoc = new EventTarget() as unknown as Document;
+    Object.defineProperty(fakeDoc, 'visibilityState', {
+      configurable: true,
+      get: () => 'hidden',
+    });
+    const fakeWin = new EventTarget() as unknown as Window;
+
+    const prevDoc = globalThis.document;
+    const prevWin = globalThis.window;
+    (globalThis as Record<string, unknown>).document = fakeDoc;
+    (globalThis as Record<string, unknown>).window = fakeWin;
+
+    const lifecycle = new BrowserLifecycleAdapter();
+    let hiddenCalls = 0;
+    const unsub = lifecycle.subscribe(() => {
+      hiddenCalls += 1;
+    });
+
+    try {
+      fakeDoc.dispatchEvent(new Event('visibilitychange'));
+      expect(hiddenCalls).toBe(0);
+
+      // Coordinator autoTick still advances & catches up while tab is hidden
+      const clock = new ManualClockAdapter(1000);
+      const coordinator = new GameCoordinator({
+        clock,
+        storage: new InMemoryStorageAdapter(),
+        writerLock: new MemoryWriterLockAdapter(),
+        lifecycle,
+        autoTickIntervalMs: 50,
+      });
+      await coordinator.init();
+      await coordinator.newGame('TabSwitcher');
+      await coordinator.dispatch({ type: 'START_MINING', actionId: 'bg-mine' });
+
+      // Simulate a 3000ms throttled background interval jump
+      clock.advance(3000);
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      await coordinator.flush();
+
+      expect(coordinator.getSnapshot().state?.activity.status).toBe('running');
+      expect(coordinator.getSnapshot().state?.activity.elapsedMs).toBe(3000);
+
+      // Actual tab close/navigation (pagehide) still pauses
+      fakeWin.dispatchEvent(new Event('pagehide'));
+      await coordinator.flush();
+      expect(hiddenCalls).toBe(1);
+      expect(coordinator.getSnapshot().state?.activity.status).toBe('paused');
+
+      await coordinator.dispose();
+    } finally {
+      unsub();
+      if (prevDoc === undefined) {
+        delete (globalThis as Record<string, unknown>).document;
+      } else {
+        (globalThis as Record<string, unknown>).document = prevDoc;
+      }
+      if (prevWin === undefined) {
+        delete (globalThis as Record<string, unknown>).window;
+      } else {
+        (globalThis as Record<string, unknown>).window = prevWin;
+      }
+    }
   });
 });
