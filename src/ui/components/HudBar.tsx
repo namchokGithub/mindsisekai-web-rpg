@@ -1,7 +1,9 @@
+import { useEffect, useRef, useState } from 'react';
 import { currentStats } from '../../core/equipment';
 import { CHARACTER_THRESHOLDS, getLevelThreshold } from '../../core/progression';
 import type { GameState } from '../../core/types';
 import { Bar } from './Bar';
+import { PixelIcon } from '../pixel/PixelIcon';
 
 interface HudBarProps {
   state: GameState;
@@ -15,11 +17,24 @@ export function HudBar({ state }: HudBarProps) {
   const nextLevelExp = getLevelThreshold(level, CHARACTER_THRESHOLDS);
   const lifeNumber = state.rebirth.lifeId.replace(/^life-/, '');
 
+  // Brief glow when the character level goes up (not on first render).
+  const prevLevel = useRef(level);
+  const [levelPop, setLevelPop] = useState(false);
+  useEffect(() => {
+    if (level > prevLevel.current) {
+      setLevelPop(true);
+      const timer = window.setTimeout(() => setLevelPop(false), 1200);
+      prevLevel.current = level;
+      return () => window.clearTimeout(timer);
+    }
+    prevLevel.current = level;
+  }, [level]);
+
   return (
     <div className="hud" aria-label="Character status">
       <span className="hud-name">{state.character.name}</span>
       <span className="hud-stat">
-        <span>
+        <span className={levelPop ? 'level-pop' : undefined}>
           Lv <strong className="num">{level}</strong>
         </span>
         {nextLevelExp !== null && (
@@ -27,13 +42,15 @@ export function HudBar({ state }: HudBarProps) {
         )}
       </span>
       <span className="hud-stat">
-        <span>HP</span>
+        <PixelIcon name="heart" scale={1} />
+        <span className="visually-hidden">HP</span>
         <Bar value={state.character.currentHp} max={stats.maxHp} tone="hp" label="Health" />
         <strong className="num">
           {state.character.currentHp}/{stats.maxHp}
         </strong>
       </span>
       <span className="hud-stat hud-gold">
+        <PixelIcon name="coin" scale={1} />
         <strong className="num">{state.wallet.gold}</strong> gold
       </span>
       <span className="hud-spacer" />

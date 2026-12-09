@@ -7,6 +7,8 @@ import {
 } from '../../core/progression';
 import type { GameState } from '../../core/types';
 import { skillText } from '../labels';
+import { skillIcon } from '../pixel/icon-map';
+import { PixelIcon } from '../pixel/PixelIcon';
 
 interface CharacterPanelProps {
   state: GameState;
@@ -50,14 +52,18 @@ export function CharacterPanel({ state }: CharacterPanelProps) {
       </div>
       <dl className="skill-list">
         <div>
-          <dt>Character</dt>
+          <dt>
+            <PixelIcon name="star" scale={1} /> Character
+          </dt>
           <dd className="num">
             {formatTrack(state.character.level, state.character.exp, CHARACTER_THRESHOLDS)}
           </dd>
         </div>
         {SKILL_ORDER.filter((track) => state.skills[track]).map((track) => (
           <div key={track}>
-            <dt>{skillText(track)}</dt>
+            <dt>
+              {skillIcon(track) && <PixelIcon name={skillIcon(track)!} scale={1} />} {skillText(track)}
+            </dt>
             <dd className="num">
               {formatTrack(state.skills[track].level, state.skills[track].exp, PROFICIENCY_THRESHOLDS)}
             </dd>

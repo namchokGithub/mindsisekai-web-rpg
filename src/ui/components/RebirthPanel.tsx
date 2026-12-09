@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { CONTENT, type OriginId } from '../../core/content';
 import { previewRebirth } from '../../core/rebirth';
 import type { GameState } from '../../core/types';
+import { lifeText } from '../labels';
+import { PixelIcon } from '../pixel/PixelIcon';
 
 interface RebirthPanelProps {
   state: GameState;
@@ -29,16 +31,22 @@ export function RebirthPanel({
 
   return (
     <section className="card">
-      <h2>Rebirth &amp; Legacy</h2>
-      <p className="meta">
-        Current Life: <strong>{preview.currentLifeId}</strong> · Rebirth Count:{' '}
-        <strong>{state.rebirth.count}</strong> · Gathering Speed Legacy:{' '}
-        <strong>+{(preview.legacyBonusBefore * 100).toFixed(1)}%</strong>
-      </p>
+      <div className="card-head">
+        <h2>
+          <PixelIcon name="flame" scale={2} /> Rebirth &amp; Legacy
+        </h2>
+      </div>
+      <div className="row-sub">
+        <span className="chip chip-active">{lifeText(preview.currentLifeId)}</span>
+        <span className="chip">Rebirths {state.rebirth.count}</span>
+        <span className="chip chip-gold">
+          Gathering speed +{(preview.legacyBonusBefore * 100).toFixed(1)}%
+        </span>
+      </div>
 
       {!preview.eligible ? (
         <div className="subcard">
-          <h3>Not Yet Eligible</h3>
+          <h3>Not yet eligible</h3>
           <ul>
             {preview.reasons.map((r, i) => (
               <li key={i} className="meta">
@@ -49,9 +57,9 @@ export function RebirthPanel({
         </div>
       ) : (
         <div className="subcard">
-          <h3>Rebirth Preview (Rev #{preview.revision})</h3>
+          <h3>Rebirth preview</h3>
           <p className="meta">
-            Next Life: <strong>{preview.nextLifeId}</strong> · Legacy Gathering Speed:{' '}
+            Next: <strong>{lifeText(preview.nextLifeId)}</strong> · Legacy gathering speed:{' '}
             <strong>
               +{(preview.legacyBonusBefore * 100).toFixed(1)}% → +
               {(preview.legacyBonusAfter * 100).toFixed(1)}%
@@ -82,7 +90,7 @@ export function RebirthPanel({
 
           <div style={{ marginTop: 8 }}>
             <label htmlFor="rebirth-origin-select">
-              <strong>Origin for {preview.nextLifeId}:</strong>
+              <strong>Origin for {lifeText(preview.nextLifeId)}:</strong>
             </label>{' '}
             <select
               id="rebirth-origin-select"
@@ -110,10 +118,13 @@ export function RebirthPanel({
             </label>
           )}
 
+          <p className="banner banner-warn">
+            Rebirth cannot be undone. Everything under “Reset” is gone for good.
+          </p>
           <div className="button-row">
             <button
               type="button"
-              className="btn-primary"
+              className="btn-danger"
               disabled={!canConfirm}
               onClick={() =>
                 onConfirmRebirth({
@@ -123,7 +134,7 @@ export function RebirthPanel({
                 })
               }
             >
-              Confirm Rebirth ({preview.nextLifeId})
+              Confirm Rebirth ({lifeText(preview.nextLifeId)})
             </button>
           </div>
         </div>
@@ -135,7 +146,7 @@ export function RebirthPanel({
           <ul>
             {state.rebirth.history.map((h) => (
               <li key={h.lifeId} className="meta">
-                {h.lifeId} — {CONTENT.origins[h.originId]?.name ?? h.originId} · Lv {h.characterLevel}
+                {lifeText(h.lifeId)} — {CONTENT.origins[h.originId]?.name ?? h.originId} · Lv {h.characterLevel}
                 {h.bossCleared ? ' · Boss Cleared' : ''}
               </li>
             ))}

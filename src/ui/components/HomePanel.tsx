@@ -2,6 +2,10 @@ import { CONTENT, RULES } from '../../core/content';
 import { getDayPhase } from '../../core/farming';
 import { countItem } from '../../core/inventory';
 import type { GameState } from '../../core/types';
+import { seconds } from '../labels';
+import { itemIcon } from '../pixel/icon-map';
+import { PixelIcon } from '../pixel/PixelIcon';
+import { Bar } from './Bar';
 
 interface HomePanelProps {
   state: GameState;
@@ -11,6 +15,12 @@ interface HomePanelProps {
   onWithdraw: (storageSlotIndex: number) => void;
   onUpgradeForge: () => void;
 }
+
+const PLOT_STATUS: Record<string, { text: string; chip: string }> = {
+  empty: { text: 'Empty', chip: 'chip' },
+  growing: { text: 'Growing', chip: 'chip chip-active' },
+  ready: { text: 'Ready', chip: 'chip chip-ok' },
+};
 
 export function HomePanel({
   state,
@@ -24,91 +34,129 @@ export function HomePanel({
   const seeds = countItem(state.inventory, 'wheat_seed');
   const ingots = countItem(state.inventory, 'iron_ingot');
   const dayPhase = getDayPhase(state.worldTime.elapsedMs);
+  const forgeMaxed = state.home.forgeLevel >= RULES.forgeMaxLevel;
 
   return (
     <section className="card">
-      <div className="row-between">
+      <div className="card-head">
         <h2>Home &amp; Farming</h2>
-        <span className="meta">World Phase: {dayPhase}</span>
+        <span className="chip">{dayPhase}</span>
       </div>
 
-      <div className="subcard">
-        <div className="row-between">
-          <strong>Forge Station: Lv {state.home.forgeLevel} / {RULES.forgeMaxLevel}</strong>
-          {state.home.forgeLevel < RULES.forgeMaxLevel && (
-            <button
-              type="button"
-              className="btn-primary"
-              disabled={disabled || busy || ingots < 2}
-              onClick={onUpgradeForge}
-            >
-              Upgrade Forge (2 Iron Ingot)
-            </button>
-          )}
-        </div>
-      </div>
-
-      <div className="subcard">
-        <strong>Farm Plots (Seeds in bag: {seeds})</strong>
-        {state.home.plots.map((plot) => (
-          <div key={plot.plotId} className="row-between" style={{ marginTop: 6 }}>
-            <span>
-              Plot {plot.plotId + 1}: <strong>{plot.status}</strong>
-              {plot.status === 'growing'
-                ? ` (${(plot.growthRemainingMs / 1000).toFixed(1)}s)`
-                : ''}
-            </span>
-            {plot.status === 'empty' && (
-              <button
-                type="button"
-                disabled={disabled || seeds < 1}
-                onClick={() => onPlant(plot.plotId)}
-              >
-                Plant Wheat
-              </button>
+      <div className="list">
+        <div className="row has-icon">
+          <PixelIcon name="hammer" scale={2} />
+          <div>
+            <div className="row-title">
+              Forge Lv {state.home.forgeLevel} / {RULES.forgeMaxLevel}
+            </div>
+            {!forgeMaxed && (
+              <div className="row-sub">
+                <span className={`chip ${ingots >= 2 ? 'chip-ok' : 'chip-missing'}`}>
+                  {`Iron Ingot ${ingots}/2`}
+                </span>
+              </div>
             )}
-            {plot.status === 'ready' && (
+          </div>
+          <div className="row-actions">
+            {!forgeMaxed && (
               <button
                 type="button"
                 className="btn-primary"
-                disabled={disabled || busy}
-                onClick={() => onHarvest(plot.plotId)}
+                disabled={disabled || busy || ingots < 2}
+                onClick={onUpgradeForge}
               >
-                Harvest
+                Upgrade Forge (2 Iron Ingot)
               </button>
             )}
           </div>
-        ))}
+        </div>
       </div>
 
-      <div className="subcard">
-        <strong>Home Storage ({RULES.homeStorageSlotCount} Slots)</strong>
-        <div className="inventory-grid" style={{ marginTop: 8 }}>
-          {state.home.storage.slots.map((slot, idx) => (
-            <div key={idx} className="inventory-slot">
-              <span className="meta">Box {idx + 1}</span>
-              {slot ? (
-                <div>
-                  <strong>{CONTENT.items[slot.itemId]?.name ?? slot.itemId}</strong>
-                  <div>
-                    {slot.kind === 'stack'
-                      ? `${slot.quantity} / ${RULES.materialStackLimit}`
-                      : `${slot.rarity ?? 'common'} +${slot.enhancementLevel ?? 0}`}
+      <h3 style={{ marginTop: 'var(--space-4)' }}>Farm Plots</h3>
+      <p className="meta" style={{ margin: 0 }}>
+        Wheat seeds in bag: <strong className="num">{seeds}</strong> · Crops grow on world time, even
+        while you do other things.
+      </p>
+      <div className="list" style={{ marginTop: 'var(--space-2)' }}>
+        {state.home.plots.map((plot) => {
+          const status = PLOT_STATUS[plot.status] ?? { text: plot.status, chip: 'chip' };
+          const growTotal = RULES.wheatGrowthMs;
+          return (
+            <div key={plot.plotId} className="row has-icon" data-active={plot.status === 'ready'}>
+              <PixelIcon name={plot.status === 'empty' ? 'wheat_seed' : 'wheat'} scale={2} />
+              <div>
+                <div className="row-title">Plot {plot.plotId + 1}</div>
+                <div className="row-sub">
+                  <span className={status.chip}>{status.text}</span>
+                  {plot.status === 'growing' && <span>{seconds(plot.growthRemainingMs)} left</span>}
+                </div>
+                {plot.status === 'growing' && growTotal > 0 && (
+                  <div style={{ marginTop: 6 }}>
+                    <Bar value={growTotal - plot.growthRemainingMs} max={growTotal} tone="exp" />
                   </div>
+                )}
+              </div>
+              <div className="row-actions">
+                {plot.status === 'empty' && (
+                  <button type="button" disabled={disabled || seeds < 1} onClick={() => onPlant(plot.plotId)}>
+                    Plant Wheat
+                  </button>
+                )}
+                {plot.status === 'ready' && (
                   <button
                     type="button"
-                    disabled={disabled}
-                    onClick={() => onWithdraw(idx)}
+                    className="btn-primary"
+                    disabled={disabled || busy}
+                    onClick={() => onHarvest(plot.plotId)}
                   >
+                    Harvest
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <h3 style={{ marginTop: 'var(--space-4)' }}>
+        Home Storage{' '}
+        <span className="num meta">
+          {state.home.storage.slots.filter((s) => s !== null).length}/{RULES.homeStorageSlotCount}
+        </span>
+      </h3>
+      <p className="meta" style={{ margin: 0 }}>
+        Stored items are safe but are never used by recipes — withdraw them to your bag first.
+      </p>
+      <div className="inventory-grid" style={{ marginTop: 'var(--space-2)' }}>
+        {state.home.storage.slots.map((slot, idx) => (
+          <div
+            key={idx}
+            className="inventory-slot"
+            data-empty={slot === null}
+            role="group"
+            aria-label={`Storage box ${idx + 1}`}
+          >
+            {slot ? (
+              <>
+                {itemIcon(slot.itemId) && <PixelIcon name={itemIcon(slot.itemId)!} scale={2} />}
+                <strong className="slot-name">{CONTENT.items[slot.itemId]?.name ?? slot.itemId}</strong>
+                <div className="slot-qty">
+                  {slot.kind === 'stack'
+                    ? `${slot.quantity} / ${RULES.materialStackLimit}`
+                    : `${slot.rarity ?? 'common'} · +${slot.enhancementLevel ?? 0}`}
+                </div>
+                <div className="button-row">
+                  <button type="button" disabled={disabled} onClick={() => onWithdraw(idx)}>
                     Withdraw
                   </button>
                 </div>
-              ) : (
-                <span className="empty-slot">Empty Box</span>
-              )}
-            </div>
-          ))}
-        </div>
+              </>
+            ) : (
+              <span className="empty-slot">Empty Box</span>
+            )}
+          </div>
+        ))}
       </div>
     </section>
   );

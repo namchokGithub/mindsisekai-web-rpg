@@ -7,6 +7,7 @@ import { CombatPanel } from './components/CombatPanel';
 import { CraftingPanel } from './components/CraftingPanel';
 import { EquipmentPanel } from './components/EquipmentPanel';
 import { EventLogPanel } from './components/EventLogPanel';
+import { FeedbackLayer } from './components/FeedbackLayer';
 import { GatheringPanel } from './components/GatheringPanel';
 import { HomePanel } from './components/HomePanel';
 import { HudBar } from './components/HudBar';
@@ -15,6 +16,8 @@ import { JournalPanel } from './components/JournalPanel';
 import { MainMenu } from './components/MainMenu';
 import { MerchantPanel } from './components/MerchantPanel';
 import { NowBar } from './components/NowBar';
+import { NAV_ICON } from './pixel/icon-map';
+import { PixelIcon } from './pixel/PixelIcon';
 import { OfflineSummaryBanner } from './components/OfflineSummaryBanner';
 import { PendingLootPanel } from './components/PendingLootPanel';
 import { QueuePanel } from './components/QueuePanel';
@@ -129,7 +132,8 @@ export function App({ coordinator }: AppProps) {
                 aria-current={activeTab === item.id ? 'page' : undefined}
                 onClick={() => selectTab(item.id)}
               >
-                {item.label}
+                <PixelIcon name={NAV_ICON[item.id] ?? 'star'} scale={2} />
+                <span>{item.label}</span>
               </button>
             </li>
           ))}
@@ -151,6 +155,8 @@ export function App({ coordinator }: AppProps) {
           <HudBar state={snapshot.state} />
           <NowBar state={snapshot.state} disabled={halted} {...activityControls} />
         </div>
+
+        <FeedbackLayer events={snapshot.events} />
 
         <main className="main-content">
           <OfflineSummaryBanner

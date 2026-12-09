@@ -4,6 +4,8 @@ import { explainStartBlock } from '../../core/requirements';
 import type { GameState } from '../../core/types';
 import { reasonText, seconds } from '../labels';
 import { Bar } from './Bar';
+import { combatSkillIcon, enemyIcon } from '../pixel/icon-map';
+import { PixelIcon } from '../pixel/PixelIcon';
 
 interface CombatPanelProps {
   state: GameState;
@@ -55,7 +57,8 @@ export function CombatPanel({
             const def = CONTENT.enemies[enemyId];
             const blockReason = explainStartBlock(state, { kind: 'encounter', enemyId });
             return (
-              <div key={enemyId} className="row">
+              <div key={enemyId} className="row has-icon">
+                <PixelIcon name={enemyIcon(enemyId) ?? 'green_slime'} scale={3} />
                 <div>
                   <div className="row-title">{def.name}</div>
                   <div className="row-sub">
@@ -85,13 +88,15 @@ export function CombatPanel({
         <div>
           <div className="fighters">
             <div className="fighter">
+              <PixelIcon name="heart" scale={2} />
               <div className="row-title">You</div>
               <div className="meta">
                 HP <strong className="num">{state.character.currentHp} / {stats.maxHp}</strong>
               </div>
               <Bar value={state.character.currentHp} max={stats.maxHp} tone="hp" />
             </div>
-            <div className="fighter">
+            <div className="fighter" data-telegraph={enc.telegraphing}>
+              <PixelIcon name={enemyIcon(enc.enemyId) ?? 'green_slime'} scale={4} className="fighter-sprite" />
               <div className="row-title">
                 {CONTENT.enemies[enc.enemyId].name}
                 {enc.bossPhase ? ` (Phase ${enc.bossPhase})` : ''}
@@ -131,6 +136,7 @@ export function CombatPanel({
                   disabled={skillDisabled}
                   onClick={() => onUseSkill(skillId)}
                 >
+                  <PixelIcon name={combatSkillIcon(skillId) ?? 'iron_sword'} scale={1} />
                   {skillDef.name}
                   {cd > 0 ? ` (${(cd / 1000).toFixed(1)}s)` : ''}
                 </button>

@@ -3,6 +3,8 @@ import { countItem } from '../../core/inventory';
 import { explainStartBlock } from '../../core/requirements';
 import type { GameState, RepeatMode } from '../../core/types';
 import { itemText, reasonText, seconds, skillText } from '../labels';
+import { recipeIcon } from '../pixel/icon-map';
+import { PixelIcon } from '../pixel/PixelIcon';
 
 interface CraftingPanelProps {
   state: GameState;
@@ -37,7 +39,8 @@ export function CraftingPanel({ state, disabled = false, onStartCraft }: Craftin
           const startDisabled = disabled || blockReason !== null;
 
           return (
-            <div key={recipeId} className="row" data-active={isActive}>
+            <div key={recipeId} className="row has-icon" data-active={isActive}>
+              <PixelIcon name={recipeIcon(def.output.itemId) ?? 'hammer'} scale={3} />
               <div>
                 <div className="row-title" id={`recipe-${recipeId}`}>
                   {def.name}

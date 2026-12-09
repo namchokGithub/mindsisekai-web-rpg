@@ -54,3 +54,9 @@ export function itemText(itemId: string): string {
 export function seconds(ms: number): string {
   return `${(Math.max(0, ms) / 1000).toFixed(1)}s`;
 }
+
+/** 'life-3' → 'Life 3' */
+export function lifeText(lifeId: string): string {
+  const match = /^life-(\d+)$/.exec(lifeId);
+  return match ? `Life ${match[1]}` : lifeId;
+}

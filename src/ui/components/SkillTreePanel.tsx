@@ -2,6 +2,16 @@ import { useState } from 'react';
 import { CONTENT, type ClassId, type SkillTreeNodeId } from '../../core/content';
 import { getSkillPoints, previewRespecSkillTree } from '../../core/skill-tree';
 import type { GameState } from '../../core/types';
+import { PixelIcon } from '../pixel/PixelIcon';
+import type { IconName } from '../pixel/icons';
+
+const BRANCH: Record<string, { label: string; icon: IconName }> = {
+  combat: { label: 'Combat', icon: 'iron_sword' },
+  survival: { label: 'Survival', icon: 'heart' },
+  gathering: { label: 'Gathering', icon: 'iron_pickaxe' },
+  production: { label: 'Production', icon: 'hammer' },
+  root: { label: 'Root', icon: 'star' },
+};
 
 interface SkillTreePanelProps {
   state: GameState;
@@ -39,9 +49,9 @@ export function SkillTreePanel({
     <section className="card">
       <h2>Class &amp; Skill Tree</h2>
       <div className="subcard">
-        <div className="row-between">
-          <strong>Active Class: {CONTENT.classes[state.character.classId].name}</strong>
-          <span className="meta">Requires Character Lv 2</span>
+        <div className="row-between" style={{ marginTop: 0 }}>
+          <strong>Class: {CONTENT.classes[state.character.classId].name}</strong>
+          <span className="meta">Unlocks at character Lv 2</span>
         </div>
         <div className="button-row">
           {SELECTABLE_CLASSES.map((classId) => {
@@ -68,7 +78,11 @@ export function SkillTreePanel({
       <div className="subcard">
         <div className="row-between">
           <strong>
-            Skill Points: {points.available} available ({points.spent} / {points.total} spent)
+            Skill points{' '}
+            <span className="chip chip-gold">{points.available} free</span>{' '}
+            <span className="meta num">
+              {points.spent} / {points.total} spent
+            </span>
           </strong>
           <button
             type="button"
@@ -103,27 +117,44 @@ export function SkillTreePanel({
           </div>
         )}
 
+        <div className="list" style={{ marginTop: 'var(--space-3)' }}>
         {TREE_NODES.map((nodeId) => {
           const def = CONTENT.skillTree[nodeId];
           const allocated = state.skillTree.allocatedNodeIds.includes(nodeId);
           const parentAllocated =
             def.parentId === null || state.skillTree.allocatedNodeIds.includes(def.parentId);
           const canAlloc = !disabled && !busy && !allocated && parentAllocated && points.available >= def.cost;
+          const branch = BRANCH[def.branch] ?? { label: def.branch, icon: 'star' as IconName };
+          const lockedBy =
+            !allocated && !parentAllocated && def.parentId
+              ? `Needs ${CONTENT.skillTree[def.parentId]?.name ?? def.parentId}`
+              : null;
           return (
-            <div key={nodeId} className="row-between" style={{ marginTop: 6 }}>
-              <span>
-                <strong>{def.name}</strong> ({def.branch}, {def.cost} pt)
+            <div key={nodeId} className="row has-icon" data-active={allocated}>
+              <span className={allocated || parentAllocated ? undefined : 'silhouette'}>
+                <PixelIcon name={branch.icon} scale={2} />
               </span>
-              {allocated ? (
-                <span className="meta">Allocated</span>
-              ) : (
-                <button type="button" disabled={!canAlloc} onClick={() => onAllocateNode(nodeId)}>
-                  Allocate
-                </button>
-              )}
+              <div>
+                <div className="row-title">{def.name}</div>
+                <div className="row-sub">
+                  <span className="chip">{branch.label}</span>
+                  <span className="chip">{def.cost} pt</span>
+                  {lockedBy && <span>{lockedBy}</span>}
+                </div>
+              </div>
+              <div className="row-actions">
+                {allocated ? (
+                  <span className="chip chip-ok">Learned</span>
+                ) : (
+                  <button type="button" disabled={!canAlloc} onClick={() => onAllocateNode(nodeId)}>
+                    Allocate
+                  </button>
+                )}
+              </div>
             </div>
           );
         })}
+        </div>
       </div>
     </section>
   );

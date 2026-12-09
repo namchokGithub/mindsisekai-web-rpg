@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { downloadJsonFile, readTextFile } from '../../adapters/file-io';
 import type { GameState } from '../../core/types';
+import { lifeText } from '../labels';
 
 interface SettingsPanelProps {
   state: GameState;
@@ -76,7 +77,7 @@ export function SettingsPanel({
       <h2>Save &amp; Settings</h2>
       <p className="meta">
         Save ID: <strong>{state.saveId}</strong> · Schema: <strong>v{state.schemaVersion}</strong> ·
-        Revision: <strong>#{state.revision}</strong> · Life: <strong>{state.rebirth.lifeId}</strong>
+        Revision: <strong>#{state.revision}</strong> · Life: <strong>{lifeText(state.rebirth.lifeId)}</strong>
       </p>
       {recoveredFromBackup && (
         <p role="status" className="banner banner-warn">

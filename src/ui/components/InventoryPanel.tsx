@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { CONTENT, RULES } from '../../core/content';
 import type { InventoryState } from '../../core/types';
+import { itemIcon } from '../pixel/icon-map';
+import { PixelIcon } from '../pixel/PixelIcon';
 
 interface InventoryPanelProps {
   inventory: InventoryState;
@@ -51,6 +53,7 @@ export function InventoryPanel({
           >
             {slot ? (
               <>
+                {itemIcon(slot.itemId) && <PixelIcon name={itemIcon(slot.itemId)!} scale={2} />}
                 <strong className="slot-name">{CONTENT.items[slot.itemId]?.name ?? slot.itemId}</strong>
                 <div className="slot-qty">
                   {slot.kind === 'stack'

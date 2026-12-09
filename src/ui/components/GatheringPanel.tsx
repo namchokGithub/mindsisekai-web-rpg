@@ -2,6 +2,8 @@ import { CONTENT, type NodeId } from '../../core/content';
 import { explainStartBlock } from '../../core/requirements';
 import type { GameState, RepeatMode } from '../../core/types';
 import { reasonText, seconds, skillText } from '../labels';
+import { nodeIcon } from '../pixel/icon-map';
+import { PixelIcon } from '../pixel/PixelIcon';
 
 interface GatheringPanelProps {
   state: GameState;
@@ -36,7 +38,8 @@ export function GatheringPanel({ state, disabled = false, onStart }: GatheringPa
           const startDisabled = disabled || blockReason !== null;
 
           return (
-            <div key={nodeId} className="row" data-active={isActive}>
+            <div key={nodeId} className="row has-icon" data-active={isActive}>
+              <PixelIcon name={nodeIcon(nodeId) ?? 'ore_vein'} scale={3} />
               <div>
                 <div className="row-title" id={`node-${nodeId}`}>
                   {def.name}
