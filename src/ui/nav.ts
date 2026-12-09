@@ -87,10 +87,11 @@ const PAGE_SCENE: Partial<Record<PageId, string>> = {
   woodcutting: 'forest',
   fishing: 'pond',
   farming: 'farm',
-  smithing: 'forge',
-  crafting: 'forge',
-  cooking: 'kitchen',
-  alchemy: 'alchemy_lab',
+  // One home interior holds the forge (left), kitchen (middle) and alchemy bench (right).
+  smithing: 'home',
+  crafting: 'home',
+  cooking: 'home',
+  alchemy: 'home',
   home: 'home',
   merchant: 'shop',
 };

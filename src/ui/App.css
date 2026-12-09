@@ -1053,8 +1053,19 @@ progress {
   box-shadow: var(--shadow-pixel);
   background-color: var(--surface);
   background-size: cover;
-  background-position: center;
+  /* Backgrounds are 16:9 but the Stage is wider: keep the lower part (floor line) in view. */
+  background-position: center 70%;
   image-rendering: pixelated;
+}
+
+/* The shared home interior: show the forge, kitchen or alchemy corner when the Stage crops sideways. */
+.stage[data-page='smithing'],
+.stage[data-page='crafting'] {
+  background-position-x: 0%;
+}
+
+.stage[data-page='alchemy'] {
+  background-position-x: 100%;
 }
 
 .stage-fallback {
@@ -1076,14 +1087,12 @@ progress {
   background-image: linear-gradient(180deg, #213a5a 0%, #1c3550 55%, #1c4a6a 55%, #163a55 100%);
 }
 
-.stage-fallback[data-scene='forge'],
-.stage-fallback[data-scene='kitchen'] {
+.stage-fallback[data-scene='home'] {
   background-image: linear-gradient(180deg, #3a2420 0%, #2c1d1c 62%, #43302a 62%, #2e211d 100%);
 }
 
 .stage-fallback[data-scene='ancient_ruins'],
-.stage-fallback[data-scene='ruins_dungeon'],
-.stage-fallback[data-scene='alchemy_lab'] {
+.stage-fallback[data-scene='ruins_dungeon'] {
   background-image: linear-gradient(180deg, #2a1f45 0%, #221a38 62%, #352b4a 62%, #241d33 100%);
 }
 

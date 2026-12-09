@@ -149,6 +149,7 @@ export function Stage({ state, page, scene }: StageProps) {
     <section
       className={`stage${bg ? '' : ' stage-fallback'}${smoothBg ? ' art-smooth' : ''}`}
       data-scene={scene}
+      data-page={page}
       style={bg ? { backgroundImage: `url(${bg})` } : undefined}
       aria-label="Stage"
     >
