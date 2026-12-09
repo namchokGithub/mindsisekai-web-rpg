@@ -72,3 +72,60 @@ export function lifeText(lifeId: string): string {
   const match = /^life-(\d+)$/.exec(lifeId);
   return match ? `Life ${match[1]}` : lifeId;
 }
+
+function replaceKnownIds(text: string): string {
+  let out = text;
+  for (const [id, item] of Object.entries(CONTENT.items)) {
+    if (out.includes(id)) {
+      out = out.split(id).join(item.name);
+    }
+  }
+  return out;
+}
+
+function capitalizeSentence(text: string): string {
+  const trimmed = text.trim();
+  if (!trimmed) return '';
+  const first = trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+  return /[.!?]$/.test(first) ? first : `${first}.`;
+}
+
+/** Converts raw engine rejection strings ("missing_inputs: insufficient iron_ingot") into clean player messages. */
+export function formatAlertMessage(raw: string | null | undefined): string {
+  if (!raw) return '';
+  const match = /^([a-z_]+):\s*(.*)$/i.exec(raw.trim());
+  if (!match) {
+    return capitalizeSentence(replaceKnownIds(raw));
+  }
+  const code = match[1]!.toLowerCase();
+  const detail = replaceKnownIds(match[2] ?? '').trim();
+
+  switch (code) {
+    case 'inventory_full':
+      return 'Your bag is full — free a slot or store items at Home.';
+    case 'busy':
+      return 'Finish or stop your current activity first.';
+    case 'pending_loot_unclaimed':
+      return 'Claim or discard pending loot before continuing.';
+    case 'node_depleted':
+      return 'Resource depleted — wait for it to respawn.';
+    case 'missing_inputs': {
+      const insuff = /^insufficient\s+(.+)$/i.exec(detail);
+      if (insuff) return `Not enough ${insuff[1]} in your bag.`;
+      return detail ? capitalizeSentence(detail) : 'Not enough materials in your bag.';
+    }
+    case 'invalid_slot':
+      return 'That slot is empty or unavailable.';
+    case 'duplicate_action':
+      return 'That action was already completed.';
+    case 'unknown_target':
+      return 'That action is not available right now.';
+    case 'requirement_not_met': {
+      const gold = /^insufficient gold\s*\(need (\d+), have (\d+)\)$/i.exec(detail);
+      if (gold) return `Not enough gold (need ${gold[1]}g, have ${gold[2]}g).`;
+      return detail ? capitalizeSentence(detail) : 'Requirements not met.';
+    }
+    default:
+      return detail ? capitalizeSentence(detail) : reasonText(code);
+  }
+}

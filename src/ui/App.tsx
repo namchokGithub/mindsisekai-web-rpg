@@ -27,6 +27,7 @@ import { QueuePanel } from './components/QueuePanel';
 import { RebirthPanel } from './components/RebirthPanel';
 import { SettingsPanel } from './components/SettingsPanel';
 import { SkillTreePanel } from './components/SkillTreePanel';
+import { Snackbar } from './components/Snackbar';
 import { WorldPanel } from './components/WorldPanel';
 
 type NavTab = 'overview' | 'skills' | 'home' | 'world' | 'merchant' | 'journal' | 'rebirth' | 'settings';
@@ -204,6 +205,10 @@ export function App({ coordinator }: AppProps) {
         </div>
 
         <FeedbackLayer events={snapshot.events} />
+        <Snackbar
+          message={snapshot.status === 'ready' ? snapshot.errorMessage : null}
+          trigger={snapshot}
+        />
         <EventLogPanel events={snapshot.events} />
         {enhanceTarget && (
           <EnhanceModal
@@ -228,12 +233,6 @@ export function App({ coordinator }: AppProps) {
           {halted && (
             <div role="alert" className="banner banner-error">
               Storage write failed — mutations halted to protect your last committed save:{' '}
-              {snapshot.errorMessage}
-            </div>
-          )}
-
-          {snapshot.status === 'ready' && snapshot.errorMessage && (
-            <div role="alert" className="banner banner-warn">
               {snapshot.errorMessage}
             </div>
           )}

@@ -1329,6 +1329,50 @@ progress {
   }
 }
 
+/* Snackbar (action warnings) */
+.snackbar {
+  position: fixed;
+  left: 50%;
+  bottom: var(--space-4);
+  transform: translateX(-50%);
+  z-index: 40;
+  max-width: min(460px, calc(100vw - 140px));
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 8px 10px 8px 14px;
+  background: var(--bg-raised);
+  border: 2px solid var(--gold);
+  border-radius: var(--radius-sm);
+  box-shadow: 4px 4px 0 var(--shadow-color);
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 500;
+  animation: snackbar-in 160ms ease-out;
+}
+
+.snackbar-text {
+  line-height: 1.35;
+}
+
+.snackbar-close {
+  min-height: 26px;
+  padding: 0 7px;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+@keyframes snackbar-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
 /* Feedback (U5) */
 .toast-layer {
   position: fixed;
@@ -1475,6 +1519,11 @@ progress {
   .event-log-floating {
     right: var(--space-3);
     bottom: 76px;
+  }
+
+  .snackbar {
+    bottom: 76px;
+    max-width: calc(100vw - 96px);
   }
 
   .hud {
