@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react';
 import { CONTENT } from '../../core/content';
 import type { DomainEvent } from '../../core/types';
 import { reasonText, skillText, targetText } from '../labels';
+import { PixelIcon } from '../pixel/PixelIcon';
 
 interface EventLogPanelProps {
   events: DomainEvent[];
@@ -123,21 +125,66 @@ function isNoise(event: DomainEvent): boolean {
 }
 
 export function EventLogPanel({ events: allEvents }: EventLogPanelProps) {
+  const [open, setOpen] = useState(false);
   const events = allEvents.filter((event) => !isNoise(event));
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open]);
+
   return (
-    <section className="card">
-      <h2>Event Log</h2>
-      {events.length === 0 ? (
-        <p className="meta">No events yet.</p>
-      ) : (
-        <ul className="event-log">
-          {events.map((event, idx) => (
-            <li key={`${event.timestampMs}-${idx}`} data-tone={toneOf(event)}>
-              {formatEvent(event)}
-            </li>
-          ))}
-        </ul>
+    <div className="event-log-floating">
+      {open && (
+        <section
+          id="event-log-popover"
+          className="card event-log-popover"
+          aria-label="Event Log"
+        >
+          <div className="row-between event-log-header">
+            <h2 className="event-log-title">
+              <PixelIcon name="paper" scale={1} /> Event Log
+            </h2>
+            <button
+              type="button"
+              className="btn-sm btn-ghost"
+              aria-label="Close Event Log"
+              onClick={() => setOpen(false)}
+            >
+              Close
+            </button>
+          </div>
+          {events.length === 0 ? (
+            <p className="meta">No events yet.</p>
+          ) : (
+            <ul className="event-log">
+              {events.map((event, idx) => (
+                <li key={`${event.timestampMs}-${idx}`} data-tone={toneOf(event)}>
+                  {formatEvent(event)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       )}
-    </section>
+      <button
+        type="button"
+        className={`event-log-fab${open ? ' btn-primary' : ''}`}
+        aria-label={open ? 'Close Event Log' : 'Open Event Log'}
+        aria-expanded={open}
+        aria-controls="event-log-popover"
+        title="Event Log"
+        onClick={() => setOpen((prev) => !prev)}
+      >
+        <PixelIcon name="paper" scale={2} />
+        {!open && events.length > 0 && (
+          <span className="event-log-badge num">{events.length}</span>
+        )}
+      </button>
+    </div>
   );
 }

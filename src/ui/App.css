@@ -1080,6 +1080,68 @@ progress {
   font-size: 0.9rem;
 }
 
+/* Floating Event Log menu */
+.event-log-floating {
+  position: fixed;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.event-log-fab {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  min-height: 52px;
+  padding: 0;
+  border-radius: var(--radius);
+}
+
+.event-log-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--primary);
+  border: 2px solid var(--bg);
+  color: var(--on-primary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+
+.event-log-popover {
+  width: min(380px, calc(100vw - 32px));
+  max-height: min(420px, 60vh);
+  display: flex;
+  flex-direction: column;
+  border-color: var(--border-strong);
+  box-shadow: 5px 5px 0 var(--shadow-color);
+}
+
+.event-log-header {
+  margin-bottom: var(--space-2);
+}
+
+.event-log-title {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.event-log-popover .event-log {
+  max-height: min(330px, calc(60vh - 76px));
+}
+
 /* Event log */
 .event-log {
   margin: 0;
@@ -1207,7 +1269,7 @@ progress {
 .toast-layer {
   position: fixed;
   right: var(--space-4);
-  bottom: var(--space-4);
+  bottom: 76px;
   z-index: 20;
   display: flex;
   flex-direction: column;
@@ -1342,8 +1404,13 @@ progress {
   .toast-layer {
     right: var(--space-3);
     left: var(--space-3);
-    bottom: 76px;
+    bottom: 136px;
     align-items: stretch;
+  }
+
+  .event-log-floating {
+    right: var(--space-3);
+    bottom: 76px;
   }
 
   .hud {

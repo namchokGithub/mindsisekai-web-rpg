@@ -586,6 +586,24 @@ export const ICONS = {
     '................',
     '................',
   ],
+  paper: [
+    '................',
+    '..kkkkkkkkk.....',
+    '..kwwwwwwwkk....',
+    '..kwwwwwwwkgk...',
+    '..ktttttttkgkk..',
+    '..ktdddddttkkk..',
+    '..kttttttttttk..',
+    '..ktdddddddttk..',
+    '..kttttttttttk..',
+    '..ktdddddttttk..',
+    '..kttttttttttk..',
+    '..ktddddddtttk..',
+    '..kttttttttttk..',
+    '..kggggggggggk..',
+    '..kkkkkkkkkkkk..',
+    '................',
+  ],
 } as const;
 
 export type IconName = keyof typeof ICONS;

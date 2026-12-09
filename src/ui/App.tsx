@@ -165,6 +165,7 @@ export function App({ coordinator }: AppProps) {
         </div>
 
         <FeedbackLayer events={snapshot.events} />
+        <EventLogPanel events={snapshot.events} />
 
         <main className="main-content">
           <OfflineSummaryBanner
@@ -207,7 +208,6 @@ export function App({ coordinator }: AppProps) {
                 }
                 onRespec={() => void coordinator.dispatch({ type: 'RESPEC_SKILL_TREE' })}
               />
-              <EventLogPanel events={snapshot.events} />
             </div>
           ) : activeTab === 'home' ? (
             <div className="layout-grid">
@@ -247,7 +247,6 @@ export function App({ coordinator }: AppProps) {
                   void coordinator.dispatch({ type: 'DISCARD_ITEM', slotIndex, quantity })
                 }
               />
-              <EventLogPanel events={snapshot.events} />
             </div>
           ) : activeTab === 'world' ? (
             <div className="layout-grid">
@@ -286,7 +285,6 @@ export function App({ coordinator }: AppProps) {
                 onResume={() => void coordinator.dispatch({ type: 'RESUME_ENCOUNTER' })}
                 onRetreat={() => void coordinator.dispatch({ type: 'RETREAT' })}
               />
-              <EventLogPanel events={snapshot.events} />
             </div>
           ) : activeTab === 'merchant' ? (
             <div className="layout-grid">
@@ -300,12 +298,10 @@ export function App({ coordinator }: AppProps) {
                   void coordinator.dispatch({ type: 'SELL_ITEM', slotIndex, quantity })
                 }
               />
-              <EventLogPanel events={snapshot.events} />
             </div>
           ) : activeTab === 'journal' ? (
             <div className="layout-grid">
               <JournalPanel state={snapshot.state} />
-              <EventLogPanel events={snapshot.events} />
             </div>
           ) : activeTab === 'rebirth' ? (
             <div className="layout-grid">
@@ -319,7 +315,6 @@ export function App({ coordinator }: AppProps) {
                   })
                 }
               />
-              <EventLogPanel events={snapshot.events} />
             </div>
           ) : activeTab === 'settings' ? (
             <div className="layout-grid">
@@ -334,7 +329,6 @@ export function App({ coordinator }: AppProps) {
                   void coordinator.dispatch({ type: 'SET_OFFLINE_CONSENT', enabled })
                 }
               />
-              <EventLogPanel events={snapshot.events} />
             </div>
           ) : (
             <div className="overview">
@@ -431,7 +425,6 @@ export function App({ coordinator }: AppProps) {
                     void coordinator.dispatch({ type: 'SET_QUEUE_OFFLINE_ALLOWED', allowed })
                   }
                 />
-                <EventLogPanel events={snapshot.events} />
               </div>
             </div>
           )}
