@@ -25,7 +25,16 @@ function toastsFor(event: DomainEvent): Omit<Toast, 'id'>[] {
         text: `+${item.quantity} ${itemText(item.itemId)}`,
       }));
     case 'LEVEL_UP':
-      return [{ tone: 'level', icon: 'star', text: `${skillText(event.track)} Lv ${event.newLevel}!` }];
+      return [
+        {
+          tone: 'level',
+          icon: 'star',
+          text:
+            event.track === 'character'
+              ? `${skillText(event.track)} Lv ${event.newLevel}! +1 skill point (Skills tab)`
+              : `${skillText(event.track)} Lv ${event.newLevel}!`,
+        },
+      ];
     case 'ACHIEVEMENT_UNLOCKED':
       return [
         {

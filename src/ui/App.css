@@ -741,6 +741,20 @@ progress {
   color: var(--text);
 }
 
+.nav-badge {
+  min-width: 20px;
+  padding: 2px 5px;
+  margin-left: auto;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #1a1408;
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+}
+
 .nav-item[aria-current='page'] {
   background: var(--primary-soft);
   border-color: var(--primary);
@@ -1516,6 +1530,7 @@ progress {
   }
 
   .nav-item {
+    position: relative;
     flex-direction: column;
     gap: 2px;
     justify-content: center;
@@ -1523,6 +1538,13 @@ progress {
     font-size: 1.05rem;
     padding: 6px 4px;
     min-height: 44px;
+  }
+
+  .nav-badge {
+    position: absolute;
+    top: 2px;
+    right: 6px;
+    margin-left: 0;
   }
 
   .main-content {

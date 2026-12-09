@@ -2,6 +2,7 @@ import { useState, useSyncExternalStore } from 'react';
 import type { GameCoordinator } from '../app/coordinator';
 import type { NodeId } from '../core/content';
 import type { EnhanceTarget } from '../core/enhancement';
+import { getSkillPoints } from '../core/skill-tree';
 import type { RepeatMode } from '../core/types';
 import './App.css';
 import { CharacterPanel } from './components/CharacterPanel';
@@ -147,6 +148,7 @@ export function App({ coordinator }: AppProps) {
     })();
   };
 
+  const unspentSkillPoints = getSkillPoints(snapshot.state).available;
   const selectTab = (tab: NavTab) => {
     setActiveTab(tab);
     setNavExpanded(false);
@@ -184,6 +186,12 @@ export function App({ coordinator }: AppProps) {
               >
                 <PixelIcon name={NAV_ICON[item.id] ?? 'star'} scale={2} />
                 <span>{item.label}</span>
+                {item.id === 'skills' && unspentSkillPoints > 0 && (
+                  <span className="nav-badge num">
+                    {unspentSkillPoints}
+                    <span className="visually-hidden"> unspent skill points</span>
+                  </span>
+                )}
               </button>
             </li>
           ))}

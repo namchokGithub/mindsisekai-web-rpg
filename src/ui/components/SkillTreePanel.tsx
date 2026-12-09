@@ -74,53 +74,13 @@ export function SkillTreePanel({
       <h2>Class &amp; Skill Tree</h2>
       <div className="subcard">
         <div className="row-between" style={{ marginTop: 0 }}>
-          <strong>Class: {CONTENT.classes[state.character.classId].name}</strong>
-          <span className="meta">Unlocks at character Lv 2</span>
-        </div>
-        <div className="list" style={{ marginTop: 'var(--space-2)' }}>
-          {SELECTABLE_CLASSES.map((classId) => {
-            const def = CONTENT.classes[classId];
-            const isCurrent = state.character.classId === classId;
-            const eligible =
-              !disabled && !busy && state.character.level >= def.minCharacterLevel && !isCurrent;
-            const diff = isCurrent ? [] : classDiff(state, classId);
-            return (
-              <div key={classId} className="row" data-active={isCurrent}>
-                <div>
-                  <div className="row-title">{def.name}</div>
-                  <div className="row-sub">
-                    {isCurrent ? (
-                      <span className="chip chip-active">Current class</span>
-                    ) : diff.length === 0 ? (
-                      <span>No stat change</span>
-                    ) : (
-                      diff.map((d) => (
-                        <span key={d} className={`chip ${d.includes('−') ? 'chip-missing' : 'chip-ok'}`}>
-                          {d}
-                        </span>
-                      ))
-                    )}
-                  </div>
-                </div>
-                <div className="row-actions">
-                  <button type="button" disabled={!eligible} onClick={() => onSelectClass(classId)}>
-                    {isCurrent ? 'Selected' : `Switch to ${def.name}`}
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="subcard">
-        <div className="row-between">
           <strong>
             Skill points{' '}
             <span className="chip chip-gold">{points.available} free</span>{' '}
             <span className="meta num">
               {points.spent} / {points.total} spent
             </span>
+            <span className="meta"> · +1 per character level</span>
           </strong>
           <button
             type="button"
@@ -192,6 +152,46 @@ export function SkillTreePanel({
             </div>
           );
         })}
+        </div>
+      </div>
+      <div className="subcard">
+        <div className="row-between" style={{ marginTop: 0 }}>
+          <strong>Class: {CONTENT.classes[state.character.classId].name}</strong>
+          <span className="meta">Unlocks at character Lv 2</span>
+        </div>
+        <div className="list" style={{ marginTop: 'var(--space-2)' }}>
+          {SELECTABLE_CLASSES.map((classId) => {
+            const def = CONTENT.classes[classId];
+            const isCurrent = state.character.classId === classId;
+            const eligible =
+              !disabled && !busy && state.character.level >= def.minCharacterLevel && !isCurrent;
+            const diff = isCurrent ? [] : classDiff(state, classId);
+            return (
+              <div key={classId} className="row" data-active={isCurrent}>
+                <div>
+                  <div className="row-title">{def.name}</div>
+                  <div className="row-sub">
+                    {isCurrent ? (
+                      <span className="chip chip-active">Current class</span>
+                    ) : diff.length === 0 ? (
+                      <span>No stat change</span>
+                    ) : (
+                      diff.map((d) => (
+                        <span key={d} className={`chip ${d.includes('−') ? 'chip-missing' : 'chip-ok'}`}>
+                          {d}
+                        </span>
+                      ))
+                    )}
+                  </div>
+                </div>
+                <div className="row-actions">
+                  <button type="button" disabled={!eligible} onClick={() => onSelectClass(classId)}>
+                    {isCurrent ? 'Selected' : `Switch to ${def.name}`}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
     </section>
