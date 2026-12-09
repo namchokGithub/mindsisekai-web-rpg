@@ -2,7 +2,8 @@ import { CONTENT, type CombatSkillId, type EnemyId } from '../../core/content';
 import { currentStats } from '../../core/equipment';
 import { explainStartBlock } from '../../core/requirements';
 import type { GameState } from '../../core/types';
-import { reasonText, seconds } from '../labels';
+import { liveSeconds, reasonText } from '../labels';
+import { useSinceCommit } from '../hooks/useSinceCommit';
 import { Bar } from './Bar';
 import { combatSkillIcon, enemyIcon } from '../pixel/icon-map';
 import { PixelIcon } from '../pixel/PixelIcon';
@@ -21,35 +22,38 @@ const ENEMY_IDS: readonly EnemyId[] = ['green_slime', 'cave_beetle'];
 const SKILL_IDS: readonly CombatSkillId[] = ['basic_attack', 'slash', 'guard'];
 
 /** Compares Guard timing with the telegraphed hit so the player knows whether Guard will cover it. */
-function guardAdvice(state: GameState): string {
+function guardAdvice(state: GameState, sinceCommit: number): string {
   const enc = state.encounter;
   if (!enc) return '';
-  const hitIn = enc.enemyAction.remainingMs;
+  const live = (ms: number) => Math.max(0, ms - sinceCommit);
+  const hitIn = live(enc.enemyAction.remainingMs);
+  const guarded = live(enc.guardedRemainingMs);
   const guardCast = CONTENT.combatSkills.guard.durationMs;
   if (enc.guardedRemainingMs > 0) {
-    return enc.guardedRemainingMs >= hitIn
-      ? `Guard is up (${seconds(enc.guardedRemainingMs)}) and will block it.`
-      : `Guard ends ${seconds(hitIn - enc.guardedRemainingMs)} before the hit.`;
+    return guarded >= hitIn
+      ? `Guard is up (${liveSeconds(guarded)}) and will block it.`
+      : `Guard ends ${liveSeconds(hitIn - guarded)} before the hit.`;
   }
   if (enc.playerAction?.skillId === 'guard') {
-    return enc.playerAction.remainingMs <= hitIn
-      ? `Guard goes up in ${seconds(enc.playerAction.remainingMs)} — in time.`
+    const castIn = live(enc.playerAction.remainingMs);
+    return castIn <= hitIn
+      ? `Guard goes up in ${liveSeconds(castIn)} — in time.`
       : 'Guard will go up too late.';
   }
   if (enc.playerAction) {
-    const free = enc.playerAction.remainingMs;
+    const free = live(enc.playerAction.remainingMs);
     return free + guardCast <= hitIn
-      ? `Guard after your current move (${seconds(free)}) still makes it.`
-      : `Your current move ends in ${seconds(free)} — too late to Guard.`;
+      ? `Guard after your current move (${liveSeconds(free)}) still makes it.`
+      : `Your current move ends in ${liveSeconds(free)} — too late to Guard.`;
   }
-  const cd = state.cooldowns.guard;
-  if (cd > 0) {
+  const cd = live(state.cooldowns.guard);
+  if (state.cooldowns.guard > 0) {
     return cd + guardCast <= hitIn
-      ? `Guard ready in ${seconds(cd)} — use it then.`
-      : `Guard is on cooldown (${seconds(cd)}) — it won't be ready in time.`;
+      ? `Guard ready in ${liveSeconds(cd)} — use it then.`
+      : `Guard is on cooldown (${liveSeconds(cd)}) — it won't be ready in time.`;
   }
   return guardCast <= hitIn
-    ? `Use Guard now (takes ${seconds(guardCast)}).`
+    ? `Use Guard now (takes ${liveSeconds(guardCast)}).`
     : 'Too late to Guard.';
 }
 
@@ -64,6 +68,9 @@ export function CombatPanel({
 }: CombatPanelProps) {
   const stats = currentStats(state);
   const enc = state.encounter;
+  // Display-only interpolation between 1s commits; committed state and logs are unchanged.
+  const sinceCommit = useSinceCommit(state, enc?.status === 'running');
+  const live = (ms: number) => Math.max(0, ms - sinceCommit);
 
   return (
     <section className="card">
@@ -136,18 +143,18 @@ export function CombatPanel({
             <div role="alert" className="banner banner-warn">
               <strong>
                 {CONTENT.enemies[enc.enemyId].name} is charging{' '}
-                {enc.enemyAction.skillId.replace(/_/g, ' ')} — hits in {seconds(enc.enemyAction.remainingMs)}
+                {enc.enemyAction.skillId.replace(/_/g, ' ')} — hits in {liveSeconds(live(enc.enemyAction.remainingMs))}
               </strong>
-              <div>{guardAdvice(state)}</div>
+              <div>{guardAdvice(state, sinceCommit)}</div>
             </div>
           )}
           <p className="meta">
             {enc.status === 'paused' ? 'Paused · ' : ''}
-            Enemy acts in {seconds(enc.enemyAction.remainingMs)}
+            Enemy acts in {liveSeconds(live(enc.enemyAction.remainingMs))}
             {enc.playerAction
-              ? ` · Your ${CONTENT.combatSkills[enc.playerAction.skillId]?.name ?? enc.playerAction.skillId} lands in ${seconds(enc.playerAction.remainingMs)}`
+              ? ` · Your ${CONTENT.combatSkills[enc.playerAction.skillId]?.name ?? enc.playerAction.skillId} lands in ${liveSeconds(live(enc.playerAction.remainingMs))}`
               : ''}
-            {enc.guardedRemainingMs > 0 ? ` · Guarded ${seconds(enc.guardedRemainingMs)}` : ''}
+            {enc.guardedRemainingMs > 0 ? ` · Guarded ${liveSeconds(live(enc.guardedRemainingMs))}` : ''}
           </p>
 
           <div className="button-row">
@@ -166,7 +173,7 @@ export function CombatPanel({
                 >
                   <PixelIcon name={combatSkillIcon(skillId) ?? 'iron_sword'} scale={1} />
                   {skillDef.name}
-                  {cd > 0 ? ` (${seconds(cd)})` : ''}
+                  {cd > 0 ? ` (${liveSeconds(live(cd))})` : ''}
                 </button>
               );
             })}

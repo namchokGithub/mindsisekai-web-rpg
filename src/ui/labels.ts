@@ -67,6 +67,19 @@ export function seconds(ms: number): string {
   return remSec === 0 ? `${mins}m` : `${mins}m ${remSec}s`;
 }
 
+/**
+ * Live timer text with tenths under 10s ('2.3s'); falls back to whole seconds above that.
+ * 'elapsed' rounds down (time done so far), 'remaining' rounds up (never shows 0 early).
+ */
+export function liveSeconds(ms: number, mode: 'elapsed' | 'remaining' = 'remaining'): string {
+  const clamped = Math.max(0, ms);
+  const round = mode === 'elapsed' ? Math.floor : Math.ceil;
+  if (clamped < 10_000) {
+    return `${(round(clamped / 100) / 10).toFixed(1)}s`;
+  }
+  return seconds(round(clamped / 1000) * 1000);
+}
+
 /** 'life-3' → 'Life 3' */
 export function lifeText(lifeId: string): string {
   const match = /^life-(\d+)$/.exec(lifeId);

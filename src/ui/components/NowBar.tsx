@@ -1,6 +1,7 @@
 import { CONTENT, RULES, type NodeId } from '../../core/content';
 import type { GameState, RepeatMode } from '../../core/types';
-import { reasonText, seconds, targetText } from '../labels';
+import { liveSeconds, reasonText, targetText } from '../labels';
+import { useSinceCommit } from '../hooks/useSinceCommit';
 import { Bar } from './Bar';
 
 interface NowBarProps {
@@ -30,6 +31,10 @@ export function NowBar({
   onStartGather,
 }: NowBarProps) {
   const { activity, encounter, queue } = state;
+  const activityRunning = activity.status === 'running';
+  const respawning = Object.values(state.nodes).some((n) => n.charges === 0 && n.respawnRemainingMs > 0);
+  // Display-only interpolation between 1s commits; committed state and logs are unchanged.
+  const sinceCommit = useSinceCommit(state, activityRunning || respawning);
   const queued = queue.entries.length;
   const queueChip =
     queued > 0 ? (
@@ -39,7 +44,10 @@ export function NowBar({
     ) : null;
 
   if (activity.status !== 'idle' && activity.kind) {
-    const running = activity.status === 'running';
+    const running = activityRunning;
+    const liveElapsed = running
+      ? Math.min(activity.durationMs, activity.elapsedMs + sinceCommit)
+      : activity.elapsedMs;
     const mode =
       activity.repeat === 'repeat_until_stop' ? `Repeat · cycle ${activity.cycleIndex + 1}` : 'Once';
     return (
@@ -56,13 +64,14 @@ export function NowBar({
           </div>
           <div className="now-progress">
             <Bar
-              value={activity.elapsedMs}
+              value={liveElapsed}
               max={activity.durationMs}
               size="lg"
               label="Activity progress"
+              live={running}
             />
             <span className="num meta">
-              {seconds(activity.elapsedMs)} / {seconds(activity.durationMs)}
+              {liveSeconds(liveElapsed, 'elapsed')} / {liveSeconds(activity.durationMs, 'elapsed')}
             </span>
           </div>
           {!running && activity.lastStopReason && (
@@ -144,7 +153,7 @@ export function NowBar({
           <div className="row-sub">
             {depleted.map((id) => (
               <span key={id} className="chip chip-missing">
-                {CONTENT.nodes[id].name} back in {seconds(state.nodes[id].respawnRemainingMs)}
+                {CONTENT.nodes[id].name} back in {liveSeconds(state.nodes[id].respawnRemainingMs - sinceCommit)}
               </span>
             ))}
           </div>

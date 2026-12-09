@@ -1,7 +1,8 @@
 import { CONTENT, type NodeId } from '../../core/content';
 import { explainStartBlock } from '../../core/requirements';
 import type { GameState, RepeatMode } from '../../core/types';
-import { reasonText, seconds, skillText } from '../labels';
+import { liveSeconds, reasonText, skillText } from '../labels';
+import { useSinceCommit } from '../hooks/useSinceCommit';
 import { nodeIcon } from '../pixel/icon-map';
 import { PixelIcon } from '../pixel/PixelIcon';
 
@@ -21,6 +22,9 @@ const START_LABEL: Record<string, string> = {
 
 export function GatheringPanel({ state, disabled = false, onStart }: GatheringPanelProps) {
   const { activity } = state;
+  const respawning = NODE_IDS.some((id) => state.nodes[id].charges === 0 && state.nodes[id].respawnRemainingMs > 0);
+  // Display-only interpolation between 1s commits; committed state and logs are unchanged.
+  const sinceCommit = useSinceCommit(state, respawning);
 
   return (
     <section className="card">
@@ -55,7 +59,7 @@ export function GatheringPanel({ state, disabled = false, onStart }: GatheringPa
                     {node.charges} / {def.maxCharges}
                   </span>
                   {node.charges === 0 && (
-                    <span>Respawns in {seconds(node.respawnRemainingMs)}</span>
+                    <span>Respawns in {liveSeconds(node.respawnRemainingMs - sinceCommit)}</span>
                   )}
                   {isActive && <span className="chip chip-active">Active</span>}
                 </div>
