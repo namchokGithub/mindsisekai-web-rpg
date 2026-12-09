@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { RULES } from '../../core/content';
 import { currentStats } from '../../core/equipment';
 import { CHARACTER_THRESHOLDS, getLevelThreshold } from '../../core/progression';
 import type { GameState } from '../../core/types';
@@ -7,15 +8,19 @@ import { PixelIcon } from '../pixel/PixelIcon';
 
 interface HudBarProps {
   state: GameState;
+  bagOpen?: boolean;
+  onToggleBag?: () => void;
 }
 
 /** Always-visible character summary. Numbers are formatted differently from the Character
  *  panel on purpose, so each text appears once on the page. */
-export function HudBar({ state }: HudBarProps) {
+export function HudBar({ state, bagOpen = false, onToggleBag }: HudBarProps) {
   const stats = currentStats(state);
   const { level, exp } = state.character;
   const nextLevelExp = getLevelThreshold(level, CHARACTER_THRESHOLDS);
   const lifeNumber = state.rebirth.lifeId.replace(/^life-/, '');
+  const bagUsed = state.inventory.slots.filter((s) => s !== null).length;
+  const bagFull = bagUsed >= RULES.inventorySlotCount;
 
   // Brief glow when the character level goes up (not on first render).
   const prevLevel = useRef(level);
@@ -55,6 +60,22 @@ export function HudBar({ state }: HudBarProps) {
       </span>
       <span className="hud-spacer" />
       <span className="hud-stat">
+        {onToggleBag && (
+          <button
+            type="button"
+            className={`btn-sm hud-bag-btn${bagOpen ? ' btn-primary' : bagFull ? ' hud-bag-full' : ''}`}
+            aria-expanded={bagOpen}
+            aria-controls="global-bag-drawer"
+            title="Open Bag (B)"
+            onClick={onToggleBag}
+          >
+            <PixelIcon name="backpack" scale={1} />
+            <span>Bag</span>
+            <span className="num">
+              {bagUsed}/{RULES.inventorySlotCount}
+            </span>
+          </button>
+        )}
         <span className="chip">Life {lifeNumber}</span>
         <span className={`chip${state.offlineConsent ? ' chip-active' : ''}`}>
           Offline {state.offlineConsent ? 'on' : 'off'}

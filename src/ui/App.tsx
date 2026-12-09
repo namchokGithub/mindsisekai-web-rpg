@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { GameCoordinator } from '../app/coordinator';
 import type { NodeId } from '../core/content';
 import type { EnhanceTarget } from '../core/enhancement';
@@ -55,6 +55,27 @@ export function App({ coordinator }: AppProps) {
   const [navExpanded, setNavExpanded] = useState(false);
   const [enhanceTarget, setEnhanceTarget] = useState<EnhanceTarget | null>(null);
   const [transferPreset, setTransferPreset] = useState<TransferPreset>('max');
+  const [bagOpen, setBagOpen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && bagOpen && !enhanceTarget) {
+        setBagOpen(false);
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return;
+      }
+      if ((e.key === 'b' || e.key === 'B') && !enhanceTarget) {
+        setBagOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [bagOpen, enhanceTarget]);
   const snapshot = useSyncExternalStore(
     (listener) => coordinator.subscribe(listener),
     () => coordinator.getSnapshot()
@@ -210,7 +231,11 @@ export function App({ coordinator }: AppProps) {
 
       <div className="main-col">
         <div className="top-stack">
-          <HudBar state={snapshot.state} />
+          <HudBar
+            state={snapshot.state}
+            bagOpen={bagOpen}
+            onToggleBag={() => setBagOpen((prev) => !prev)}
+          />
           <NowBar state={snapshot.state} disabled={halted} {...activityControls} />
         </div>
 
@@ -220,6 +245,56 @@ export function App({ coordinator }: AppProps) {
           trigger={snapshot}
         />
         <EventLogPanel events={snapshot.events} />
+        {bagOpen && (
+          <div
+            className="drawer-backdrop"
+            role="presentation"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setBagOpen(false);
+            }}
+          >
+            <aside
+              id="global-bag-drawer"
+              className="drawer-panel"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Bag"
+            >
+              <div className="drawer-top">
+                <span className="drawer-title">
+                  <PixelIcon name="backpack" scale={2} />
+                  <span>Quick Bag</span>
+                  <span className="meta">(B)</span>
+                </span>
+                <button
+                  type="button"
+                  className="btn-sm btn-ghost"
+                  aria-label="Close Bag"
+                  onClick={() => setBagOpen(false)}
+                >
+                  Close
+                </button>
+              </div>
+              <InventoryPanel
+                inventory={snapshot.state.inventory}
+                disabled={halted}
+                canEquip={canEquip}
+                canUseConsumable={snapshot.state.encounter === null}
+                transferPreset={transferPreset}
+                onChangeTransferPreset={setTransferPreset}
+                onEquip={(slotIndex) => void coordinator.dispatch({ type: 'EQUIP_ITEM', slotIndex })}
+                onUseItem={(slotIndex) => void coordinator.dispatch({ type: 'USE_ITEM', slotIndex })}
+                onDeposit={(bagSlotIndex, quantity) =>
+                  void coordinator.dispatch({ type: 'DEPOSIT_TO_STORAGE', bagSlotIndex, quantity })
+                }
+                onEnhanceBag={(slotIndex) => setEnhanceTarget({ location: 'bag', slotIndex })}
+                onDiscard={(slotIndex, quantity) =>
+                  void coordinator.dispatch({ type: 'DISCARD_ITEM', slotIndex, quantity })
+                }
+              />
+            </aside>
+          </div>
+        )}
         {enhanceTarget && (
           <EnhanceModal
             state={snapshot.state}

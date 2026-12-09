@@ -604,6 +604,24 @@ export const ICONS = {
     '..kkkkkkkkkkkk..',
     '................',
   ],
+  backpack: [
+    '................',
+    '.....kkkkkk.....',
+    '....kBbbbbBk....',
+    '...kBbbbbbbBk...',
+    '..kBbbbbbbbbBk..',
+    '..kbbllllllbbk..',
+    '..kbbllllllbbk..',
+    '..kbbbbkkbbbbk..',
+    '..kbbbkyykbbbk..',
+    '..kbbbbkkbbbbk..',
+    '..kBbbbbbbbbBk..',
+    '..kBBbbbbbbBBk..',
+    '..kBbbbbbbbbBk..',
+    '...kBBBBBBBBk...',
+    '....kkkkkkkk....',
+    '................',
+  ],
 } as const;
 
 export type IconName = keyof typeof ICONS;
