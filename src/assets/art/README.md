@@ -1,13 +1,24 @@
 # Art assets
 
-Drop PNG files here; the UI picks them up by file name (Vite `import.meta.glob`), no code change needed.
+Drop PNG or WebP files here; the UI picks them up by file name (Vite `import.meta.glob`), no code change needed.
 Missing files fall back to the built-in 16×16 pixel icons or a plain themed panel.
 
 | Folder | Native size | File name = | Example |
 | --- | --- | --- | --- |
-| `backgrounds/` | 320×180 | scene id | `mine.png`, `forest.png`, `iron_cavern.png` |
+| `backgrounds/` | 1280×720 WebP (or 320×180 pixel PNG) | scene id | `mine.webp`, `forest.webp`, `iron_cavern.webp` |
 | `actors/` | 64×64 | origin or enemy id | `human.png`, `green_slime.png` |
 | `cards/` | 32×32 | node, recipe, area or dungeon id | `starter_oak_tree.png`, `smelt_iron_ingot.png` |
 | `icons/` | 16×16 | item id (optional override) | `iron_ore.png` |
 
-Draw at native size (do not pre-scale). Larger, non-pixel images also work: anything more than 2× the display size is scaled smoothly instead of pixelated (e.g. a 1672×941 background). Keep the same aspect ratio (backgrounds 16:9, actors and cards square). Full list and composition rules: `docs/superpowers/specs/2026-12-09-ui-v2-design.md` §2.0 and §4.
+Two kinds of art work:
+
+- **True pixel art** at the native size above (do not pre-scale): scaled up with crisp edges.
+- **High-resolution art**: anything more than 2× its display size is scaled smoothly. Keep it about 2× the display size and save as WebP so the game stays light: backgrounds 1280×720, actors 256×256, cards 192×192.
+
+Keep the aspect ratio: backgrounds 16:9, actors and cards square. If a file exists in both formats, keep only one.
+
+Originals stay in `art-source/` (outside the game bundle). Convert a background with:
+
+```
+cwebp -q 85 -resize 1280 720 art-source/backgrounds/<id>.png -o src/assets/art/backgrounds/<id>.webp
+``` Full list and composition rules: `docs/superpowers/specs/2026-12-09-ui-v2-design.md` §2.0 and §4.

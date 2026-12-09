@@ -96,7 +96,7 @@ const PAGE_SCENE: Partial<Record<PageId, string>> = {
   merchant: 'shop',
 };
 
-/** Background scene id for a page (file `src/assets/art/backgrounds/<scene>.png`). */
+/** Background scene id for a page (file `src/assets/art/backgrounds/<scene>.webp|png`). */
 export function sceneFor(page: PageId, state: GameState): string {
   if (page === 'combat' || page === 'world') {
     if (state.dungeon) return 'ruins_dungeon';

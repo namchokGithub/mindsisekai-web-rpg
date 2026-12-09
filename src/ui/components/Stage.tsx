@@ -16,7 +16,7 @@ import { Bar } from './Bar';
 interface StageProps {
   state: GameState;
   page: PageId;
-  /** Background scene id (`src/assets/art/backgrounds/<scene>.png`). */
+  /** Background scene id (`src/assets/art/backgrounds/<scene>.webp|png`). */
   scene: string;
 }
 
