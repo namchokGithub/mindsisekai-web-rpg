@@ -12,7 +12,6 @@ interface CombatPanelProps {
   disabled?: boolean;
   onStartEncounter: (enemyId: EnemyId) => void;
   onUseSkill: (skillId: CombatSkillId) => void;
-  onToggleAutoCombat: (enabled: boolean) => void;
   onPause: () => void;
   onResume: () => void;
   onRetreat: () => void;
@@ -59,7 +58,6 @@ export function CombatPanel({
   disabled = false,
   onStartEncounter,
   onUseSkill,
-  onToggleAutoCombat,
   onPause,
   onResume,
   onRetreat,
@@ -71,19 +69,8 @@ export function CombatPanel({
     <section className="card">
       <div className="card-head">
         <h2>Combat</h2>
-        <label className="meta">
-          <input
-            type="checkbox"
-            checked={state.autoCombat.enabled}
-            disabled={disabled}
-            onChange={(e) => onToggleAutoCombat(e.target.checked)}
-          />{' '}
-          Auto Combat (Online)
-        </label>
+        <span className="chip chip-active">Auto Combat</span>
       </div>
-      {state.autoCombat.lastStopReason && (
-        <p className="meta">Auto combat stopped: {reasonText(state.autoCombat.lastStopReason)}</p>
-      )}
       {!enc ? (
         <div className="list">
           {ENEMY_IDS.map((enemyId) => {

@@ -105,6 +105,42 @@ export function App({ coordinator }: AppProps) {
   const halted = snapshot.status === 'storage_error';
   const canEquip = snapshot.state.activity.status === 'idle' && snapshot.state.encounter === null;
 
+  // Beta: keep Auto Combat always enabled without auto-disabling on low HP or pending loot.
+  const ensureBetaAutoCombat = async () => {
+    const cur = coordinator.getSnapshot().state;
+    if (
+      !cur ||
+      (cur.autoCombat.enabled &&
+        cur.autoCombat.stopRules.minHpRatio === 0 &&
+        !cur.autoCombat.stopRules.stopOnPendingLoot)
+    ) {
+      return;
+    }
+    await coordinator.dispatch({
+      type: 'SET_AUTO_COMBAT',
+      enabled: true,
+      stopRules: { minHpRatio: 0, stopOnPendingLoot: false },
+    });
+  };
+
+  const startEncounterWithAuto = (enemyId: Parameters<typeof coordinator.dispatch>[0] extends never ? never : 'green_slime' | 'cave_beetle' | 'ancient_guardian') => {
+    void (async () => {
+      await ensureBetaAutoCombat();
+      await coordinator.dispatch({
+        type: 'START_ENCOUNTER',
+        enemyId,
+        encounterId: coordinator.nextActionId('enc'),
+      });
+    })();
+  };
+
+  const resumeEncounterWithAuto = () => {
+    void (async () => {
+      await ensureBetaAutoCombat();
+      await coordinator.dispatch({ type: 'RESUME_ENCOUNTER' });
+    })();
+  };
+
   const selectTab = (tab: NavTab) => {
     setActiveTab(tab);
     setNavExpanded(false);
@@ -261,34 +297,33 @@ export function App({ coordinator }: AppProps) {
                 disabled={halted}
                 onSelectArea={(areaId) => void coordinator.dispatch({ type: 'SELECT_AREA', areaId })}
                 onStartDungeon={(dungeonId) =>
-                  void coordinator.dispatch({
-                    type: 'START_DUNGEON',
-                    dungeonId,
-                    runId: coordinator.nextActionId('dungeon'),
-                  })
+                  void (async () => {
+                    await ensureBetaAutoCombat();
+                    await coordinator.dispatch({
+                      type: 'START_DUNGEON',
+                      dungeonId,
+                      runId: coordinator.nextActionId('dungeon'),
+                    });
+                  })()
                 }
-                onContinueDungeon={() => void coordinator.dispatch({ type: 'CONTINUE_DUNGEON' })}
+                onContinueDungeon={() =>
+                  void (async () => {
+                    await ensureBetaAutoCombat();
+                    await coordinator.dispatch({ type: 'CONTINUE_DUNGEON' });
+                  })()
+                }
                 onAbandonDungeon={() => void coordinator.dispatch({ type: 'ABANDON_DUNGEON' })}
                 onClaimQuest={(questId) => void coordinator.dispatch({ type: 'CLAIM_QUEST', questId })}
               />
               <CombatPanel
                 state={snapshot.state}
                 disabled={halted}
-                onStartEncounter={(enemyId) =>
-                  void coordinator.dispatch({
-                    type: 'START_ENCOUNTER',
-                    enemyId,
-                    encounterId: coordinator.nextActionId('enc'),
-                  })
-                }
+                onStartEncounter={startEncounterWithAuto}
                 onUseSkill={(skillId) =>
                   void coordinator.dispatch({ type: 'USE_COMBAT_SKILL', skillId })
                 }
-                onToggleAutoCombat={(enabled) =>
-                  void coordinator.dispatch({ type: 'SET_AUTO_COMBAT', enabled })
-                }
                 onPause={() => void coordinator.dispatch({ type: 'PAUSE_ENCOUNTER', reason: 'user' })}
-                onResume={() => void coordinator.dispatch({ type: 'RESUME_ENCOUNTER' })}
+                onResume={resumeEncounterWithAuto}
                 onRetreat={() => void coordinator.dispatch({ type: 'RETREAT' })}
               />
             </div>
@@ -366,21 +401,12 @@ export function App({ coordinator }: AppProps) {
                 <CombatPanel
                   state={snapshot.state}
                   disabled={halted}
-                  onStartEncounter={(enemyId) =>
-                    void coordinator.dispatch({
-                      type: 'START_ENCOUNTER',
-                      enemyId,
-                      encounterId: coordinator.nextActionId('enc'),
-                    })
-                  }
+                  onStartEncounter={startEncounterWithAuto}
                   onUseSkill={(skillId) =>
                     void coordinator.dispatch({ type: 'USE_COMBAT_SKILL', skillId })
                   }
-                  onToggleAutoCombat={(enabled) =>
-                    void coordinator.dispatch({ type: 'SET_AUTO_COMBAT', enabled })
-                  }
                   onPause={() => void coordinator.dispatch({ type: 'PAUSE_ENCOUNTER', reason: 'user' })}
-                  onResume={() => void coordinator.dispatch({ type: 'RESUME_ENCOUNTER' })}
+                  onResume={resumeEncounterWithAuto}
                   onRetreat={() => void coordinator.dispatch({ type: 'RETREAT' })}
                 />
               </div>
