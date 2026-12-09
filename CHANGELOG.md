@@ -6,27 +6,46 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [0.1.0-beta.2+20261209] — 2026-12-09
+
+Playtest fixes from save `r1228` and event log `23cf7873`, plus inventory/home quality-of-life. Save schema stays **v7**: beta.1 saves load as-is.
+
 ### Added
 
 - **Bag upgrades** (Home tab): 8 → 12 → 16 → 20 slots for gold plus bag materials (40g + 5 Oak Wood; 120g + 3 Iron Ingot + 3 Slime Gel; 300g + 6 Iron Ingot + 5 Slime Gel). Bag size is kept through Rebirth (contents are still emptied). Bag size is read from the save's slot count, so no schema bump.
 - Skills tab button shows a badge with unspent skill points; the character level-up toast says "+1 skill point"; the Skill points row now sits at the top of the Skill Tree card.
+- Rebirth shows a "Rebirth complete" toast and a summary banner (new life, origin, legacy bonus, kept bag size, reset gold).
+- Drag and drop items between the Bag and Home Storage, with split presets (1 / 3 / 5 / 10 / Max).
+- Sort the Bag and Home Storage by name, amount or type.
+- Merchant: sell a custom quantity or the whole stack.
+- Enhancement asks for confirmation in a dialog that shows the material cost and the bonus per level.
+
+### Changed
+
+- **Home Storage has no slot limit** (was 8 slots).
+- **Beta: Auto Combat is always on** when starting or resuming a fight or dungeon, with no low-HP or pending-loot stop. The low-HP pause below stays in the core but does not trigger while this beta setting is forced.
+- The simulation keeps running when you switch browser tabs; it only pauses on page close/navigation.
+- Event Log is a floating menu (paper icon) instead of an inline panel; it hides "Queued …" combat-action notes (resolved hits are still logged).
+- Warnings show as a snackbar with readable messages instead of an inline banner.
+- Combat card compares Guard timing with a telegraphed hit ("Guard is up and will block it", "Guard ends 1.0s before the hit", "on cooldown — won't be ready in time") and explains a low-HP auto pause.
+- Idle Now bar shows respawn timers for depleted resource nodes and offers "Gather at …" for nodes that still have charges.
+- Skills tab shows each class's stat changes versus the current build before switching.
+- Durations show whole seconds, with decimals only under one second. Checkboxes, scrollbars, file inputs and other form controls match the game theme.
 
 ### Fixed
 
-- Waking a laptop from sleep no longer credits the whole gap (up to 8h) as foreground play. A foreground tick now catches up at most 2 minutes (`RULES.foregroundCatchUpMaxMs`, enough for hidden-tab timer throttling). Longer gaps go through offline reconciliation and its summary when Offline is on; otherwise running work is paused and the gap earns nothing.
-- Planting a seed or queueing an activity while something is running no longer drops up to 1s of that activity's progress.
 - Rebirth eligibility now needs character Lv 5 **or a boss clear in the current life**. Before, a boss clear from any earlier life kept every new Lv 1 life eligible, so legacy could be farmed in seconds.
 - Past-life history `bossCleared` now reflects that life only (stored as optional `rebirth.bossClearedThisLife`; missing in older v7 saves means `false`, no schema bump).
 - The legacy **Wanderer** origin is no longer offered or accepted on Rebirth. Lives already on Wanderer default to the first selectable origin at their next Rebirth.
 - Auto Combat now Guards against a telegraphed boss skill when Guard can land in time (before, it kept attacking into `quake_slam`).
 - When Auto Combat stops for low HP, the fight is paused instead of continuing without player input.
+- A queued gather that was blocked by a depleted node starts again by itself once the node respawns.
+- Waking a laptop from sleep no longer credits the whole gap (up to 8h) as foreground play. A foreground tick now catches up at most 2 minutes (`RULES.foregroundCatchUpMaxMs`, enough for hidden-tab timer throttling). Longer gaps go through offline reconciliation and its summary when Offline is on; otherwise running work is paused and the gap earns nothing.
+- Planting a seed or queueing an activity while something is running no longer drops up to 1s of that activity's progress.
 
-### Changed
+### Developer
 
-- Combat card compares Guard timing with a telegraphed hit ("Guard is up and will block it", "Guard ends 1.0s before the hit", "on cooldown — won't be ready in time") and explains a low-HP auto pause.
-- Idle Now bar shows respawn timers for depleted resource nodes and offers "Gather at …" for nodes that still have charges.
-- Skills tab shows each class's stat changes versus the current build before switching.
-- Event Log hides "Queued …" combat-action notes; the resolved hits are still logged.
+- Testing policy in `AGENTS.md`: automated tests cover core rules and complex/safety-critical flows only; low-value change-detector and UI-wiring tests removed.
 
 ## [0.1.0-beta.1+20261209] — 2026-12-09
 
