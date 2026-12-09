@@ -2,7 +2,7 @@ import { CONTENT, type CombatSkillId, type DungeonId, type EnemyId } from '../..
 import { currentStats } from '../../core/equipment';
 import { explainStartBlock } from '../../core/requirements';
 import type { GameState } from '../../core/types';
-import { artUrl } from '../art/art';
+import { artUrl, playerArtId } from '../art/art';
 import { ArtImage } from '../art/ArtImage';
 import { itemText, liveSeconds, reasonText } from '../labels';
 import { useSinceCommit } from '../hooks/useSinceCommit';
@@ -268,7 +268,12 @@ function FightView({ state, disabled = false, onUseSkill, onPause, onResume, onR
 
       <div className="fight-cards">
         <div className="fight-card">
-          <ArtImage kind="actors" id={state.character.originId} fallbackIcon="heart" size={64} />
+          <ArtImage
+            kind="actors"
+            id={playerArtId(state.character.originId, state.character.classId)}
+            fallbackIcon="heart"
+            size={64}
+          />
           <div className="fight-card-main">
             <div className="row-title">{state.character.name}</div>
             <Bar value={state.character.currentHp} max={stats.maxHp} tone="hp" label="Your health" />

@@ -3,7 +3,7 @@ import { isWaitingForRespawn } from '../../core/activity';
 import { CONTENT, type NodeId, type RecipeId } from '../../core/content';
 import { currentStats } from '../../core/equipment';
 import type { GameState } from '../../core/types';
-import { artUrl, isHiResFor } from '../art/art';
+import { artUrl, isHiResFor, playerArtId } from '../art/art';
 import { ArtImage } from '../art/ArtImage';
 import { useSinceCommit } from '../hooks/useSinceCommit';
 import { liveSeconds, targetText } from '../labels';
@@ -76,6 +76,7 @@ export function Stage({ state, page, scene }: StageProps) {
   const smoothBg = useSmoothBackground(bg);
   const originId = state.character.originId;
   const originName = CONTENT.origins[originId]?.name ?? originId;
+  const playerArt = playerArtId(originId, state.character.classId);
 
   let target: Target | null = null;
   let overlay: ReactNode = null;
@@ -154,8 +155,8 @@ export function Stage({ state, page, scene }: StageProps) {
       aria-label="Stage"
     >
       <div className="stage-actor stage-actor-player">
-        {artUrl('actors', originId) ? (
-          <ArtImage kind="actors" id={originId} fallbackIcon="star" size={64} className="stage-actor-img" />
+        {playerArt ? (
+          <ArtImage kind="actors" id={playerArt} fallbackIcon="star" size={64} className="stage-actor-img" />
         ) : (
           <div className="stage-placeholder">
             <PixelIcon name="star" scale={3} />

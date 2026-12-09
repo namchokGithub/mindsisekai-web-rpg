@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { RULES } from '../../core/content';
 import { currentStats } from '../../core/equipment';
 import { CHARACTER_THRESHOLDS, getLevelThreshold } from '../../core/progression';
 import type { GameState } from '../../core/types';
@@ -20,7 +19,8 @@ export function HudBar({ state, bagOpen = false, onToggleBag }: HudBarProps) {
   const nextLevelExp = getLevelThreshold(level, CHARACTER_THRESHOLDS);
   const lifeNumber = state.rebirth.lifeId.replace(/^life-/, '');
   const bagUsed = state.inventory.slots.filter((s) => s !== null).length;
-  const bagFull = bagUsed >= RULES.inventorySlotCount;
+  const bagSlots = state.inventory.slots.length; // grows with bag upgrades
+  const bagFull = bagUsed >= bagSlots;
 
   // Brief glow when the character level goes up (not on first render).
   const prevLevel = useRef(level);
@@ -72,7 +72,7 @@ export function HudBar({ state, bagOpen = false, onToggleBag }: HudBarProps) {
             <PixelIcon name="backpack" scale={1} />
             <span>Bag</span>
             <span className="num">
-              {bagUsed}/{RULES.inventorySlotCount}
+              {bagUsed}/{bagSlots}
             </span>
           </button>
         )}

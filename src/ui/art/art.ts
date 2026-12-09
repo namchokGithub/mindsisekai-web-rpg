@@ -25,3 +25,16 @@ export function artUrl(kind: ArtKind, id: string | null | undefined): string | n
 export function isHiResFor(naturalWidth: number, displayWidth: number): boolean {
   return naturalWidth > displayWidth * 2;
 }
+
+/**
+ * Player actor art for an origin and class. Most specific file wins:
+ * `<origin>_<class>`, `hero_<class>`, `<origin>`, then the shared `hero`
+ * (`unclassified` uses the plain outfit, so it skips the class steps).
+ */
+export function playerArtId(originId: string, classId: string): string | null {
+  const ids =
+    classId === 'unclassified'
+      ? [originId, 'hero']
+      : [`${originId}_${classId}`, `hero_${classId}`, originId, 'hero'];
+  return ids.find((id) => artUrl('actors', id) !== null) ?? null;
+}

@@ -6,9 +6,11 @@ Missing files fall back to the built-in 16×16 pixel icons or a plain themed pan
 | Folder | Native size | File name = | Example |
 | --- | --- | --- | --- |
 | `backgrounds/` | 1280×720 WebP (or 320×180 pixel PNG) | scene id | `mine.webp`, `forest.webp`, `iron_cavern.webp` |
-| `actors/` | 64×64 | origin or enemy id | `human.png`, `green_slime.png` |
+| `actors/` | 64×64 | enemy id, or player art (below) | `green_slime.webp`, `hero_warrior.webp` |
 | `cards/` | 32×32 | node, recipe, area or dungeon id | `starter_oak_tree.png`, `smelt_iron_ingot.png` |
 | `icons/` | 16×16 | item id (optional override) | `iron_ore.png` |
+
+**Player art** changes with the class. The UI uses the first file that exists: `<origin>_<class>`, `hero_<class>`, `<origin>`, then `hero` (Unclassified skips the class steps). So `hero.webp` plus `hero_warrior`, `hero_artisan` and `hero_gatherer` cover every origin; add e.g. `dwarf_warrior.webp` later to give one origin its own look.
 
 Two kinds of art work:
 

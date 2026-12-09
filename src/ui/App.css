@@ -2127,6 +2127,13 @@ progress {
    Responsive
    ========================================================================== */
 
+/* The right dock already shows the Bag on wide screens; the HUD button is only for the drawer. */
+@media (min-width: 1280px) {
+  .hud-bag-btn {
+    display: none;
+  }
+}
+
 @media (max-width: 1279px) {
   .game-shell,
   .game-shell[data-dock='collapsed'] {

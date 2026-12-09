@@ -43,6 +43,8 @@ interface SkillTreePanelProps {
   onSelectClass: (classId: ClassId) => void;
   onAllocateNode: (nodeId: SkillTreeNodeId) => void;
   onRespec: () => void;
+  /** Stops the running activity so the class and talents can change. */
+  onStopActivity: () => void;
 }
 
 const SELECTABLE_CLASSES: readonly ClassId[] = ['warrior', 'artisan', 'gatherer'];
@@ -63,6 +65,7 @@ export function SkillTreePanel({
   onSelectClass,
   onAllocateNode,
   onRespec,
+  onStopActivity,
 }: SkillTreePanelProps) {
   const [showRespecPreview, setShowRespecPreview] = useState(false);
   const points = getSkillPoints(state);
@@ -72,6 +75,20 @@ export function SkillTreePanel({
   return (
     <section className="card">
       <h2>Class &amp; Skill Tree</h2>
+      {busy && (
+        <div className="banner banner-warn" role="status">
+          {state.encounter !== null
+            ? 'Finish or retreat from the fight to change your class or spend skill points.'
+            : 'Stop your current activity to change your class or spend skill points.'}
+          {state.encounter === null && (
+            <div className="button-row">
+              <button type="button" className="btn-danger" disabled={disabled} onClick={onStopActivity}>
+                Stop activity
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       <div className="subcard">
         <div className="row-between" style={{ marginTop: 0 }}>
           <strong>
@@ -157,7 +174,9 @@ export function SkillTreePanel({
       <div className="subcard">
         <div className="row-between" style={{ marginTop: 0 }}>
           <strong>Class: {CONTENT.classes[state.character.classId].name}</strong>
-          <span className="meta">Unlocks at character Lv 2</span>
+          {state.character.level < CONTENT.classes.warrior.minCharacterLevel && (
+            <span className="meta">Unlocks at character Lv {CONTENT.classes.warrior.minCharacterLevel}</span>
+          )}
         </div>
         <div className="list" style={{ marginTop: 'var(--space-2)' }}>
           {SELECTABLE_CLASSES.map((classId) => {

@@ -387,6 +387,7 @@ export function App({ coordinator }: AppProps) {
               onSelectClass={(classId) => void coordinator.dispatch({ type: 'SELECT_CLASS', classId })}
               onAllocateNode={(nodeId) => void coordinator.dispatch({ type: 'ALLOCATE_SKILL_NODE', nodeId })}
               onRespec={() => void coordinator.dispatch({ type: 'RESPEC_SKILL_TREE' })}
+              onStopActivity={() => void coordinator.dispatch({ type: 'STOP_ACTIVITY' })}
             />
           </div>
         );
