@@ -1092,6 +1092,14 @@ progress {
   padding: 2px 8px;
 }
 
+.sort-select {
+  min-height: 30px;
+  padding: 3px 30px 3px 8px;
+  font-size: 0.82rem;
+  background-position: right 9px center;
+  background-size: 10px 5px;
+}
+
 .drop-hint {
   margin: var(--space-2) 0;
   padding: 6px 10px;

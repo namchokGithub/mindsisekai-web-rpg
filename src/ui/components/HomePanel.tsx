@@ -8,9 +8,11 @@ import {
   canAcceptDrag,
   readDroppedSlotIndex,
   resolveTransferQty,
+  sortIndexedSlots,
   startSlotDrag,
   STORAGE_DRAG_MIME,
   TRANSFER_PRESETS,
+  type InventorySortKey,
   type TransferPreset,
 } from '../drag';
 import { seconds } from '../labels';
@@ -49,6 +51,7 @@ export function HomePanel({
 }: HomePanelProps) {
   const [draggingSlot, setDraggingSlot] = useState<number | null>(null);
   const [dropActive, setDropActive] = useState(false);
+  const [sortBy, setSortBy] = useState<InventorySortKey>('slot');
   const busy = state.activity.status !== 'idle' || state.encounter !== null;
   const seeds = countItem(state.inventory, 'wheat_seed');
   const ingots = countItem(state.inventory, 'iron_ingot');
@@ -159,6 +162,17 @@ export function HomePanel({
               {preset === 'max' ? 'Max' : preset}
             </button>
           ))}
+          <select
+            className="sort-select"
+            aria-label="Sort Home Storage"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as InventorySortKey)}
+          >
+            <option value="slot">Sort: Default</option>
+            <option value="name">Sort: Name</option>
+            <option value="amount">Sort: Amount</option>
+            <option value="type">Sort: Type</option>
+          </select>
         </div>
       </div>
       <p className="meta" style={{ margin: '6px 0 0' }}>
@@ -196,7 +210,7 @@ export function HomePanel({
           </div>
         )}
         <div className="inventory-grid" style={{ marginTop: 'var(--space-2)' }}>
-          {state.home.storage.slots.map((slot, idx) => {
+          {sortIndexedSlots(state.home.storage.slots, sortBy).map(({ slot, index: idx }) => {
             const canDrag = !disabled && slot !== null;
             const moveQty = resolveTransferQty(slot, transferPreset);
             return (

@@ -6,9 +6,11 @@ import {
   canAcceptDrag,
   readDroppedSlotIndex,
   resolveTransferQty,
+  sortIndexedSlots,
   startSlotDrag,
   STORAGE_DRAG_MIME,
   TRANSFER_PRESETS,
+  type InventorySortKey,
   type TransferPreset,
 } from '../drag';
 import { itemIcon } from '../pixel/icon-map';
@@ -47,6 +49,7 @@ export function InventoryPanel({
   const [discardQty, setDiscardQty] = useState<number>(1);
   const [draggingSlot, setDraggingSlot] = useState<number | null>(null);
   const [dropActive, setDropActive] = useState(false);
+  const [sortBy, setSortBy] = useState<InventorySortKey>('slot');
 
   const used = inventory.slots.filter((slot) => slot !== null).length;
 
@@ -77,9 +80,22 @@ export function InventoryPanel({
     >
       <div className="card-head">
         <h2>Bag</h2>
-        <span className="num meta">
-          {used}/{RULES.inventorySlotCount} slots
-        </span>
+        <div className="split-presets">
+          <span className="num meta">
+            {used}/{RULES.inventorySlotCount} slots
+          </span>
+          <select
+            className="sort-select"
+            aria-label="Sort Bag"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as InventorySortKey)}
+          >
+            <option value="slot">Sort: Default</option>
+            <option value="name">Sort: Name</option>
+            <option value="amount">Sort: Amount</option>
+            <option value="type">Sort: Type</option>
+          </select>
+        </div>
       </div>
       {onDeposit && onChangeTransferPreset && (
         <div
@@ -109,7 +125,7 @@ export function InventoryPanel({
         </div>
       )}
       <div className="inventory-grid">
-        {inventory.slots.map((slot, index) => {
+        {sortIndexedSlots(inventory.slots, sortBy).map(({ slot, index }) => {
           const maxQty = slot?.kind === 'stack' ? slot.quantity : 1;
           const canDrag = !disabled && Boolean(onDeposit) && slot !== null && confirmSlot !== index;
           return (
