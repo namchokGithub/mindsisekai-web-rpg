@@ -1,0 +1,54 @@
+# Changelog
+
+All notable changes to MindsIsekai are recorded here.
+Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
+`0.x` means prototype: content, balance and save format may still change. Build metadata (`+YYYYMMDD`) is the build date and does not affect version order.
+
+## [0.1.0-beta.1+20261209] — 2026-12-09
+
+First playtest beta. Single-player, browser-only, text/UI-driven fantasy life & idle RPG prototype. Save schema **v7**.
+
+### Added — Game core
+
+- **Character:** creation with Origin (Human / Dwarf / Beastkin) and Class (Warrior / Artisan / Gatherer, unlocks at character Lv 2). Separate character EXP and 9 skill tracks (Mining, Woodcutting, Fishing, Farming, Smithing, Crafting, Cooking, Alchemy, Combat). Shared skill tree with respec preview; skill mastery Lv 2 milestones.
+- **Gathering:** Mining, Woodcutting and Fishing (weighted catch) on finite resource nodes that respawn.
+- **Production:** Smithing, Crafting, Cooking and Alchemy through one shared recipe engine; recipes only use items in the bag.
+- **Equipment:** Weapon, Pickaxe and Axe slots; rarity and affixes; guaranteed enhancement `+1` to `+3`. Out-of-combat consumables.
+- **Combat:** timed 1v1 combat with Attack / Slash / Guard, online Auto Combat with HP-based stop, bounded pending loot that must be claimed.
+- **Dungeon:** 2-stage `ruins_dungeon` with a continue gate between stages; `ancient_guardian` boss with phase 2 and a telegraphed `quake_slam`.
+- **Idle play:** Repeat mode, a 5-entry FIFO activity queue, and opt-in offline progress (capped at 8 h, negative clock jumps rejected, summary shown on return).
+- **Home:** 2 farm plots growing on world time with Day/Night phases, 8-slot home storage (never feeds recipes), Forge Lv 2 upgrade.
+- **World & economy:** 4 areas (`starting_home`, `whispering_forest`, `iron_cavern`, `ancient_ruins`), single-currency gold merchant (atomic buy/sell from the bag), 3 NPC quests.
+- **Records:** Bestiary, Collection (real acquisitions only), Achievements.
+- **Rebirth:** voluntary rebirth with a pure preview and stale-preview guard; bounded legacy bonus `B(R) = 0.50 * R / (R + 4)` on gathering speed only; lifetime achievement claim ledger.
+
+### Added — Saves & data safety
+
+- IndexedDB persistence with a single exclusive writer (Web Locks), save identity/revision compare-and-set, and a previous-valid backup for recovery. Mutations halt on storage failure.
+- Full migration chain `v1 → v7` with stored fixtures. Migrated running activities load paused.
+- Save JSON export/import with validation and backup rotation.
+- Bounded action identity (last 256 action IDs) against duplicate rewards; content-reference validation with a content-migration registry.
+- Committed event log with `seq / revision / lifeId / source`, written in the same transaction as the snapshot (last 20,000 events per save). Settings → **Export Playtest Log** (JSONL).
+
+### Added — UI
+
+- Sidebar navigation on desktop; bottom navigation with **More** on mobile (< 768 px).
+- Sticky HUD (name, level + EXP bar, HP bar, gold, life, offline status) and **Now bar** with the current activity, progress, Repeat/Once, Pause/Resume and Stop.
+- 31 hand-drawn 16×16 pixel icons (items, enemies, resource nodes, navigation, UI) rendered as crisp SVG at ×1–×4; VT323 pixel font (OFL, self-hosted) for headings.
+- Design tokens and palette derived from the Slimekai mascot; favicon and theme colour.
+- Feedback: toasts for item gains, level-ups, achievements, victory/defeat and quest gold; level-up glow; boss telegraph pulse. All motion respects `prefers-reduced-motion`.
+- Player-readable text instead of internal IDs and reason codes across all tabs (e.g. "Not enough materials", "Life 2").
+- Restyled tabs: Overview, Skills, Home, World, Merchant, Journal (silhouettes for unknown entries), Rebirth (irreversible-action warning), Settings.
+- Restyled native `<select>` (pixel chevron, hover/active/disabled states) — still a real `<select>` for keyboard, screen-reader and mobile-picker support.
+
+### Testing
+
+- 213 automated tests (Vitest): core, adapters, coordinator, UI, migration fixtures, headless balance harness, P0–P4 acceptance and hardening regression H01–H10.
+
+### Known limitations
+
+- Text/UI-driven only: no sprites, maps, spatial combat or tile housing (V1 non-goals).
+- Two-tab writer-lock behaviour not yet re-verified in a real browser for this build.
+- The open list of a `<select>` is drawn by the OS and cannot be themed.
+- Some core-generated system notes are still technical (e.g. "Queued Slash (1800 ms)").
+- Final accessibility / responsive pass (U7) not done yet.
