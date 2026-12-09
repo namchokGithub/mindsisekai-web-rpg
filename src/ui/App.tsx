@@ -1,11 +1,13 @@
 import { useState, useSyncExternalStore } from 'react';
 import type { GameCoordinator } from '../app/coordinator';
 import type { NodeId } from '../core/content';
+import type { EnhanceTarget } from '../core/enhancement';
 import type { RepeatMode } from '../core/types';
 import './App.css';
 import { CharacterPanel } from './components/CharacterPanel';
 import { CombatPanel } from './components/CombatPanel';
 import { CraftingPanel } from './components/CraftingPanel';
+import { EnhanceModal } from './components/EnhanceModal';
 import { EquipmentPanel } from './components/EquipmentPanel';
 import { EventLogPanel } from './components/EventLogPanel';
 import { FeedbackLayer } from './components/FeedbackLayer';
@@ -48,6 +50,7 @@ interface AppProps {
 export function App({ coordinator }: AppProps) {
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
   const [navExpanded, setNavExpanded] = useState(false);
+  const [enhanceTarget, setEnhanceTarget] = useState<EnhanceTarget | null>(null);
   const snapshot = useSyncExternalStore(
     (listener) => coordinator.subscribe(listener),
     () => coordinator.getSnapshot()
@@ -202,6 +205,19 @@ export function App({ coordinator }: AppProps) {
 
         <FeedbackLayer events={snapshot.events} />
         <EventLogPanel events={snapshot.events} />
+        {enhanceTarget && (
+          <EnhanceModal
+            state={snapshot.state}
+            target={enhanceTarget}
+            disabled={halted}
+            onClose={() => setEnhanceTarget(null)}
+            onConfirm={() => {
+              const target = enhanceTarget;
+              setEnhanceTarget(null);
+              void coordinator.dispatch({ type: 'ENHANCE_ITEM', target });
+            }}
+          />
+        )}
 
         <main className="main-content">
           <OfflineSummaryBanner
@@ -280,10 +296,7 @@ export function App({ coordinator }: AppProps) {
                   void coordinator.dispatch({ type: 'WITHDRAW_FROM_STORAGE', storageSlotIndex })
                 }
                 onEnhanceBag={(slotIndex) =>
-                  void coordinator.dispatch({
-                    type: 'ENHANCE_ITEM',
-                    target: { location: 'bag', slotIndex },
-                  })
+                  setEnhanceTarget({ location: 'bag', slotIndex })
                 }
                 onDiscard={(slotIndex, quantity) =>
                   void coordinator.dispatch({ type: 'DISCARD_ITEM', slotIndex, quantity })
@@ -416,6 +429,9 @@ export function App({ coordinator }: AppProps) {
                   state={snapshot.state}
                   disabled={halted}
                   onUnequip={(equipSlot) => void coordinator.dispatch({ type: 'UNEQUIP_ITEM', equipSlot })}
+                  onEnhanceEquipped={(equipSlot) =>
+                    setEnhanceTarget({ location: 'equipped', equipSlot })
+                  }
                 />
                 <InventoryPanel
                   inventory={snapshot.state.inventory}

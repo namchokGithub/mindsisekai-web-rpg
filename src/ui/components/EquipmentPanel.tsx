@@ -5,11 +5,17 @@ interface EquipmentPanelProps {
   state: GameState;
   disabled?: boolean;
   onUnequip: (slot: EquipSlot) => void;
+  onEnhanceEquipped?: (slot: EquipSlot) => void;
 }
 
 const SLOTS: readonly EquipSlot[] = ['weapon', 'pickaxe', 'axe'];
 
-export function EquipmentPanel({ state, disabled = false, onUnequip }: EquipmentPanelProps) {
+export function EquipmentPanel({
+  state,
+  disabled = false,
+  onUnequip,
+  onEnhanceEquipped,
+}: EquipmentPanelProps) {
   const busy = state.activity.status !== 'idle' || state.encounter !== null;
 
   return (
@@ -31,14 +37,26 @@ export function EquipmentPanel({ state, disabled = false, onUnequip }: Equipment
               )}
             </span>
             {eq && (
-              <button
-                type="button"
-                className="btn-sm"
-                disabled={disabled || busy}
-                onClick={() => onUnequip(slot)}
-              >
-                Unequip
-              </button>
+              <div className="button-row" style={{ marginTop: 0 }}>
+                {onEnhanceEquipped && (
+                  <button
+                    type="button"
+                    className="btn-sm"
+                    disabled={disabled || busy}
+                    onClick={() => onEnhanceEquipped(slot)}
+                  >
+                    Enhance
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn-sm"
+                  disabled={disabled || busy}
+                  onClick={() => onUnequip(slot)}
+                >
+                  Unequip
+                </button>
+              </div>
             )}
           </div>
         );
