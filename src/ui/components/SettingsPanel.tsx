@@ -9,6 +9,7 @@ interface SettingsPanelProps {
   onExportSave: () => string | null;
   onImportSave: (rawText: string) => Promise<boolean>;
   onExportEventLog: () => Promise<string>;
+  onToggleOfflineConsent: (enabled: boolean) => void;
 }
 
 export function SettingsPanel({
@@ -18,6 +19,7 @@ export function SettingsPanel({
   onExportSave,
   onImportSave,
   onExportEventLog,
+  onToggleOfflineConsent,
 }: SettingsPanelProps) {
   const [pendingImportText, setPendingImportText] = useState<string | null>(null);
   const [importFileName, setImportFileName] = useState<string | null>(null);
@@ -82,6 +84,22 @@ export function SettingsPanel({
         </p>
       )}
       {statusNote && <p className="meta">{statusNote}</p>}
+
+      <div className="subcard">
+        <h3>Offline Progress</h3>
+        <label>
+          <input
+            type="checkbox"
+            checked={state.offlineConsent}
+            disabled={disabled}
+            onChange={(e) => onToggleOfflineConsent(e.target.checked)}
+          />{' '}
+          Allow Offline Progress
+        </label>
+        <p className="meta">
+          When on, a running Repeat activity keeps progressing while the game is closed (up to 8 hours).
+        </p>
+      </div>
 
       <div className="subcard">
         <h3>Export Save (JSON)</h3>

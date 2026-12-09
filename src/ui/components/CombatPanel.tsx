@@ -2,6 +2,8 @@ import { CONTENT, type CombatSkillId, type EnemyId } from '../../core/content';
 import { currentStats } from '../../core/equipment';
 import { explainStartBlock } from '../../core/requirements';
 import type { GameState } from '../../core/types';
+import { reasonText, seconds } from '../labels';
+import { Bar } from './Bar';
 
 interface CombatPanelProps {
   state: GameState;
@@ -32,7 +34,7 @@ export function CombatPanel({
 
   return (
     <section className="card">
-      <div className="row-between">
+      <div className="card-head">
         <h2>Combat</h2>
         <label className="meta">
           <input
@@ -45,22 +47,24 @@ export function CombatPanel({
         </label>
       </div>
       {state.autoCombat.lastStopReason && (
-        <p className="meta">Auto combat stopped: {state.autoCombat.lastStopReason}</p>
+        <p className="meta">Auto combat stopped: {reasonText(state.autoCombat.lastStopReason)}</p>
       )}
       {!enc ? (
-        <div>
+        <div className="list">
           {ENEMY_IDS.map((enemyId) => {
             const def = CONTENT.enemies[enemyId];
             const blockReason = explainStartBlock(state, { kind: 'encounter', enemyId });
             return (
-              <div key={enemyId} className="subcard">
-                <div className="row-between">
-                  <strong>{def.name}</strong>
-                  <span className="meta">
-                    HP {def.maxHp} · ATK {def.attack} · ARM {def.armor}
-                  </span>
+              <div key={enemyId} className="row">
+                <div>
+                  <div className="row-title">{def.name}</div>
+                  <div className="row-sub">
+                    <span className="chip">HP {def.maxHp}</span>
+                    <span className="chip">ATK {def.attack}</span>
+                    <span className="chip">ARM {def.armor}</span>
+                  </div>
                 </div>
-                <div className="button-row">
+                <div className="row-actions">
                   <button
                     type="button"
                     className="btn-primary"
@@ -69,38 +73,48 @@ export function CombatPanel({
                   >
                     Fight {def.name}
                   </button>
-                  {blockReason && <span className="meta">({blockReason})</span>}
                 </div>
+                {blockReason && blockReason !== 'busy' && (
+                  <p className="reason">{reasonText(blockReason)}</p>
+                )}
               </div>
             );
           })}
         </div>
       ) : (
         <div>
-          <div className="row-between">
-            <strong>
-              {CONTENT.enemies[enc.enemyId].name}
-              {enc.bossPhase ? ` (Phase ${enc.bossPhase})` : ''}
-            </strong>
-            <span>
-              Enemy HP: <strong>{enc.enemyHp} / {CONTENT.enemies[enc.enemyId].maxHp}</strong>
-            </span>
+          <div className="fighters">
+            <div className="fighter">
+              <div className="row-title">You</div>
+              <div className="meta">
+                HP <strong className="num">{state.character.currentHp} / {stats.maxHp}</strong>
+              </div>
+              <Bar value={state.character.currentHp} max={stats.maxHp} tone="hp" />
+            </div>
+            <div className="fighter">
+              <div className="row-title">
+                {CONTENT.enemies[enc.enemyId].name}
+                {enc.bossPhase ? ` (Phase ${enc.bossPhase})` : ''}
+              </div>
+              <div className="meta">
+                HP <strong className="num">{enc.enemyHp} / {CONTENT.enemies[enc.enemyId].maxHp}</strong>
+              </div>
+              <Bar value={enc.enemyHp} max={CONTENT.enemies[enc.enemyId].maxHp} tone="hp" />
+            </div>
           </div>
           {enc.telegraphing && (
             <p role="alert" className="banner banner-warn">
-              Boss Telegraph: {enc.enemyAction.skillId} in{' '}
-              {(enc.enemyAction.remainingMs / 1000).toFixed(1)}s — Use Guard!
+              Boss is charging {enc.enemyAction.skillId.replace(/_/g, ' ')} in{' '}
+              {seconds(enc.enemyAction.remainingMs)} — use Guard!
             </p>
           )}
-          <div className="row-between">
-            <span>
-              Your HP: <strong>{state.character.currentHp} / {stats.maxHp}</strong>
-            </span>
-            <span>Status: {enc.status}{enc.guardedRemainingMs > 0 ? ` · Guarded (${(enc.guardedRemainingMs / 1000).toFixed(1)}s)` : ''}</span>
-          </div>
           <p className="meta">
-            Enemy next ({enc.enemyAction.skillId}): {(enc.enemyAction.remainingMs / 1000).toFixed(1)}s
-            {enc.playerAction ? ` · Your action (${enc.playerAction.skillId}): ${(enc.playerAction.remainingMs / 1000).toFixed(1)}s` : ''}
+            {enc.status === 'paused' ? 'Paused · ' : ''}
+            Enemy acts in {seconds(enc.enemyAction.remainingMs)}
+            {enc.playerAction
+              ? ` · Your ${CONTENT.combatSkills[enc.playerAction.skillId]?.name ?? enc.playerAction.skillId} lands in ${seconds(enc.playerAction.remainingMs)}`
+              : ''}
+            {enc.guardedRemainingMs > 0 ? ` · Guarded ${seconds(enc.guardedRemainingMs)}` : ''}
           </p>
 
           <div className="button-row">

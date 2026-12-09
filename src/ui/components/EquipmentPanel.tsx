@@ -18,14 +18,22 @@ export function EquipmentPanel({ state, disabled = false, onUnequip }: Equipment
       {SLOTS.map((slot) => {
         const eq = state.equipment[slot];
         return (
-          <div key={slot} className="row-between subcard">
+          <div key={slot} className="row-between subcard" style={{ marginTop: 'var(--space-2)' }}>
             <span>
-              <strong style={{ textTransform: 'capitalize' }}>{slot}:</strong>{' '}
-              {eq ? `${CONTENT.items[eq.itemId].name} (${eq.instanceId})` : 'None'}
+              <span className="meta" style={{ textTransform: 'capitalize' }}>{slot}</span>{' '}
+              {eq ? (
+                <strong>
+                  {CONTENT.items[eq.itemId].name}
+                  {eq.enhancementLevel ? ` +${eq.enhancementLevel}` : ''}
+                </strong>
+              ) : (
+                <span className="meta">— empty —</span>
+              )}
             </span>
             {eq && (
               <button
                 type="button"
+                className="btn-sm"
                 disabled={disabled || busy}
                 onClick={() => onUnequip(slot)}
               >

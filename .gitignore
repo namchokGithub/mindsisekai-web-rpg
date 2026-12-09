@@ -158,3 +158,4 @@ vite.config.ts.timestamp-*
 
 .vscode
 *DS_Store
+docs/logs

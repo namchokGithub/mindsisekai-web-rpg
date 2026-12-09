@@ -1,5 +1,6 @@
 import { CONTENT } from '../../core/content';
 import type { DomainEvent } from '../../core/types';
+import { reasonText, skillText, targetText } from '../labels';
 
 interface EventLogPanelProps {
   events: DomainEvent[];
@@ -8,21 +9,21 @@ interface EventLogPanelProps {
 function formatEvent(event: DomainEvent): string {
   switch (event.type) {
     case 'ACTIVITY_STARTED':
-      return `Started ${event.kind} (${event.targetId})`;
+      return `Started ${targetText(event.kind, event.targetId)}`;
     case 'ACTIVITY_PAUSED':
-      return `Paused activity (${event.reason})`;
+      return `Paused (${reasonText(event.reason)})`;
     case 'ACTIVITY_RESUMED':
       return 'Resumed activity';
     case 'ACTIVITY_STOPPED':
-      return `Activity stopped (${event.reason})`;
+      return `Stopped: ${reasonText(event.reason)}`;
     case 'ACTIVITY_COMPLETED': {
       const gained = event.itemsGained
         .map((i) => `+${i.quantity} ${CONTENT.items[i.itemId]?.name ?? i.itemId}`)
         .join(', ');
-      return `Completed ${event.targetId}: ${gained}, +${event.characterExp} Char EXP, +${event.skillExp} ${event.skill} EXP`;
+      return `Completed ${targetText(event.kind, event.targetId)}: ${gained}, +${event.characterExp} Char EXP, +${event.skillExp} ${skillText(event.skill)} EXP`;
     }
     case 'LEVEL_UP':
-      return `${event.track} reached Level ${event.newLevel}!`;
+      return `${skillText(event.track)} reached Level ${event.newLevel}!`;
     case 'ITEM_DISCARDED':
       return `Discarded ${event.quantity}x ${CONTENT.items[event.itemId]?.name ?? event.itemId} from slot ${event.slotIndex + 1}`;
     case 'ITEM_USED':
@@ -82,11 +83,37 @@ function formatEvent(event: DomainEvent): string {
     case 'PENDING_LOOT_DISCARDED':
       return `Discarded ${event.entryIds.length} pending loot entry(s)`;
     case 'QUEUE_UPDATED':
-      return `Queue updated (${event.length} queued${event.blockedReason ? `, blocked: ${event.blockedReason}` : ''})`;
+      return `Queue: ${event.length} queued${event.blockedReason ? ` · paused: ${reasonText(event.blockedReason)}` : ''}`;
     case 'AUTO_COMBAT_STOPPED':
-      return `Auto combat stopped (${event.reason})`;
+      return `Auto combat stopped (${reasonText(event.reason)})`;
     case 'SYSTEM_NOTE':
       return event.message;
+  }
+}
+
+function toneOf(event: DomainEvent): 'loot' | 'level' | 'combat' | 'system' | 'default' {
+  switch (event.type) {
+    case 'ACTIVITY_COMPLETED':
+    case 'PENDING_LOOT_CLAIMED':
+    case 'QUEST_CLAIMED':
+    case 'MERCHANT_TRADE':
+      return 'loot';
+    case 'LEVEL_UP':
+    case 'ACHIEVEMENT_UNLOCKED':
+    case 'REBIRTH_COMPLETED':
+    case 'DUNGEON_COMPLETED':
+      return 'level';
+    case 'ENCOUNTER_STARTED':
+    case 'ENCOUNTER_ENDED':
+    case 'COMBAT_ACTION_RESOLVED':
+    case 'BOSS_TELEGRAPH':
+    case 'STATUS_CHANGED':
+      return 'combat';
+    case 'SYSTEM_NOTE':
+    case 'QUEUE_UPDATED':
+      return 'system';
+    default:
+      return 'default';
   }
 }
 
@@ -99,7 +126,9 @@ export function EventLogPanel({ events }: EventLogPanelProps) {
       ) : (
         <ul className="event-log">
           {events.map((event, idx) => (
-            <li key={`${event.timestampMs}-${idx}`}>{formatEvent(event)}</li>
+            <li key={`${event.timestampMs}-${idx}`} data-tone={toneOf(event)}>
+              {formatEvent(event)}
+            </li>
           ))}
         </ul>
       )}

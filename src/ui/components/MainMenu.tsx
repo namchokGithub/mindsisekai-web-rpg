@@ -27,9 +27,12 @@ export function MainMenu({
   };
 
   return (
-    <section className="card">
-      <h1>MindsIsekai — V1 Web RPG Prototype</h1>
-      <p className="subtitle">Engine-First Fantasy Life Simulation &amp; Idle RPG</p>
+    <section className="card menu-card">
+      <div className="menu-hero">
+        <img src="/images/slimekai-192.png" alt="" width={128} height={128} />
+        <h1>MindsIsekai</h1>
+        <p className="subtitle">A fantasy life &amp; idle RPG prototype</p>
+      </div>
 
       {recoveredFromBackup && (
         <div role="status" className="banner banner-warn">

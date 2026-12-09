@@ -28,22 +28,34 @@ export function InventoryPanel({
   const [confirmSlot, setConfirmSlot] = useState<number | null>(null);
   const [discardQty, setDiscardQty] = useState<number>(1);
 
+  const used = inventory.slots.filter((slot) => slot !== null).length;
+
   return (
     <section className="card">
-      <h2>Inventory ({RULES.inventorySlotCount} Slots)</h2>
+      <div className="card-head">
+        <h2>Bag</h2>
+        <span className="num meta">
+          {used}/{RULES.inventorySlotCount} slots
+        </span>
+      </div>
       <div className="inventory-grid">
         {inventory.slots.map((slot, index) => {
           const maxQty = slot?.kind === 'stack' ? slot.quantity : 1;
           return (
-          <div key={index} className="inventory-slot">
-            <span className="meta">Slot {index + 1}</span>
+          <div
+            key={index}
+            className="inventory-slot"
+            data-empty={slot === null}
+            aria-label={`Bag slot ${index + 1}`}
+            role="group"
+          >
             {slot ? (
-              <div>
-                <strong>{CONTENT.items[slot.itemId]?.name ?? slot.itemId}</strong>
-                <div>
+              <>
+                <strong className="slot-name">{CONTENT.items[slot.itemId]?.name ?? slot.itemId}</strong>
+                <div className="slot-qty">
                   {slot.kind === 'stack'
                     ? `${slot.quantity} / ${RULES.materialStackLimit}`
-                    : `${slot.rarity ?? 'common'}${slot.affixId ? ` [${slot.affixId}]` : ''} +${slot.enhancementLevel ?? 0} (${slot.instanceId})`}
+                    : `${slot.rarity ?? 'common'}${slot.affixId ? ` · ${slot.affixId.replace(/_/g, ' ')}` : ''} · +${slot.enhancementLevel ?? 0}`}
                 </div>
                 {confirmSlot === index ? (
                   <div className="button-row">
@@ -128,7 +140,7 @@ export function InventoryPanel({
                     </button>
                   </div>
                 )}
-              </div>
+              </>
             ) : (
               <span className="empty-slot">Empty</span>
             )}

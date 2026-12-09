@@ -1,0 +1,133 @@
+import { CONTENT, RULES } from '../../core/content';
+import type { GameState, RepeatMode } from '../../core/types';
+import { reasonText, seconds, targetText } from '../labels';
+import { Bar } from './Bar';
+
+interface NowBarProps {
+  state: GameState;
+  disabled?: boolean;
+  onToggleRepeat: (repeat: RepeatMode) => void;
+  onPause: () => void;
+  onResume: () => void;
+  onStop: () => void;
+}
+
+const KIND_VERB: Record<string, string> = {
+  gather: 'Gathering',
+  craft: 'Crafting',
+  harvest: 'Harvesting',
+};
+
+/** The single place that shows and controls the current activity, on every tab. */
+export function NowBar({ state, disabled = false, onToggleRepeat, onPause, onResume, onStop }: NowBarProps) {
+  const { activity, encounter, queue } = state;
+  const queued = queue.entries.length;
+  const queueChip =
+    queued > 0 ? (
+      <span className="chip">
+        Queue {queued}/{RULES.queueMaxEntries}
+      </span>
+    ) : null;
+
+  if (activity.status !== 'idle' && activity.kind) {
+    const running = activity.status === 'running';
+    const mode =
+      activity.repeat === 'repeat_until_stop' ? `Repeat · cycle ${activity.cycleIndex + 1}` : 'Once';
+    return (
+      <section className="now-bar" data-state={activity.status} aria-label="Current activity">
+        <div>
+          <div className="now-head">
+            <span className="now-label">{KIND_VERB[activity.kind] ?? 'Activity'}</span>
+            <span className="now-title">{targetText(activity.kind, activity.targetId)}</span>
+            <span className={`chip${running ? ' chip-active' : ' chip-gold'}`}>
+              {running ? 'Running' : 'Paused'}
+            </span>
+            <span className="chip">{mode}</span>
+            {queueChip}
+          </div>
+          <div className="now-progress">
+            <Bar
+              value={activity.elapsedMs}
+              max={activity.durationMs}
+              size="lg"
+              label="Activity progress"
+            />
+            <span className="num meta">
+              {seconds(activity.elapsedMs)} / {seconds(activity.durationMs)}
+            </span>
+          </div>
+          {!running && activity.lastStopReason && (
+            <p className="meta" style={{ margin: '4px 0 0' }}>
+              {reasonText(activity.lastStopReason)}
+            </p>
+          )}
+        </div>
+        <div className="now-actions">
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => onToggleRepeat(activity.repeat === 'once' ? 'repeat_until_stop' : 'once')}
+          >
+            {activity.repeat === 'once' ? 'Enable Repeat' : 'Switch to Once'}
+          </button>
+          {running ? (
+            <button type="button" disabled={disabled} onClick={onPause}>
+              Pause
+            </button>
+          ) : (
+            <button type="button" className="btn-primary" disabled={disabled} onClick={onResume}>
+              Resume
+            </button>
+          )}
+          <button type="button" className="btn-danger" disabled={disabled} onClick={onStop}>
+            Stop
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (encounter) {
+    const enemy = CONTENT.enemies[encounter.enemyId];
+    return (
+      <section className="now-bar" data-state={encounter.status} aria-label="Current activity">
+        <div>
+          <div className="now-head">
+            <span className="now-label">Fighting</span>
+            <span className="now-title">{enemy?.name ?? encounter.enemyId}</span>
+            <span className={`chip${encounter.status === 'running' ? ' chip-active' : ' chip-gold'}`}>
+              {encounter.status === 'running' ? 'Running' : 'Paused'}
+            </span>
+            {queueChip}
+          </div>
+          <div className="now-progress">
+            <Bar value={encounter.enemyHp} max={enemy?.maxHp ?? 1} tone="hp" size="lg" label="Enemy health" />
+            <span className="num meta">
+              {encounter.enemyHp}/{enemy?.maxHp ?? '?'} HP
+            </span>
+          </div>
+        </div>
+        <div className="now-actions">
+          <span className="meta">Combat controls are in the Combat card.</span>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="now-bar" data-state="idle" aria-label="Current activity">
+      <div>
+        <div className="now-head">
+          <span className="now-label">Idle</span>
+          <span className="now-title">Pick an activity</span>
+          {queueChip}
+        </div>
+        {activity.lastStopReason && (
+          <p className="meta" style={{ margin: '4px 0 0' }}>
+            Last activity: {reasonText(activity.lastStopReason)}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}

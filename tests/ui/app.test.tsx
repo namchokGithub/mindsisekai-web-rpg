@@ -53,7 +53,7 @@ describe('P0-05 Playable Web UI', () => {
     await coordinator.tick(5000);
     await waitFor(() => {
       expect(screen.getByText(/^Iron Ore$/i)).toBeTruthy();
-      expect(screen.getByText(/Completed starter_ore_vein: \+1 Iron Ore/i)).toBeTruthy();
+      expect(screen.getByText(/Completed Starter Ore Vein: \+1 Iron Ore/i)).toBeTruthy();
       expect(screen.getByText(/^1 \/ 20$/)).toBeTruthy();
       expect(screen.getByText(/^1 \/ 2$/)).toBeTruthy();
     });
@@ -194,9 +194,9 @@ describe('P0-05 Playable Web UI', () => {
 
     render(<App coordinator={coordinator} />);
 
-    // Start Mining disabled with pending_loot_unclaimed reason
+    // Start Mining disabled with the pending-loot reason in player-facing words
     expect((screen.getByRole('button', { name: /start mining/i }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getAllByText(/pending_loot_unclaimed/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/claim pending loot first/i).length).toBeGreaterThan(0);
 
     // Discard Pending Loot requires confirm before clearing
     fireEvent.click(screen.getByRole('button', { name: /^discard pending loot$/i }));

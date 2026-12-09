@@ -1,5 +1,6 @@
 import { RULES, type NodeId, type RecipeId } from '../../core/content';
 import type { GameState, RepeatMode } from '../../core/types';
+import { reasonText, targetText } from '../labels';
 
 interface QueuePanelProps {
   state: GameState;
@@ -22,12 +23,16 @@ export function QueuePanel({
 }: QueuePanelProps) {
   const { queue } = state;
   const isFull = queue.entries.length >= RULES.queueMaxEntries;
+  const head = queue.entries[0];
 
   return (
     <section className="card">
-      <div className="row-between">
+      <div className="card-head">
         <h2>
-          Activity Queue ({queue.entries.length} / {RULES.queueMaxEntries})
+          Queue{' '}
+          <span className="num meta">
+            {queue.entries.length}/{RULES.queueMaxEntries}
+          </span>
         </h2>
         <label className="meta">
           <input
@@ -36,44 +41,57 @@ export function QueuePanel({
             disabled={disabled}
             onChange={(e) => onToggleOfflineQueue(e.target.checked)}
           />{' '}
-          Allow Offline
+          Queue may run offline
         </label>
       </div>
+      <p className="meta" style={{ margin: 0 }}>
+        Queued steps start automatically, one after another, when nothing else is running.
+      </p>
 
       {queue.blockedReason && (
         <div role="status" className="banner banner-warn">
-          Queue head blocked: <strong>{queue.blockedReason}</strong>
+          <strong>Queue paused:</strong> {reasonText(queue.blockedReason)}
+          {head ? ` (${targetText(head.kind, head.targetId)})` : ''}
           <div className="button-row">
-            <button type="button" disabled={disabled} onClick={onResumeQueue}>
-              Resume Queue
+            <button type="button" className="btn-primary btn-sm" disabled={disabled} onClick={onResumeQueue}>
+              Retry
             </button>
-            <button type="button" className="btn-danger" disabled={disabled} onClick={onSkipHead}>
-              Skip Head
+            <button type="button" className="btn-sm" disabled={disabled} onClick={onSkipHead}>
+              Skip Step
             </button>
           </div>
         </div>
       )}
 
-      {queue.entries.length === 0 ? (
-        <p className="meta">Queue is empty.</p>
-      ) : (
-        <ol className="event-log">
-          {queue.entries.map((entry) => (
-            <li key={entry.entryId} className="row-between">
-              <span>
-                {entry.kind}: {entry.targetId} ({entry.repeat})
-              </span>
-              <button type="button" disabled={disabled} onClick={() => onRemove(entry.entryId)}>
-                Remove
-              </button>
-            </li>
-          ))}
+      {queue.entries.length > 0 && (
+        <ol className="queue-list" style={{ marginTop: 'var(--space-3)' }}>
+          {queue.entries.map((entry, index) => {
+            const name = targetText(entry.kind, entry.targetId);
+            return (
+              <li key={entry.entryId}>
+                <span>
+                  <span className="num meta">{index + 1}.</span> {name}{' '}
+                  <span className="chip">{entry.repeat === 'once' ? 'Once' : 'Repeat'}</span>
+                </span>
+                <button
+                  type="button"
+                  className="btn-ghost btn-sm"
+                  aria-label={`Remove ${name} from queue`}
+                  disabled={disabled}
+                  onClick={() => onRemove(entry.entryId)}
+                >
+                  Remove
+                </button>
+              </li>
+            );
+          })}
         </ol>
       )}
 
       <div className="button-row">
         <button
           type="button"
+          className="btn-sm"
           disabled={disabled || isFull}
           onClick={() => onEnqueue('gather', 'starter_ore_vein', 'repeat_until_stop')}
         >
@@ -81,6 +99,7 @@ export function QueuePanel({
         </button>
         <button
           type="button"
+          className="btn-sm"
           disabled={disabled || isFull}
           onClick={() => onEnqueue('gather', 'starter_oak_tree', 'repeat_until_stop')}
         >
@@ -88,6 +107,7 @@ export function QueuePanel({
         </button>
         <button
           type="button"
+          className="btn-sm"
           disabled={disabled || isFull}
           onClick={() => onEnqueue('craft', 'smelt_iron_ingot', 'repeat_until_stop')}
         >
