@@ -78,6 +78,48 @@ body {
   background: var(--bg);
 }
 
+::selection {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+/* Custom pixel-themed scrollbars (Firefox + Chromium/Safari) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) var(--bg);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--surface-3);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--primary-strong);
+  border-color: var(--primary);
+}
+
+::-webkit-scrollbar-thumb:active {
+  background: var(--primary);
+  border-color: var(--primary-strong);
+}
+
+::-webkit-scrollbar-corner {
+  background: var(--bg);
+}
+
 h1,
 h2,
 h3 {
@@ -212,6 +254,7 @@ button:disabled {
 
 input[type='text'],
 input[type='number'],
+textarea,
 select {
   font: inherit;
   padding: 8px 10px;
@@ -219,11 +262,45 @@ select {
   border: 2px solid var(--border-strong);
   background-color: var(--bg);
   color: var(--text);
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
 }
 
-input[type='text']:hover,
-input[type='number']:hover {
-  border-color: var(--primary-strong);
+input[type='text'],
+input[type='number'],
+textarea {
+  box-shadow: inset 2px 2px 0 var(--shadow-color);
+}
+
+input[type='text']::placeholder,
+input[type='number']::placeholder,
+textarea::placeholder {
+  color: var(--text-faint);
+}
+
+input[type='text']:hover:not(:disabled),
+input[type='number']:hover:not(:disabled),
+textarea:hover:not(:disabled) {
+  border-color: var(--primary);
+  background-color: var(--surface);
+}
+
+input[type='text']:focus,
+input[type='number']:focus,
+textarea:focus {
+  border-color: var(--primary);
+}
+
+input[type='text']:disabled,
+input[type='number']:disabled,
+textarea:disabled {
+  cursor: not-allowed;
+  border-style: dashed;
+  border-color: var(--border);
+  background-color: var(--bg-raised);
+  color: var(--text-faint);
+  box-shadow: none;
 }
 
 /* Native <select> kept for keyboard, screen-reader and mobile-picker behaviour; only the
@@ -272,15 +349,149 @@ select::-ms-expand {
   display: none;
 }
 
-input[type='checkbox'] {
-  width: 18px;
-  height: 18px;
+/* Custom pixel checkbox & radio — native controls kept for keyboard & screen-reader support */
+input[type='checkbox'],
+input[type='radio'] {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  margin: 0 6px 0 0;
+  vertical-align: -4px;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg);
+  box-shadow: 2px 2px 0 var(--shadow-color);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    transform 60ms ease;
+}
+
+input[type='radio'] {
+  border-radius: 50%;
+}
+
+input[type='checkbox']:hover:not(:disabled),
+input[type='radio']:hover:not(:disabled) {
+  border-color: var(--primary);
+  background-color: var(--surface);
+}
+
+input[type='checkbox']:active:not(:disabled),
+input[type='radio']:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--shadow-color);
+}
+
+input[type='checkbox']:checked {
+  background-color: var(--primary);
+  border-color: var(--primary-strong);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 7' shape-rendering='crispEdges'%3E%3Cpath fill='%2304121f' d='M7 0h1v1H7zM6 1h2v1H6zM5 2h2v1H5zM0 3h2v1H0zM4 3h2v1H4zM1 4h4v1H1zM2 5h2v1H2z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 12px 10px;
+}
+
+input[type='checkbox']:checked:hover:not(:disabled) {
+  background-color: #5ab6f4;
+}
+
+input[type='radio']:checked {
+  background-color: var(--primary);
+  border-color: var(--primary-strong);
+  box-shadow:
+    inset 0 0 0 3px var(--bg),
+    2px 2px 0 var(--shadow-color);
+}
+
+input[type='checkbox']:disabled,
+input[type='radio']:disabled {
+  cursor: not-allowed;
+  border-style: dashed;
+  border-color: var(--border);
+  box-shadow: none;
+  opacity: 0.6;
+}
+
+/* File input (Settings -> Import Save) */
+input[type='file'] {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  padding: 6px;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+  background-color: var(--bg);
+  border: 2px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
+}
+
+input[type='file']:hover:not(:disabled) {
+  border-color: var(--primary);
+  background-color: var(--surface);
+}
+
+input[type='file']::file-selector-button {
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.85rem;
+  min-height: 32px;
+  padding: 4px 12px;
+  margin-right: 10px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  box-shadow: 2px 2px 0 var(--shadow-color);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    transform 60ms ease;
+}
+
+input[type='file']::file-selector-button:hover {
+  background: var(--surface-3);
+  border-color: var(--primary);
+}
+
+input[type='file']:disabled {
+  cursor: not-allowed;
+  border-color: var(--border);
+  color: var(--text-faint);
+  opacity: 0.65;
+}
+
+input[type='file']:disabled::file-selector-button {
+  cursor: not-allowed;
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--border);
+  color: var(--text-faint);
+  box-shadow: none;
+}
+
+input[type='range'] {
   accent-color: var(--primary);
-  vertical-align: -3px;
+  cursor: pointer;
 }
 
 label {
   cursor: pointer;
+}
+
+label:has(> input:disabled) {
+  cursor: not-allowed;
+  color: var(--text-faint);
 }
 
 /* ==========================================================================
@@ -872,7 +1083,7 @@ progress {
 /* Event log */
 .event-log {
   margin: 0;
-  padding: 0;
+  padding: 0 4px 0 0;
   list-style: none;
   display: flex;
   flex-direction: column;
