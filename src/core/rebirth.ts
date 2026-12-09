@@ -44,11 +44,12 @@ export function previewRebirth(state: GameState): RebirthPreview {
       'Save ID, Revision, Simulation Cursor & RNG Stream',
       `Rebirth Count (${state.rebirth.count} → ${nextRebirthCount}) & Gathering Speed Legacy (+${(legacyBonusAfter * 100).toFixed(1)}%)`,
       'Bestiary, Item Collection & Lifetime Achievements',
+      `Bag Size (${state.inventory.slots.length} slots, emptied)`,
     ],
     lose: [
       'Character Level, EXP, Class & Skill Tree',
       'All 9 Skill Levels & EXP',
-      'Bag, Equipment, Gold (reset to 20g) & Pending Loot',
+      'Bag Contents, Equipment, Gold (reset to 20g) & Pending Loot',
       'Home Storage, Forge Level, Farm Plots, Areas & Quests',
     ],
   };
@@ -129,8 +130,9 @@ export function confirmRebirth(
     combat: { level: 1, exp: 0 },
   };
   draft.skillTree = { allocatedNodeIds: ['root'] };
+  // Bag upgrades persist across lives: keep the slot count, empty the contents.
   draft.inventory = {
-    slots: Array.from({ length: RULES.inventorySlotCount }, () => null),
+    slots: Array.from({ length: draft.inventory.slots.length }, () => null),
   };
   draft.equipment = { weapon: null, pickaxe: null, axe: null };
   draft.home = {

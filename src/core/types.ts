@@ -539,6 +539,7 @@ export type GameCommand =
   | { type: 'DEPOSIT_TO_STORAGE'; bagSlotIndex: number; quantity?: number }
   | { type: 'WITHDRAW_FROM_STORAGE'; storageSlotIndex: number; quantity?: number }
   | { type: 'UPGRADE_FORGE' }
+  | { type: 'UPGRADE_BAG' }
   | { type: 'SELECT_AREA'; areaId: AreaId }
   | { type: 'BUY_ITEM'; itemId: ItemId; quantity: number }
   | { type: 'SELL_ITEM'; slotIndex: number; quantity: number }
@@ -634,6 +635,7 @@ export type DomainEvent =
   | { type: 'PLOT_READY'; plotId: number; cropId: 'wheat'; timestampMs: number }
   | { type: 'STORAGE_TRANSFERRED'; direction: 'deposit' | 'withdraw'; itemId: ItemId; quantity: number; timestampMs: number }
   | { type: 'FORGE_UPGRADED'; newLevel: number; timestampMs: number }
+  | { type: 'BAG_UPGRADED'; newSlotCount: number; goldSpent: number; timestampMs: number }
   | { type: 'AREA_SELECTED'; areaId: AreaId; timestampMs: number }
   | { type: 'MERCHANT_TRADE'; direction: 'buy' | 'sell'; itemId: ItemId; quantity: number; goldDelta: number; timestampMs: number }
   | { type: 'DUNGEON_STARTED'; dungeonId: DungeonId; runId: string; timestampMs: number }

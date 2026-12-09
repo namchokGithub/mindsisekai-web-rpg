@@ -82,7 +82,7 @@ export function InventoryPanel({
         <h2>Bag</h2>
         <div className="split-presets">
           <span className="num meta">
-            {used}/{RULES.inventorySlotCount} slots
+            {used}/{inventory.slots.length} slots
           </span>
           <select
             className="sort-select"

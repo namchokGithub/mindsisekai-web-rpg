@@ -172,7 +172,12 @@ export function assertStateInvariants(state: GameState): void {
     seenInstanceIds.add(eq.instanceId);
   }
 
-  validateContainer(state.inventory, RULES.inventorySlotCount, 'inventory', seenInstanceIds);
+  if (!state.inventory || !RULES.bagSlotTiers.includes(state.inventory.slots?.length)) {
+    throw new Error(
+      `Invariant violation: inventory must have one of ${RULES.bagSlotTiers.join('/')} slots`
+    );
+  }
+  validateContainer(state.inventory, null, 'inventory', seenInstanceIds);
 
   // Home (storage, forge, plots)
   if (!state.home) {

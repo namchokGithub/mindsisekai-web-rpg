@@ -35,6 +35,8 @@ function toastsFor(event: DomainEvent): Omit<Toast, 'id'>[] {
               : `${skillText(event.track)} Lv ${event.newLevel}!`,
         },
       ];
+    case 'BAG_UPGRADED':
+      return [{ tone: 'level', icon: 'coin_bag', text: `Bag upgraded: ${event.newSlotCount} slots` }];
     case 'ACHIEVEMENT_UNLOCKED':
       return [
         {

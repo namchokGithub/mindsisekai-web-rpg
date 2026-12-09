@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+### Added
+
+- **Bag upgrades** (Home tab): 8 → 12 → 16 → 20 slots for gold plus bag materials (40g + 5 Oak Wood; 120g + 3 Iron Ingot + 3 Slime Gel; 300g + 6 Iron Ingot + 5 Slime Gel). Bag size is kept through Rebirth (contents are still emptied). Bag size is read from the save's slot count, so no schema bump.
+- Skills tab button shows a badge with unspent skill points; the character level-up toast says "+1 skill point"; the Skill points row now sits at the top of the Skill Tree card.
+
 ### Fixed
 
 - Rebirth eligibility now needs character Lv 5 **or a boss clear in the current life**. Before, a boss clear from any earlier life kept every new Lv 1 life eligible, so legacy could be farmed in seconds.

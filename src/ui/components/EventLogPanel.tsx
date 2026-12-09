@@ -46,6 +46,8 @@ function formatEvent(event: DomainEvent): string {
       return `${event.direction === 'deposit' ? 'Stored' : 'Withdrew'} ${event.quantity}x ${CONTENT.items[event.itemId]?.name ?? event.itemId}`;
     case 'FORGE_UPGRADED':
       return `Upgraded Forge to Lv ${event.newLevel}`;
+    case 'BAG_UPGRADED':
+      return `Upgraded Bag to ${event.newSlotCount} slots (-${event.goldSpent}g)`;
     case 'AREA_SELECTED':
       return `Traveled to ${CONTENT.areas[event.areaId]?.name ?? event.areaId}`;
     case 'MERCHANT_TRADE':

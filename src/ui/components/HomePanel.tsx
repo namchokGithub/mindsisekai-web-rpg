@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { getBagUpgradeInfo } from '../../core/bag';
 import { CONTENT, RULES } from '../../core/content';
 import { getDayPhase } from '../../core/farming';
 import { countItem } from '../../core/inventory';
@@ -30,6 +31,7 @@ interface HomePanelProps {
   onDeposit?: (bagSlotIndex: number, quantity?: number) => void;
   onWithdraw: (storageSlotIndex: number, quantity?: number) => void;
   onUpgradeForge: () => void;
+  onUpgradeBag: () => void;
 }
 
 const PLOT_STATUS: Record<string, { text: string; chip: string }> = {
@@ -48,6 +50,7 @@ export function HomePanel({
   onDeposit,
   onWithdraw,
   onUpgradeForge,
+  onUpgradeBag,
 }: HomePanelProps) {
   const [draggingSlot, setDraggingSlot] = useState<number | null>(null);
   const [dropActive, setDropActive] = useState(false);
@@ -57,6 +60,19 @@ export function HomePanel({
   const ingots = countItem(state.inventory, 'iron_ingot');
   const dayPhase = getDayPhase(state.worldTime.elapsedMs);
   const forgeMaxed = state.home.forgeLevel >= RULES.forgeMaxLevel;
+  const bag = getBagUpgradeInfo(state);
+  const bagNeeds = bag.cost
+    ? [
+        { key: 'gold', label: 'Gold', have: state.wallet.gold, need: bag.cost.gold },
+        ...bag.cost.items.map((req) => ({
+          key: req.itemId,
+          label: CONTENT.items[req.itemId]?.name ?? req.itemId,
+          have: countItem(state.inventory, req.itemId),
+          need: req.quantity,
+        })),
+      ]
+    : [];
+  const canUpgradeBag = bag.cost !== null && bagNeeds.every((n) => n.have >= n.need);
 
   return (
     <section className="card">
@@ -89,6 +105,35 @@ export function HomePanel({
                 onClick={onUpgradeForge}
               >
                 Upgrade Forge (2 Iron Ingot)
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="row has-icon">
+          <PixelIcon name="coin_bag" scale={2} />
+          <div>
+            <div className="row-title">
+              Bag {bag.slots} slots
+              {bag.nextSlots === null ? ' (max)' : ` → ${bag.nextSlots}`}
+            </div>
+            <div className="row-sub">
+              {bagNeeds.map((n) => (
+                <span key={n.key} className={`chip ${n.have >= n.need ? 'chip-ok' : 'chip-missing'}`}>
+                  {`${n.label} ${n.have}/${n.need}`}
+                </span>
+              ))}
+              <span className="meta">Kept after rebirth</span>
+            </div>
+          </div>
+          <div className="row-actions">
+            {bag.nextSlots !== null && (
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={disabled || busy || !canUpgradeBag}
+                onClick={onUpgradeBag}
+              >
+                Upgrade Bag
               </button>
             )}
           </div>

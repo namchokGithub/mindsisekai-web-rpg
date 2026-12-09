@@ -246,6 +246,11 @@ function deepFreeze<T>(obj: T): T {
   return obj;
 }
 
+export interface BagUpgradeDef {
+  readonly gold: number;
+  readonly items: readonly { readonly itemId: ItemId; readonly quantity: number }[];
+}
+
 export const RULES = deepFreeze({
   schemaVersion: 7 as const,
   contentVersion: 1,
@@ -258,6 +263,26 @@ export const RULES = deepFreeze({
   originId: 'wanderer' as OriginId,
   originName: 'Wanderer (Fixed Origin)',
   inventorySlotCount: 8,
+  /** Allowed bag sizes; index = bag tier. Upgrades persist through rebirth. */
+  bagSlotTiers: [8, 12, 16, 20] as readonly number[],
+  /** Cost to go from tier i to tier i + 1 (materials taken from the bag). */
+  bagUpgrades: [
+    { gold: 40, items: [{ itemId: 'oak_wood' as ItemId, quantity: 5 }] },
+    {
+      gold: 120,
+      items: [
+        { itemId: 'iron_ingot' as ItemId, quantity: 3 },
+        { itemId: 'slime_gel' as ItemId, quantity: 3 },
+      ],
+    },
+    {
+      gold: 300,
+      items: [
+        { itemId: 'iron_ingot' as ItemId, quantity: 6 },
+        { itemId: 'slime_gel' as ItemId, quantity: 5 },
+      ],
+    },
+  ] as readonly BagUpgradeDef[],
   homeStorageSlotCount: 8,
   materialStackLimit: 20,
   minActionDurationMs: 500,

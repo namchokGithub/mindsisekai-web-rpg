@@ -1,5 +1,6 @@
 import { pauseActivity, resumeActivity, setActivityRepeat, stopActivity } from './activity';
 import { setAutoCombat } from './auto-combat';
+import { upgradeBag } from './bag';
 import { selectClass } from './character';
 import { sanitizeElapsedMs } from './clock';
 import {
@@ -146,6 +147,8 @@ function runCommand(draft: GameState, cmd: GameCommand, safeNowMs: number): Doma
       return withdrawFromStorage(draft, cmd.storageSlotIndex, cmd.quantity, safeNowMs);
     case 'UPGRADE_FORGE':
       return upgradeForge(draft, safeNowMs);
+    case 'UPGRADE_BAG':
+      return upgradeBag(draft, safeNowMs);
     case 'SELECT_AREA':
       return selectArea(draft, cmd.areaId, safeNowMs);
     case 'BUY_ITEM':

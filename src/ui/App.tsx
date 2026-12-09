@@ -296,6 +296,7 @@ export function App({ coordinator }: AppProps) {
                   })
                 }
                 onUpgradeForge={() => void coordinator.dispatch({ type: 'UPGRADE_FORGE' })}
+                onUpgradeBag={() => void coordinator.dispatch({ type: 'UPGRADE_BAG' })}
               />
               <InventoryPanel
                 inventory={snapshot.state.inventory}
