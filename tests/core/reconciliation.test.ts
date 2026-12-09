@@ -50,14 +50,35 @@ describe('P2 Task 5: Cursor & Offline Reconciliation', () => {
     expect(res.summary.eligibleMs).toBe(8 * 60 * 60 * 1000);
     expect(res.summary.excludedMs).toBe(2 * 60 * 60 * 1000);
     expect(res.nextState.simulationCursor.wallMs).toBe(wallNow);
-    expect(res.nextState.inventory.slots[0]).toEqual({ kind: 'stack', itemId: 'oak_wood', quantity: 3 });
-    expect(res.summary.completedActions).toBe(3);
-    expect(res.summary.stopReason).toBe('node_depleted');
+    // Repeat waits through respawns (D6 amended), so the 8h cap now ends on a full bag
+    expect(res.summary.stopReason).toBe('inventory_full');
+    expect(res.summary.completedActions).toBe(
+      res.summary.itemsGained.reduce((sum, item) => sum + item.quantity, 0)
+    );
+    expect(res.summary.completedActions).toBeGreaterThan(3);
 
     // Re-running reconciliation at the same wallNow claims zero additional rewards
     const second = reconcileOffline(res.nextState, wallNow);
     expect(second.summary.completedActions).toBe(0);
     expect(second.summary.eligibleMs).toBe(0);
+  });
+
+  it('offline repeat gathering continues after the node respawns', () => {
+    const state = createInitialGameState({ characterName: 'Aria', saveId: 'off-wait', nowMs: 0, rngSeed: 1 });
+    state.offlineConsent = true;
+    const started = dispatchGameCommand(
+      state,
+      { type: 'START_GATHERING', nodeId: 'starter_oak_tree', actionId: 'off-wait', repeat: 'repeat_until_stop' },
+      0
+    );
+    if (!started.ok) throw new Error(started.reason);
+
+    // 3 cycles (12s) + 10s respawn wait + 3 cycles (12s) = 34s; at 40s the tree is depleted again
+    const res = reconcileOffline(started.nextState, 40000);
+    expect(res.summary.completedActions).toBe(6);
+    expect(res.nextState.inventory.slots[0]).toEqual({ kind: 'stack', itemId: 'oak_wood', quantity: 6 });
+    expect(res.nextState.activity.status).toBe('running');
+    expect(res.summary.stopReason).toBeNull();
   });
 
   it('combat never progresses offline and freezes as paused', () => {
@@ -129,14 +150,17 @@ describe('P2 Task 5: Cursor & Offline Reconciliation', () => {
         },
       ],
     };
-    // Start repeat mining (2 charges = 10,000ms -> depletes -> 10,000ms respawn) + oak (4,000ms) + smelt (3,000ms)
+    // Mine the last ore charge once (5,000ms -> depletes -> 10,000ms respawn) + oak (4,000ms) + smelt (3,000ms).
+    // (Repeat would now wait on the depleted vein and hold the queue; see the D6 wait test below.)
+    base.nodes.starter_ore_vein.charges = 1;
+    base.inventory.slots[0] = { kind: 'stack', itemId: 'iron_ore', quantity: 1 }; // + mined ore = 2 for the smelt
     const started = dispatchGameCommand(
       base,
       {
         type: 'START_GATHERING',
         nodeId: 'starter_ore_vein',
         actionId: 'mb-mine',
-        repeat: 'repeat_until_stop',
+        repeat: 'once',
       },
       1000
     );
@@ -155,8 +179,32 @@ describe('P2 Task 5: Cursor & Offline Reconciliation', () => {
 
     expect(offlineRes.nextState.inventory).toEqual(onlineState.inventory);
     expect(offlineRes.nextState.nodes).toEqual(onlineState.nodes);
-    expect(offlineRes.nextState.nodes.starter_ore_vein.charges).toBe(2); // respawned!
+    expect(offlineRes.nextState.nodes.starter_ore_vein.charges).toBe(3); // respawned to max!
     expect(offlineRes.nextState.queue.entries).toHaveLength(0); // both queued entries ran!
+    expect(offlineRes.nextState.skills).toEqual(onlineState.skills);
+  });
+
+  it('D6 wait: repeat gather waiting through a respawn matches online ticks exactly', () => {
+    const base = createInitialGameState({ characterName: 'Wait', saveId: 'mb2', nowMs: 1000, rngSeed: 1 });
+    base.offlineConsent = true;
+    const started = dispatchGameCommand(
+      base,
+      { type: 'START_GATHERING', nodeId: 'starter_oak_tree', actionId: 'mb-wait', repeat: 'repeat_until_stop' },
+      1000
+    );
+    if (!started.ok) throw new Error(started.reason);
+
+    let onlineState = started.nextState;
+    for (let t = 1; t <= 37; t += 1) {
+      const r = dispatchGameCommand(onlineState, { type: 'TICK', deltaMs: 1000 }, 1000 + t * 1000);
+      if (!r.ok) throw new Error(r.reason);
+      onlineState = r.nextState;
+    }
+    const offlineRes = reconcileOffline(started.nextState, 1000 + 37000);
+
+    expect(offlineRes.nextState.inventory).toEqual(onlineState.inventory);
+    expect(offlineRes.nextState.nodes).toEqual(onlineState.nodes);
+    expect(offlineRes.nextState.activity).toEqual(onlineState.activity);
     expect(offlineRes.nextState.skills).toEqual(onlineState.skills);
   });
 

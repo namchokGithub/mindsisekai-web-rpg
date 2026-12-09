@@ -94,6 +94,8 @@ describe('Pre-Playtest Core Hardening Regression (H01–H10)', () => {
       ).nextState;
       now += 12000;
       state = mustDispatch(state, { type: 'TICK', deltaMs: 12000 }, now).nextState;
+      // Repeat now waits on the depleted tree (D6 amended), so each session ends with an explicit Stop
+      state = mustDispatch(state, { type: 'STOP_ACTIVITY' }, now).nextState;
       const slot = state.inventory.slots.findIndex((s) => s !== null);
       if (slot >= 0) {
         state = mustDispatch(state, { type: 'DISCARD_ITEM', slotIndex: slot, quantity: state.inventory.slots[slot]!.kind === 'stack' ? (state.inventory.slots[slot] as { quantity: number }).quantity : 1 }, now).nextState;

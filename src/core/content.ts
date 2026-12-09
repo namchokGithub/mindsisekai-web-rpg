@@ -373,7 +373,7 @@ export const CONTENT = deepFreeze({
       output: { itemId: 'iron_ore', quantity: 1 },
       characterExp: 10,
       skillExp: 5,
-      maxCharges: 2,
+      maxCharges: 3,
       respawnMs: 10000,
     },
     starter_oak_tree: {

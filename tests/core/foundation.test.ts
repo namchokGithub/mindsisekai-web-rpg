@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RULES } from '../../src/core/content';
+import { CONTENT, RULES } from '../../src/core/content';
 import { createInitialGameState } from '../../src/core/initial-state';
 
 describe('P0-01 Foundation (v2 re-baselined)', () => {
@@ -20,7 +20,7 @@ describe('P0-01 Foundation (v2 re-baselined)', () => {
     expect(state.character.currentHp).toBe(50);
     expect(state.skills.mining).toEqual({ level: 1, exp: 0 });
     expect(state.inventory.slots).toEqual([null, null, null, null, null, null, null, null]);
-    expect(state.nodes.starter_ore_vein.charges).toBe(2);
+    expect(state.nodes.starter_ore_vein.charges).toBe(CONTENT.nodes.starter_ore_vein.maxCharges);
     expect(state.nodes.starter_ore_vein.respawnRemainingMs).toBe(0);
     expect(state.activity.status).toBe('idle');
     expect(state.activity.elapsedMs).toBe(0);

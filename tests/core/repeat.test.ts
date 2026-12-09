@@ -16,7 +16,7 @@ function mustDispatch(
 }
 
 describe('P2 Task 2: Repeat (AFK) for Gathering & Production', () => {
-  it('repeat woodcutting 3 cycles in one 12,000 ms tick yields 3 oak_wood then stops with node_depleted', () => {
+  it('repeat woodcutting 3 cycles in one 12,000 ms tick yields 3 oak_wood then waits on the depleted node instead of stopping', () => {
     let state = createInitialGameState({ characterName: 'Aria', saveId: 'r1', nowMs: 0, rngSeed: 1 });
     state = mustDispatch(
       state,
@@ -33,8 +33,11 @@ describe('P2 Task 2: Repeat (AFK) for Gathering & Production', () => {
     state = res.nextState;
     expect(state.inventory.slots[0]).toEqual({ kind: 'stack', itemId: 'oak_wood', quantity: 3 });
     expect(state.nodes.starter_oak_tree.charges).toBe(0);
-    expect(state.activity.status).toBe('idle');
-    expect(state.activity.lastStopReason).toBe('node_depleted');
+    // D6 (amended 2026-12-09): repeat gathering waits for the respawn instead of stopping
+    expect(state.activity.status).toBe('running');
+    expect(state.activity.lastStopReason).toBeNull();
+    expect(state.activity.elapsedMs).toBe(0);
+    expect(res.events.some((e) => e.type === 'ACTIVITY_STOPPED')).toBe(false);
     expect(state.recentActionIds).toEqual(['sess-oak']);
     const completedIds = res.events
       .filter((e) => e.type === 'ACTIVITY_COMPLETED')
@@ -111,5 +114,47 @@ describe('P2 Task 2: Repeat (AFK) for Gathering & Production', () => {
     state = mustDispatch(state, { type: 'TICK', deltaMs: 6000 }, 8000).nextState;
     expect(state.inventory.slots[0]).toEqual({ kind: 'stack', itemId: 'oak_wood', quantity: 2 });
     expect(state.activity.status).toBe('running');
+  });
+
+  it('repeat gathering resumes after the node respawns and earns no progress while waiting', () => {
+    let state = createInitialGameState({ characterName: 'Aria', saveId: 'r5', nowMs: 0, rngSeed: 1 });
+    state = mustDispatch(
+      state,
+      { type: 'START_GATHERING', nodeId: 'starter_oak_tree', actionId: 'sess-wait', repeat: 'repeat_until_stop' },
+      0
+    ).nextState;
+
+    // 3 cycles end at 12,000 ms; the oak tree respawns 10,000 ms later (22,000 ms)
+    state = mustDispatch(state, { type: 'TICK', deltaMs: 12000 }, 12000).nextState;
+    state = mustDispatch(state, { type: 'TICK', deltaMs: 9999 }, 21999).nextState;
+    expect(state.activity.elapsedMs).toBe(0);
+    expect(state.inventory.slots[0]).toEqual({ kind: 'stack', itemId: 'oak_wood', quantity: 3 });
+
+    // Next cycle runs only from the respawn: 22,000 + 4,000 = 26,000 ms
+    let res = mustDispatch(state, { type: 'TICK', deltaMs: 4000 }, 25999);
+    expect(res.events.some((e) => e.type === 'ACTIVITY_COMPLETED')).toBe(false);
+    res = mustDispatch(res.nextState, { type: 'TICK', deltaMs: 1 }, 26000);
+    state = res.nextState;
+    expect(state.inventory.slots[0]).toEqual({ kind: 'stack', itemId: 'oak_wood', quantity: 4 });
+    expect(
+      res.events
+        .filter((e) => e.type === 'ACTIVITY_COMPLETED')
+        .map((e) => (e as { actionId: string }).actionId)
+    ).toEqual(['sess-wait:3']);
+    expect(state.activity.status).toBe('running');
+  });
+
+  it('a repeat gather paused while waiting for a respawn can be resumed', () => {
+    let state = createInitialGameState({ characterName: 'Aria', saveId: 'r6', nowMs: 0, rngSeed: 1 });
+    state = mustDispatch(
+      state,
+      { type: 'START_GATHERING', nodeId: 'starter_oak_tree', actionId: 'sess-pw', repeat: 'repeat_until_stop' },
+      0
+    ).nextState;
+    state = mustDispatch(state, { type: 'TICK', deltaMs: 12000 }, 12000).nextState;
+    state = mustDispatch(state, { type: 'PAUSE_ACTIVITY', reason: 'user' }, 12000).nextState;
+    state = mustDispatch(state, { type: 'RESUME_ACTIVITY' }, 12000).nextState;
+    expect(state.activity.status).toBe('running');
+    expect(state.nodes.starter_oak_tree.charges).toBe(0);
   });
 });

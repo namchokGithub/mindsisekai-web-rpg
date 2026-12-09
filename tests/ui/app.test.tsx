@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ManualClockAdapter } from '../../src/adapters/clock';
 import { ManualLifecycleAdapter } from '../../src/adapters/lifecycle';
 import { InMemoryStorageAdapter } from '../../src/adapters/storage';
 import { MemoryWriterLockAdapter } from '../../src/adapters/writer-lock';
 import { GameCoordinator } from '../../src/app/coordinator';
+import { CONTENT } from '../../src/core/content';
 import { App } from '../../src/ui/App';
 
 afterEach(() => {
@@ -32,7 +33,9 @@ describe('P0-05 Playable Web UI', () => {
     await waitFor(() => {
       expect(screen.getByText('Lyra')).toBeTruthy();
     });
-    expect(screen.getByText(/2 \/ 2/)).toBeTruthy();
+    const oreMax = CONTENT.nodes.starter_ore_vein.maxCharges;
+    const oreRow = document.getElementById('node-starter_ore_vein')!.closest('.row') as HTMLElement;
+    expect(within(oreRow).getByText(new RegExp(`${oreMax} / ${oreMax}`))).toBeTruthy();
     expect(screen.getAllByText(/^empty$/i)).toHaveLength(8);
 
     fireEvent.click(screen.getByRole('button', { name: /start mining/i }));
@@ -54,7 +57,7 @@ describe('P0-05 Playable Web UI', () => {
     await waitFor(() => {
       expect(screen.getByText(/^Iron Ore$/i)).toBeTruthy();
       expect(screen.getByText(/^1 \/ 20$/)).toBeTruthy();
-      expect(screen.getByText(/^1 \/ 2$/)).toBeTruthy();
+      expect(within(oreRow).getByText(new RegExp(`^${oreMax - 1} / ${oreMax}$`))).toBeTruthy();
     });
 
     // Event Log lives in a closed drawer; open it to see the committed completion.
@@ -233,6 +236,7 @@ describe('P0-05 Playable Web UI', () => {
       repeat: 'repeat_until_stop',
     });
     await c1.tick(10000); // 2 iron_ore
+    await c1.dispatch({ type: 'STOP_ACTIVITY' }); // repeat would otherwise keep mining
     await c1.dispatch({
       type: 'START_CRAFT',
       recipeId: 'smelt_iron_ingot',

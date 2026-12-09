@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sanitizeElapsedMs } from '../../src/core/clock';
+import { CONTENT } from '../../src/core/content';
 import { assertStateInvariants } from '../../src/core/invariants';
 import { createInitialGameState } from '../../src/core/initial-state';
 import { executeTransaction } from '../../src/core/transaction';
@@ -24,7 +25,7 @@ describe('P0-02 Core Execution', () => {
       }
     );
     expect(result.ok).toBe(false);
-    expect(initial.nodes.starter_ore_vein.charges).toBe(2);
+    expect(initial.nodes.starter_ore_vein.charges).toBe(CONTENT.nodes.starter_ore_vein.maxCharges);
     expect(initial.revision).toBe(0);
   });
 

@@ -4,6 +4,7 @@ import { BrowserLifecycleAdapter, ManualLifecycleAdapter } from '../../src/adapt
 import { InMemoryStorageAdapter } from '../../src/adapters/storage';
 import { MemoryWriterLockAdapter } from '../../src/adapters/writer-lock';
 import { GameCoordinator } from '../../src/app/coordinator';
+import { CONTENT } from '../../src/core/content';
 
 function createHarness(
   storage = new InMemoryStorageAdapter(),
@@ -111,7 +112,7 @@ describe('P0-05 GameCoordinator', () => {
     expect(state?.inventory.slots[0]).toEqual({ kind: 'stack', itemId: 'iron_ore', quantity: 1 });
     expect(state?.character.exp).toBe(10);
     expect(state?.skills.mining.exp).toBe(5);
-    expect(state?.nodes.starter_ore_vein.charges).toBe(1);
+    expect(state?.nodes.starter_ore_vein.charges).toBe(CONTENT.nodes.starter_ore_vein.maxCharges - 1);
 
     // Replaying same actionId is rejected
     const replayOk = await h2.coordinator.dispatch({ type: 'START_MINING', actionId: 'a-done' });

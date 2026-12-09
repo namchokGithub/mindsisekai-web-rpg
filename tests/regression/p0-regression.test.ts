@@ -5,8 +5,11 @@ import { ManualLifecycleAdapter } from '../../src/adapters/lifecycle';
 import { IndexedDbStorageAdapter, InMemoryStorageAdapter } from '../../src/adapters/storage';
 import { MemoryWriterLockAdapter } from '../../src/adapters/writer-lock';
 import { GameCoordinator } from '../../src/app/coordinator';
-import { RULES } from '../../src/core/content';
+import { CONTENT, RULES } from '../../src/core/content';
 import { dispatchGameCommand } from '../../src/core/dispatch';
+
+/** Ore vein charges come from content (raised 2 -> 3 on 2026-12-09) so these P0 rules do not pin the value. */
+const ORE_MAX = CONTENT.nodes.starter_ore_vein.maxCharges;
 import { createInitialGameState } from '../../src/core/initial-state';
 
 function createCoordinator(
@@ -33,7 +36,7 @@ describe('P0-06 Regression Suite (T01–T16, re-baselined for v2)', () => {
     expect(state.character.name).toBe('Kael');
     expect(state.character.originId).toBe(RULES.originId);
     expect(state.inventory.slots).toEqual([null, null, null, null, null, null, null, null]);
-    expect(state.nodes.starter_ore_vein.charges).toBe(2);
+    expect(state.nodes.starter_ore_vein.charges).toBe(ORE_MAX);
     await coord.dispose();
   });
 
@@ -47,7 +50,7 @@ describe('P0-06 Regression Suite (T01–T16, re-baselined for v2)', () => {
     expect(state.inventory.slots[0]).toEqual({ kind: 'stack', itemId: 'iron_ore', quantity: 1 });
     expect(state.character.exp).toBe(10);
     expect(state.skills.mining.exp).toBe(5);
-    expect(state.nodes.starter_ore_vein.charges).toBe(1);
+    expect(state.nodes.starter_ore_vein.charges).toBe(ORE_MAX - 1);
     expect(state.activity.status).toBe('idle');
     await coord.dispose();
   });
@@ -62,7 +65,7 @@ describe('P0-06 Regression Suite (T01–T16, re-baselined for v2)', () => {
     expect(state.activity.status).toBe('running');
     expect(state.activity.elapsedMs).toBe(4999);
     expect(state.inventory.slots[0]).toBeNull();
-    expect(state.nodes.starter_ore_vein.charges).toBe(2);
+    expect(state.nodes.starter_ore_vein.charges).toBe(ORE_MAX);
     await coord.dispose();
   });
 
@@ -76,7 +79,7 @@ describe('P0-06 Regression Suite (T01–T16, re-baselined for v2)', () => {
     expect(state.inventory.slots[0]).toEqual({ kind: 'stack', itemId: 'iron_ore', quantity: 1 });
     expect(state.character.exp).toBe(10);
     expect(state.skills.mining.exp).toBe(5);
-    expect(state.nodes.starter_ore_vein.charges).toBe(1);
+    expect(state.nodes.starter_ore_vein.charges).toBe(ORE_MAX - 1);
     expect(state.activity.status).toBe('idle');
     await coord.dispose();
   });
@@ -107,7 +110,7 @@ describe('P0-06 Regression Suite (T01–T16, re-baselined for v2)', () => {
     const state = coord.getSnapshot().state!;
     expect(state.activity.status).toBe('idle');
     expect(state.activity.lastStopReason).toBe('user_stopped');
-    expect(state.nodes.starter_ore_vein.charges).toBe(2);
+    expect(state.nodes.starter_ore_vein.charges).toBe(ORE_MAX);
     expect(state.character.exp).toBe(0);
     await coord.dispose();
   });
@@ -116,30 +119,30 @@ describe('P0-06 Regression Suite (T01–T16, re-baselined for v2)', () => {
     const coord = createCoordinator();
     await coord.init();
     await coord.newGame('Kael');
-    await coord.dispatch({ type: 'START_MINING', actionId: 't07-1' });
-    await coord.tick(5000);
-    await coord.dispatch({ type: 'START_MINING', actionId: 't07-2' });
-    await coord.tick(5000);
+    for (let i = 1; i <= ORE_MAX; i += 1) {
+      await coord.dispatch({ type: 'START_MINING', actionId: `t07-${i}` });
+      await coord.tick(5000);
+    }
     expect(coord.getSnapshot().state?.nodes.starter_ore_vein.charges).toBe(0);
-    expect(await coord.dispatch({ type: 'START_MINING', actionId: 't07-3' })).toBe(false);
+    expect(await coord.dispatch({ type: 'START_MINING', actionId: 't07-x' })).toBe(false);
     expect(coord.getSnapshot().errorMessage).toContain('node_depleted');
     await coord.dispose();
   });
 
-  it('T08: Node respawns to 2 charges after 10,000 ms without granting rewards', async () => {
+  it('T08: Node respawns to max charges after 10,000 ms without granting rewards', async () => {
     const coord = createCoordinator();
     await coord.init();
     await coord.newGame('Kael');
-    await coord.dispatch({ type: 'START_MINING', actionId: 't08-1' });
-    await coord.tick(5000);
-    await coord.dispatch({ type: 'START_MINING', actionId: 't08-2' });
-    await coord.tick(5000);
+    for (let i = 1; i <= ORE_MAX; i += 1) {
+      await coord.dispatch({ type: 'START_MINING', actionId: `t08-${i}` });
+      await coord.tick(5000);
+    }
     await coord.tick(10000);
     const state = coord.getSnapshot().state!;
-    expect(state.nodes.starter_ore_vein.charges).toBe(2);
+    expect(state.nodes.starter_ore_vein.charges).toBe(ORE_MAX);
     expect(state.nodes.starter_ore_vein.respawnRemainingMs).toBe(0);
-    expect(state.inventory.slots[0]).toEqual({ kind: 'stack', itemId: 'iron_ore', quantity: 2 });
-    expect(state.character.exp).toBe(20);
+    expect(state.inventory.slots[0]).toEqual({ kind: 'stack', itemId: 'iron_ore', quantity: ORE_MAX });
+    expect(state.character.exp).toBe(10 * ORE_MAX);
     await coord.dispose();
   });
 
@@ -174,7 +177,7 @@ describe('P0-06 Regression Suite (T01–T16, re-baselined for v2)', () => {
     const completed = dispatchGameCommand(state, { type: 'TICK', deltaMs: 5000 }, 5000);
     if (!completed.ok) throw new Error(completed.reason);
     expect(completed.nextState.activity.lastStopReason).toBe('inventory_full');
-    expect(completed.nextState.nodes.starter_ore_vein.charges).toBe(2);
+    expect(completed.nextState.nodes.starter_ore_vein.charges).toBe(ORE_MAX);
     expect(completed.nextState.character.exp).toBe(0);
     expect(completed.nextState.skills.mining.exp).toBe(0);
   });
@@ -220,7 +223,7 @@ describe('P0-06 Regression Suite (T01–T16, re-baselined for v2)', () => {
     expect(state.inventory.slots[0]).toEqual({ kind: 'stack', itemId: 'iron_ore', quantity: 1 });
     expect(state.character.exp).toBe(10);
     expect(state.skills.mining.exp).toBe(5);
-    expect(state.nodes.starter_ore_vein.charges).toBe(1);
+    expect(state.nodes.starter_ore_vein.charges).toBe(ORE_MAX - 1);
     await c2.dispose();
   });
 

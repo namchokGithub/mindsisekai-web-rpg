@@ -58,13 +58,17 @@ export function startGathering(
   ];
 }
 
-export function revalidateGathering(draft: GameState, nodeId: NodeId): void {
+export function revalidateGathering(
+  draft: GameState,
+  nodeId: NodeId,
+  options?: { allowDepleted?: boolean }
+): void {
   const def = CONTENT.nodes[nodeId];
   const node = draft.nodes[nodeId];
   if (!def || !node) {
     reject('unknown_target', `unknown gathering node "${String(nodeId)}"`);
   }
-  if (node.charges < RULES.nodeChargeCost) {
+  if (!options?.allowDepleted && node.charges < RULES.nodeChargeCost) {
     reject('node_depleted', `no charges remaining on ${def.name}`);
   }
   if (!canApplyItemDelta(draft.inventory, [], [def.output])) {

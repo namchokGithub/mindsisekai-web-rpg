@@ -1,4 +1,4 @@
-import { CONTENT, type NodeId, type RecipeId } from './content';
+import { CONTENT, RULES, type NodeId, type RecipeId } from './content';
 import { currentStats } from './equipment';
 import { completeHarvest, revalidateHarvest } from './farming';
 import { completeGathering, revalidateGathering } from './gathering';
@@ -25,6 +25,18 @@ export function setActivityRepeat(
       timestampMs: nowMs,
     },
   ];
+}
+
+/**
+ * D6 (amended 2026-12-09): a running repeat gather whose node is depleted waits for the respawn.
+ * While waiting it makes no progress; the cycle starts counting again once the node has charges.
+ */
+export function isWaitingForRespawn(state: GameState): boolean {
+  if (state.activity.status !== 'running' || state.activity.kind !== 'gather') {
+    return false;
+  }
+  const node = state.nodes[state.activity.targetId as NodeId];
+  return node !== undefined && node.charges < RULES.nodeChargeCost;
 }
 
 export function pauseActivity(
@@ -62,7 +74,10 @@ export function resumeActivity(
   }
 
   if (draft.activity.kind === 'gather') {
-    revalidateGathering(draft, draft.activity.targetId as NodeId);
+    // A repeat gather may be resumed while its node is depleted: it waits for the respawn (D6).
+    revalidateGathering(draft, draft.activity.targetId as NodeId, {
+      allowDepleted: draft.activity.repeat === 'repeat_until_stop',
+    });
   } else if (draft.activity.kind === 'craft' && revalidateCraft) {
     revalidateCraft(draft);
   } else if (draft.activity.kind === 'harvest') {
@@ -128,6 +143,10 @@ export function tickActivity(
   let remaining = deltaMs;
 
   while (remaining > 0 && draft.activity.status === 'running' && draft.activity.actionId !== null) {
+    if (isWaitingForRespawn(draft)) {
+      // Waiting time earns no progress (D6); advanceSimulation resumes the cycle after the respawn.
+      break;
+    }
     const needed = Math.max(0, draft.activity.durationMs - draft.activity.elapsedMs);
     if (remaining < needed) {
       draft.activity.elapsedMs += remaining;
@@ -164,7 +183,9 @@ export function tickActivity(
         ? explainStartBlock(draft, { kind: 'gather', nodeId: targetId as NodeId })
         : explainStartBlock(draft, { kind: 'craft', recipeId: targetId as RecipeId });
 
-    if (block !== null) {
+    // D6 (amended 2026-12-09): repeat gathering waits on a depleted node instead of stopping.
+    const waitForRespawn = kind === 'gather' && block === 'node_depleted';
+    if (block !== null && !waitForRespawn) {
       const stopReason = mapBlockToStopReason(block) ?? 'completed';
       draft.activity.lastStopReason = stopReason;
       events.push({

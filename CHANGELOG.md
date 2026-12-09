@@ -12,6 +12,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ### Changed
 
+- **Repeat gathering waits for the node to respawn** instead of stopping when it runs out, so leaving the game (or offline progress) keeps gathering. The Now bar shows "Waiting" with the respawn timer. A repeat gather now keeps going until you press Stop and does not hand over to the queue; it still stops when the bag is full. Spec P2 D6 amended (playtest `23cf7873`: 48 depletion stops, 4 h idle with no gains).
+- Starter Ore Vein has 3 charges (was 2), the same as the oak tree and the pond.
 - Activity progress bars and timers (activity, respawn, combat actions, Guard, skill cooldowns) now move smoothly between the 1s ticks, with tenths of a second under 10s (e.g. `2.3s / 5.0s`). This only changes the display: ticks, commits, saves and the event log stay the same.
 
 ### Fixed

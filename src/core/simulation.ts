@@ -1,4 +1,4 @@
-import { tickActivity } from './activity';
+import { isWaitingForRespawn, tickActivity } from './activity';
 import { tickCombat } from './combat';
 import { tickWorldTimeAndPlots } from './farming';
 import { tickNodeRespawns } from './gathering';
@@ -39,8 +39,10 @@ export function advanceSimulation(
   let remaining = deltaMs;
   while (remaining > 0) {
     const respawnStep = nextNodeRespawnMs(draft);
+    // Read before this step's respawns: a gather waiting on its node earns nothing until the respawn boundary (D6).
+    const waiting = isWaitingForRespawn(draft);
     const activityStep =
-      draft.activity.status === 'running' && draft.activity.actionId !== null
+      draft.activity.status === 'running' && draft.activity.actionId !== null && !waiting
         ? Math.max(0, draft.activity.durationMs - draft.activity.elapsedMs)
         : Number.POSITIVE_INFINITY;
 
@@ -65,7 +67,9 @@ export function advanceSimulation(
     }
 
     // 3. Activity progression for this exact boundary step
-    events.push(...tickActivity(draft, step, nowMs, completeCraft));
+    if (!waiting) {
+      events.push(...tickActivity(draft, step, nowMs, completeCraft));
+    }
 
     // 4. Start next queued entry at safe boundary if now idle
     if (draft.activity.status === 'idle' && draft.encounter === null) {

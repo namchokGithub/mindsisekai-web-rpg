@@ -9,7 +9,7 @@
    - `R = 0`: `+0.0%` | `R = 1`: `+10.0%` | `R = 2`: `+16.7%` | `R = 4`: `+25.0%` | `R -> inf`: `< +50.0%`.
    - Combat stats (`attack`, `armor`, `maxHp`) and production speed are completely unaffected by Legacy, preventing multiplicative power-creep.
 2. **Online Repeat vs. Offline Reconciliation Parity (`D5`):**
-   - Running `starter_ore_vein` (`baseDurationMs: 5000`, `maxCharges: 2`, `respawnMs: 10000`) for a 10-minute window (`600,000 ms`) produces identical ore output online (`1000 ms` ticks) and offline (`reconcileOffline`), with node depletion & respawn cycles properly gating throughput.
+   - Running `starter_ore_vein` (`baseDurationMs: 5000`, `maxCharges: 2` at the time of this report — raised to `3` on 2026-12-09, `respawnMs: 10000`) for a 10-minute window (`600,000 ms`) produces identical ore output online (`1000 ms` ticks) and offline (`reconcileOffline`), with node depletion & respawn cycles properly gating throughput.
 3. **Inventory Pressure & Economy (`D5`):**
    - `8` bag slots × `20` material stack limit = `160` max material units before bag-full stop (`inventory_full`), preventing unbounded AFK/offline accumulation.
    - Merchant prices (`iron_ore: 4g`, `oak_wood: 3g`, `iron_ingot: 10g`, `wheat_seed: 5g` buy) keep crafting and quest rewards meaningful without trivializing progression.

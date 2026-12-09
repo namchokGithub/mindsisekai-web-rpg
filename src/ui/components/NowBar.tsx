@@ -1,3 +1,4 @@
+import { isWaitingForRespawn } from '../../core/activity';
 import { CONTENT, RULES, type NodeId } from '../../core/content';
 import type { GameState, RepeatMode } from '../../core/types';
 import { liveSeconds, reasonText, targetText } from '../labels';
@@ -45,9 +46,13 @@ export function NowBar({
 
   if (activity.status !== 'idle' && activity.kind) {
     const running = activityRunning;
-    const liveElapsed = running
-      ? Math.min(activity.durationMs, activity.elapsedMs + sinceCommit)
-      : activity.elapsedMs;
+    // Repeat gathering on a depleted node waits for the respawn and makes no progress meanwhile.
+    const waiting = isWaitingForRespawn(state);
+    const waitNode = waiting ? state.nodes[activity.targetId as NodeId] : undefined;
+    const liveElapsed =
+      running && !waiting
+        ? Math.min(activity.durationMs, activity.elapsedMs + sinceCommit)
+        : activity.elapsedMs;
     const mode =
       activity.repeat === 'repeat_until_stop' ? `Repeat · cycle ${activity.cycleIndex + 1}` : 'Once';
     return (
@@ -56,8 +61,8 @@ export function NowBar({
           <div className="now-head">
             <span className="now-label">{KIND_VERB[activity.kind] ?? 'Activity'}</span>
             <span className="now-title">{targetText(activity.kind, activity.targetId)}</span>
-            <span className={`chip${running ? ' chip-active' : ' chip-gold'}`}>
-              {running ? 'Running' : 'Paused'}
+            <span className={`chip${running && !waiting ? ' chip-active' : ' chip-gold'}`}>
+              {waiting ? 'Waiting' : running ? 'Running' : 'Paused'}
             </span>
             <span className="chip">{mode}</span>
             {queueChip}
@@ -68,10 +73,12 @@ export function NowBar({
               max={activity.durationMs}
               size="lg"
               label="Activity progress"
-              live={running}
+              live={running && !waiting}
             />
             <span className="num meta">
-              {liveSeconds(liveElapsed, 'elapsed')} / {liveSeconds(activity.durationMs, 'elapsed')}
+              {waitNode
+                ? `Node respawns in ${liveSeconds(waitNode.respawnRemainingMs - sinceCommit)}`
+                : `${liveSeconds(liveElapsed, 'elapsed')} / ${liveSeconds(activity.durationMs, 'elapsed')}`}
             </span>
           </div>
           {!running && activity.lastStopReason && (
