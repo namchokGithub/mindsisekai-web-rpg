@@ -7,12 +7,10 @@ import type { RepeatMode } from '../core/types';
 import './App.css';
 import { CharacterPanel } from './components/CharacterPanel';
 import { CombatPanel } from './components/CombatPanel';
-import { CraftingPanel } from './components/CraftingPanel';
 import { EnhanceModal } from './components/EnhanceModal';
 import { EquipmentPanel } from './components/EquipmentPanel';
 import { EventLogPanel } from './components/EventLogPanel';
 import { FeedbackLayer } from './components/FeedbackLayer';
-import { GatheringPanel } from './components/GatheringPanel';
 import { HomePanel } from './components/HomePanel';
 import { HudBar } from './components/HudBar';
 import { InventoryPanel } from './components/InventoryPanel';
@@ -33,6 +31,7 @@ import { WorldPanel } from './components/WorldPanel';
 import { DockTabs, RightDock, type DockTab } from './components/RightDock';
 import { Sidebar } from './components/Sidebar';
 import { Stage } from './components/Stage';
+import { Dashboard } from './components/Dashboard';
 import { FarmPanel } from './components/FarmPanel';
 import { GatherSkillPage, ProductionSkillPage } from './components/SkillPages';
 import { hasStage, sceneFor, type PageId } from './nav';
@@ -203,6 +202,12 @@ export function App({ coordinator }: AppProps) {
   const selectPage = (next: PageId) => {
     setPage(next);
     setNavExpanded(false);
+  };
+  /** Opens a dock tab: the docked panel on wide screens, the drawer below 1280px. */
+  const openDock = (tab: DockTab) => {
+    setDockTab(tab);
+    if (isWideScreen()) setDockCollapsedSaved(false);
+    else setBagOpen(true);
   };
   const activityControls = {
     onToggleRepeat: (repeat: RepeatMode) =>
@@ -429,18 +434,14 @@ export function App({ coordinator }: AppProps) {
         );
       case 'dashboard':
       default:
-        // S4 replaces this with the real dashboard; for now it keeps the old Overview actions.
         return (
-          <div className="overview">
-            <div className="stack">
-              <GatheringPanel state={state} disabled={halted} onStart={startGathering} />
-              <CraftingPanel state={state} disabled={halted} onStartCraft={startCraft} />
-              {combatPanel}
-            </div>
-            <div className="stack">
-              <CharacterPanel state={state} />
-            </div>
-          </div>
+          <Dashboard
+            state={state}
+            disabled={halted}
+            onNavigate={selectPage}
+            onOpenDock={openDock}
+            onClaimQuest={(questId) => void coordinator.dispatch({ type: 'CLAIM_QUEST', questId })}
+          />
         );
     }
   };

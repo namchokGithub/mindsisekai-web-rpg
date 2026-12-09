@@ -13,6 +13,11 @@ afterEach(() => {
   cleanup();
 });
 
+/** Opens a page from the sidebar (entries read "<Label> <level>"). */
+function goTo(label: RegExp) {
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: label }));
+}
+
 describe('P0-05 Playable Web UI', () => {
   it('creates a new character, starts/pauses mining via coordinator commands, and renders committed state', async () => {
     const coordinator = new GameCoordinator({
@@ -31,10 +36,11 @@ describe('P0-05 Playable Web UI', () => {
     fireEvent.click(screen.getByRole('button', { name: /new game/i }));
 
     await waitFor(() => {
-      expect(screen.getByText('Lyra')).toBeTruthy();
+      expect(screen.getAllByText('Lyra').length).toBeGreaterThan(0);
     });
+    goTo(/^mining/i);
     const oreMax = CONTENT.nodes.starter_ore_vein.maxCharges;
-    const oreRow = document.getElementById('node-starter_ore_vein')!.closest('.row') as HTMLElement;
+    const oreRow = document.getElementById('node-starter_ore_vein')!.closest('.action-card') as HTMLElement;
     expect(within(oreRow).getByText(new RegExp(`${oreMax} / ${oreMax}`))).toBeTruthy();
     expect(screen.getAllByText(/^empty$/i)).toHaveLength(8);
 
@@ -81,6 +87,7 @@ describe('P0-05 Playable Web UI', () => {
 
     render(<App coordinator={coordinator} />);
 
+    goTo(/^mining/i);
     storage.failNextCommitMessage = 'QuotaExceededError';
     await coordinator.dispatch({ type: 'START_MINING', actionId: 'a-err' });
 
@@ -107,6 +114,7 @@ describe('P0-05 Playable Web UI', () => {
 
     render(<App coordinator={coordinator} />);
 
+    goTo(/^talents/i);
     expect(screen.getByText(/Lv 1 · 10 \/ 50/i)).toBeTruthy();
     expect(screen.getByText(/Lv 1 · 5 \/ 25/i)).toBeTruthy();
 
@@ -140,7 +148,8 @@ describe('P0-05 Playable Web UI', () => {
     render(<App coordinator={coordinator} />);
 
     // Click Smelt Iron Ingot
-    fireEvent.click(screen.getByRole('button', { name: /smelt iron ingot/i }));
+    goTo(/^smithing/i);
+    fireEvent.click(screen.getByRole('button', { name: /^start smelt iron ingot/i }));
     await waitFor(() => {
       expect(coordinator.getSnapshot().state?.activity.kind).toBe('craft');
       expect(coordinator.getSnapshot().state?.activity.targetId).toBe('smelt_iron_ingot');
@@ -148,6 +157,7 @@ describe('P0-05 Playable Web UI', () => {
     await coordinator.tick(3000);
 
     // Start Combat vs Green Slime and use Slash -> Slash button shows cooldown & disabled
+    goTo(/^combat/i);
     fireEvent.click(screen.getByRole('button', { name: /fight green slime/i }));
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /^slash/i })).toBeTruthy();
@@ -201,6 +211,7 @@ describe('P0-05 Playable Web UI', () => {
     render(<App coordinator={coordinator} />);
 
     // Start Mining disabled with the pending-loot reason in player-facing words
+    goTo(/^mining/i);
     expect((screen.getByRole('button', { name: /start mining/i }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getAllByText(/claim pending loot first/i).length).toBeGreaterThan(0);
 
