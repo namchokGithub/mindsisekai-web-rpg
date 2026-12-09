@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { CONTENT, RULES, type ItemId } from '../../core/content';
 import type { GameState } from '../../core/types';
 import { itemIcon } from '../pixel/icon-map';
@@ -11,6 +12,7 @@ interface MerchantPanelProps {
 }
 
 export function MerchantPanel({ state, disabled = false, onBuy, onSell }: MerchantPanelProps) {
+  const [customQtys, setCustomQtys] = useState<Record<number, number>>({});
   const buyEntries = Object.entries(CONTENT.merchantBuyPrices) as Array<[ItemId, number]>;
   const gold = state.wallet.gold;
 
@@ -77,10 +79,55 @@ export function MerchantPanel({ state, disabled = false, onBuy, onSell }: Mercha
                     <span className="chip chip-gold">{sellPrice} gold each</span>
                   </div>
                 </div>
-                <div className="row-actions">
-                  <button type="button" disabled={disabled} onClick={() => onSell(idx, 1)}>
+                <div className="row-actions" style={{ flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn-sm"
+                    disabled={disabled}
+                    onClick={() => onSell(idx, 1)}
+                  >
                     Sell 1 (+{sellPrice}g)
                   </button>
+                  {slot.kind === 'stack' && slot.quantity > 1 && (() => {
+                    const maxQty = slot.quantity;
+                    const chosen = Math.min(Math.max(1, Math.floor(customQtys[idx] ?? 1)), maxQty);
+                    return (
+                      <>
+                        <input
+                          type="number"
+                          aria-label={`Sell quantity for ${itemDef.name} in slot ${idx + 1}`}
+                          min={1}
+                          max={maxQty}
+                          value={chosen}
+                          disabled={disabled}
+                          onChange={(e) => {
+                            const val = Number(e.target.value);
+                            setCustomQtys((prev) => ({
+                              ...prev,
+                              [idx]: Number.isFinite(val) ? val : 1,
+                            }));
+                          }}
+                          style={{ width: '64px', padding: '4px 6px' }}
+                        />
+                        <button
+                          type="button"
+                          className="btn-sm"
+                          disabled={disabled}
+                          onClick={() => onSell(idx, chosen)}
+                        >
+                          Sell {chosen} (+{chosen * sellPrice}g)
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-sm btn-primary"
+                          disabled={disabled}
+                          onClick={() => onSell(idx, maxQty)}
+                        >
+                          Sell All (+{maxQty * sellPrice}g)
+                        </button>
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
             );
