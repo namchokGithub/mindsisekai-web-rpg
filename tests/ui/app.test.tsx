@@ -53,10 +53,13 @@ describe('P0-05 Playable Web UI', () => {
     await coordinator.tick(5000);
     await waitFor(() => {
       expect(screen.getByText(/^Iron Ore$/i)).toBeTruthy();
-      expect(screen.getByText(/Completed Starter Ore Vein: \+1 Iron Ore/i)).toBeTruthy();
       expect(screen.getByText(/^1 \/ 20$/)).toBeTruthy();
       expect(screen.getByText(/^1 \/ 2$/)).toBeTruthy();
     });
+
+    // Event Log lives in a closed drawer; open it to see the committed completion.
+    fireEvent.click(screen.getByRole('button', { name: /open event log/i }));
+    expect(screen.getByText(/Completed Starter Ore Vein: \+1 Iron Ore/i)).toBeTruthy();
 
     await coordinator.dispose();
   });
@@ -151,7 +154,7 @@ describe('P0-05 Playable Web UI', () => {
     await waitFor(() => {
       const slashBtn = screen.getByRole('button', { name: /slash/i }) as HTMLButtonElement;
       expect(slashBtn.disabled).toBe(true);
-      expect(slashBtn.textContent).toMatch(/5\.0s|5000/);
+      expect(slashBtn.textContent).toMatch(/\b5(\.0)?s\b/);
     });
 
     await coordinator.dispose();
