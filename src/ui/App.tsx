@@ -1,6 +1,6 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { GameCoordinator } from '../app/coordinator';
-import type { NodeId } from '../core/content';
+import type { NodeId, RecipeId } from '../core/content';
 import type { EnhanceTarget } from '../core/enhancement';
 import { getSkillPoints } from '../core/skill-tree';
 import type { RepeatMode } from '../core/types';
@@ -20,7 +20,6 @@ import { JournalPanel } from './components/JournalPanel';
 import { MainMenu } from './components/MainMenu';
 import { MerchantPanel } from './components/MerchantPanel';
 import { NowBar } from './components/NowBar';
-import { NAV_ICON } from './pixel/icon-map';
 import { PixelIcon } from './pixel/PixelIcon';
 import { resolveTransferQty, type TransferPreset } from './drag';
 import { OfflineSummaryBanner } from './components/OfflineSummaryBanner';
@@ -31,31 +30,59 @@ import { SettingsPanel } from './components/SettingsPanel';
 import { SkillTreePanel } from './components/SkillTreePanel';
 import { Snackbar } from './components/Snackbar';
 import { WorldPanel } from './components/WorldPanel';
+import { DockTabs, RightDock, type DockTab } from './components/RightDock';
+import { Sidebar } from './components/Sidebar';
+import { Stage } from './components/Stage';
+import { hasStage, sceneFor, type PageId } from './nav';
 
-type NavTab = 'overview' | 'skills' | 'home' | 'world' | 'merchant' | 'journal' | 'rebirth' | 'settings';
+const DOCK_COLLAPSED_KEY = 'mindsisekai.ui.dockCollapsed';
+const WIDE_QUERY = '(min-width: 1280px)';
 
-/** First four stay in the mobile bottom bar; the rest open from "More". */
-const NAV_ITEMS: readonly { id: NavTab; label: string; secondary?: boolean }[] = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'skills', label: 'Skills' },
-  { id: 'home', label: 'Home' },
-  { id: 'world', label: 'World' },
-  { id: 'merchant', label: 'Merchant', secondary: true },
-  { id: 'journal', label: 'Journal', secondary: true },
-  { id: 'rebirth', label: 'Rebirth', secondary: true },
-  { id: 'settings', label: 'Settings', secondary: true },
-];
+function readDockCollapsed(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(DOCK_COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** True when the right dock is shown (CSS hides it below 1280px). */
+function isWideScreen(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia?.(WIDE_QUERY).matches === true;
+}
 
 interface AppProps {
   coordinator: GameCoordinator;
 }
 
 export function App({ coordinator }: AppProps) {
-  const [activeTab, setActiveTab] = useState<NavTab>('overview');
+  const [page, setPage] = useState<PageId>('dashboard');
+  const [dockTab, setDockTab] = useState<DockTab>('bag');
+  const [dockCollapsed, setDockCollapsed] = useState<boolean>(readDockCollapsed);
   const [navExpanded, setNavExpanded] = useState(false);
   const [enhanceTarget, setEnhanceTarget] = useState<EnhanceTarget | null>(null);
   const [transferPreset, setTransferPreset] = useState<TransferPreset>('max');
   const [bagOpen, setBagOpen] = useState(false);
+
+  const setDockCollapsedSaved = useCallback((collapsed: boolean) => {
+    setDockCollapsed(collapsed);
+    try {
+      localStorage.setItem(DOCK_COLLAPSED_KEY, collapsed ? '1' : '0');
+    } catch {
+      // UI preference only; ignore storage errors.
+    }
+  }, []);
+
+  /** HUD bag button / B key: the dock on wide screens, the drawer below 1280px. */
+  const toggleBag = useCallback(() => {
+    if (isWideScreen()) {
+      setDockTab('bag');
+      setDockCollapsedSaved(!(dockCollapsed === false && dockTab === 'bag'));
+      return;
+    }
+    setDockTab('bag');
+    setBagOpen((prev) => !prev);
+  }, [dockCollapsed, dockTab, setDockCollapsedSaved]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -70,12 +97,12 @@ export function App({ coordinator }: AppProps) {
         return;
       }
       if ((e.key === 'b' || e.key === 'B') && !enhanceTarget) {
-        setBagOpen((prev) => !prev);
+        toggleBag();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [bagOpen, enhanceTarget]);
+  }, [bagOpen, enhanceTarget, toggleBag]);
   const snapshot = useSyncExternalStore(
     (listener) => coordinator.subscribe(listener),
     () => coordinator.getSnapshot()
@@ -169,9 +196,10 @@ export function App({ coordinator }: AppProps) {
     })();
   };
 
-  const unspentSkillPoints = getSkillPoints(snapshot.state).available;
-  const selectTab = (tab: NavTab) => {
-    setActiveTab(tab);
+  const state = snapshot.state;
+  const unspentSkillPoints = getSkillPoints(state).available;
+  const selectPage = (next: PageId) => {
+    setPage(next);
     setNavExpanded(false);
   };
   const activityControls = {
@@ -189,61 +217,240 @@ export function App({ coordinator }: AppProps) {
       }),
   };
 
+  const startGathering = (nodeId: NodeId, repeat: RepeatMode) =>
+    void coordinator.dispatch({
+      type: 'START_GATHERING',
+      nodeId,
+      actionId: coordinator.nextActionId('gather'),
+      repeat,
+    });
+  const startCraft = (recipeId: RecipeId, repeat: RepeatMode) =>
+    void coordinator.dispatch({
+      type: 'START_CRAFT',
+      recipeId,
+      actionId: coordinator.nextActionId('craft'),
+      repeat,
+    });
+
+  const inventoryPanel = (
+    <InventoryPanel
+      inventory={state.inventory}
+      disabled={halted}
+      canEquip={canEquip}
+      canUseConsumable={state.encounter === null}
+      transferPreset={transferPreset}
+      onChangeTransferPreset={setTransferPreset}
+      onEquip={(slotIndex) => void coordinator.dispatch({ type: 'EQUIP_ITEM', slotIndex })}
+      onUseItem={(slotIndex) => void coordinator.dispatch({ type: 'USE_ITEM', slotIndex })}
+      onDeposit={(bagSlotIndex, quantity) =>
+        void coordinator.dispatch({ type: 'DEPOSIT_TO_STORAGE', bagSlotIndex, quantity })
+      }
+      onWithdraw={(storageSlotIndex) => {
+        const qty = resolveTransferQty(state.home.storage.slots[storageSlotIndex], transferPreset);
+        void coordinator.dispatch({ type: 'WITHDRAW_FROM_STORAGE', storageSlotIndex, quantity: qty });
+      }}
+      onEnhanceBag={(slotIndex) => setEnhanceTarget({ location: 'bag', slotIndex })}
+      onDiscard={(slotIndex, quantity) =>
+        void coordinator.dispatch({ type: 'DISCARD_ITEM', slotIndex, quantity })
+      }
+    />
+  );
+  const dockPanels: Record<DockTab, ReactNode> = {
+    bag: inventoryPanel,
+    equipment: (
+      <EquipmentPanel
+        state={state}
+        disabled={halted}
+        onUnequip={(equipSlot) => void coordinator.dispatch({ type: 'UNEQUIP_ITEM', equipSlot })}
+        onEnhanceEquipped={(equipSlot) => setEnhanceTarget({ location: 'equipped', equipSlot })}
+      />
+    ),
+    queue: (
+      <QueuePanel
+        state={state}
+        disabled={halted}
+        onEnqueue={(kind, targetId, repeat) =>
+          void coordinator.dispatch({
+            type: 'ENQUEUE_ACTIVITY',
+            entryId: coordinator.nextActionId(kind === 'gather' ? 'gather' : 'craft'),
+            kind,
+            targetId,
+            repeat,
+            offlineAllowed: true,
+          })
+        }
+        onRemove={(entryId) => void coordinator.dispatch({ type: 'REMOVE_QUEUE_ENTRY', entryId })}
+        onSkipHead={() => void coordinator.dispatch({ type: 'SKIP_QUEUE_HEAD' })}
+        onResumeQueue={() => void coordinator.dispatch({ type: 'RESUME_QUEUE' })}
+        onToggleOfflineQueue={(allowed) =>
+          void coordinator.dispatch({ type: 'SET_QUEUE_OFFLINE_ALLOWED', allowed })
+        }
+      />
+    ),
+  };
+
+  const combatPanel = (
+    <CombatPanel
+      state={state}
+      disabled={halted}
+      onStartEncounter={startEncounterWithAuto}
+      onUseSkill={(skillId) => void coordinator.dispatch({ type: 'USE_COMBAT_SKILL', skillId })}
+      onPause={() => void coordinator.dispatch({ type: 'PAUSE_ENCOUNTER', reason: 'user' })}
+      onResume={resumeEncounterWithAuto}
+      onRetreat={() => void coordinator.dispatch({ type: 'RETREAT' })}
+    />
+  );
+  const homePanel = (
+    <HomePanel
+      state={state}
+      disabled={halted}
+      transferPreset={transferPreset}
+      onChangeTransferPreset={setTransferPreset}
+      onPlant={(plotId) => void coordinator.dispatch({ type: 'PLANT_SEED', plotId })}
+      onHarvest={(plotId) =>
+        void coordinator.dispatch({
+          type: 'START_HARVEST',
+          plotId,
+          actionId: coordinator.nextActionId('harvest'),
+        })
+      }
+      onDeposit={(bagSlotIndex, quantity) =>
+        void coordinator.dispatch({ type: 'DEPOSIT_TO_STORAGE', bagSlotIndex, quantity })
+      }
+      onWithdraw={(storageSlotIndex, quantity) =>
+        void coordinator.dispatch({ type: 'WITHDRAW_FROM_STORAGE', storageSlotIndex, quantity })
+      }
+      onUpgradeForge={() => void coordinator.dispatch({ type: 'UPGRADE_FORGE' })}
+      onUpgradeBag={() => void coordinator.dispatch({ type: 'UPGRADE_BAG' })}
+    />
+  );
+
+  const renderPage = (): ReactNode => {
+    switch (page) {
+      case 'mining':
+      case 'woodcutting':
+      case 'fishing':
+        return <GatheringPanel state={state} disabled={halted} skill={page} onStart={startGathering} />;
+      case 'smithing':
+      case 'crafting':
+      case 'cooking':
+      case 'alchemy':
+        return <CraftingPanel state={state} disabled={halted} skill={page} onStartCraft={startCraft} />;
+      case 'farming':
+      case 'home':
+        // S2 moves the plots to their own Farming page; until then both show Home & Farming.
+        return homePanel;
+      case 'combat':
+        return combatPanel;
+      case 'talents':
+        return (
+          <div className="layout-grid">
+            <CharacterPanel state={state} />
+            <SkillTreePanel
+              state={state}
+              disabled={halted}
+              onSelectClass={(classId) => void coordinator.dispatch({ type: 'SELECT_CLASS', classId })}
+              onAllocateNode={(nodeId) => void coordinator.dispatch({ type: 'ALLOCATE_SKILL_NODE', nodeId })}
+              onRespec={() => void coordinator.dispatch({ type: 'RESPEC_SKILL_TREE' })}
+            />
+          </div>
+        );
+      case 'world':
+        return (
+          <WorldPanel
+            state={state}
+            disabled={halted}
+            onSelectArea={(areaId) => void coordinator.dispatch({ type: 'SELECT_AREA', areaId })}
+            onStartDungeon={(dungeonId) =>
+              void (async () => {
+                await ensureBetaAutoCombat();
+                await coordinator.dispatch({
+                  type: 'START_DUNGEON',
+                  dungeonId,
+                  runId: coordinator.nextActionId('dungeon'),
+                });
+              })()
+            }
+            onContinueDungeon={() =>
+              void (async () => {
+                await ensureBetaAutoCombat();
+                await coordinator.dispatch({ type: 'CONTINUE_DUNGEON' });
+              })()
+            }
+            onAbandonDungeon={() => void coordinator.dispatch({ type: 'ABANDON_DUNGEON' })}
+            onClaimQuest={(questId) => void coordinator.dispatch({ type: 'CLAIM_QUEST', questId })}
+          />
+        );
+      case 'merchant':
+        return (
+          <MerchantPanel
+            state={state}
+            disabled={halted}
+            onBuy={(itemId, quantity) => void coordinator.dispatch({ type: 'BUY_ITEM', itemId, quantity })}
+            onSell={(slotIndex, quantity) => void coordinator.dispatch({ type: 'SELL_ITEM', slotIndex, quantity })}
+          />
+        );
+      case 'journal':
+        return <JournalPanel state={state} />;
+      case 'rebirth':
+        return (
+          <RebirthPanel
+            state={state}
+            disabled={halted}
+            onConfirmRebirth={(params) => void coordinator.dispatch({ type: 'CONFIRM_REBIRTH', ...params })}
+          />
+        );
+      case 'settings':
+        return (
+          <SettingsPanel
+            state={state}
+            recoveredFromBackup={snapshot.recoveredFromBackup}
+            disabled={halted}
+            onExportSave={() => coordinator.exportSaveJson()}
+            onImportSave={(rawText) => coordinator.importSaveJson(rawText)}
+            onExportEventLog={() => coordinator.exportEventLog()}
+            onToggleOfflineConsent={(enabled) =>
+              void coordinator.dispatch({ type: 'SET_OFFLINE_CONSENT', enabled })
+            }
+          />
+        );
+      case 'dashboard':
+      default:
+        // S4 replaces this with the real dashboard; for now it keeps the old Overview actions.
+        return (
+          <div className="overview">
+            <div className="stack">
+              <GatheringPanel state={state} disabled={halted} onStart={startGathering} />
+              <CraftingPanel state={state} disabled={halted} onStartCraft={startCraft} />
+              {combatPanel}
+            </div>
+            <div className="stack">
+              <CharacterPanel state={state} />
+            </div>
+          </div>
+        );
+    }
+  };
+
   return (
-    <div className="game-shell">
-      <nav className="sidebar" aria-label="Main" data-expanded={navExpanded}>
-        <div className="brand">
-          <img src="/images/slimekai-192.png" alt="" width={36} height={36} />
-          <span>MindsIsekai</span>
-        </div>
-        <ul className="nav-list">
-          {NAV_ITEMS.map((item) => (
-            <li key={item.id} data-secondary={item.secondary === true}>
-              <button
-                type="button"
-                className="nav-item"
-                aria-current={activeTab === item.id ? 'page' : undefined}
-                onClick={() => selectTab(item.id)}
-              >
-                <PixelIcon name={NAV_ICON[item.id] ?? 'star'} scale={2} />
-                <span>{item.label}</span>
-                {item.id === 'skills' && unspentSkillPoints > 0 && (
-                  <span className="nav-badge num">
-                    {unspentSkillPoints}
-                    <span className="visually-hidden"> unspent skill points</span>
-                  </span>
-                )}
-              </button>
-            </li>
-          ))}
-          <li className="nav-more">
-            <button
-              type="button"
-              className="nav-item"
-              aria-expanded={navExpanded}
-              onClick={() => setNavExpanded((open) => !open)}
-            >
-              {navExpanded ? 'Less' : 'More'}
-            </button>
-          </li>
-        </ul>
-      </nav>
+    <div className="game-shell" data-dock={dockCollapsed ? 'collapsed' : 'open'}>
+      <Sidebar
+        state={state}
+        page={page}
+        expanded={navExpanded}
+        unspentTalentPoints={unspentSkillPoints}
+        onSelect={selectPage}
+        onToggleExpanded={() => setNavExpanded((open) => !open)}
+      />
 
       <div className="main-col">
         <div className="top-stack">
-          <HudBar
-            state={snapshot.state}
-            bagOpen={bagOpen}
-            onToggleBag={() => setBagOpen((prev) => !prev)}
-          />
-          <NowBar state={snapshot.state} disabled={halted} {...activityControls} />
+          <HudBar state={state} bagOpen={bagOpen} onToggleBag={toggleBag} />
+          <NowBar state={state} disabled={halted} {...activityControls} />
         </div>
 
         <FeedbackLayer events={snapshot.events} />
-        <Snackbar
-          message={snapshot.status === 'ready' ? snapshot.errorMessage : null}
-          trigger={snapshot}
-        />
+        <Snackbar message={snapshot.status === 'ready' ? snapshot.errorMessage : null} trigger={snapshot} />
         <EventLogPanel events={snapshot.events} />
         {bagOpen && (
           <div
@@ -275,29 +482,13 @@ export function App({ coordinator }: AppProps) {
                   Close
                 </button>
               </div>
-              <InventoryPanel
-                inventory={snapshot.state.inventory}
-                disabled={halted}
-                canEquip={canEquip}
-                canUseConsumable={snapshot.state.encounter === null}
-                transferPreset={transferPreset}
-                onChangeTransferPreset={setTransferPreset}
-                onEquip={(slotIndex) => void coordinator.dispatch({ type: 'EQUIP_ITEM', slotIndex })}
-                onUseItem={(slotIndex) => void coordinator.dispatch({ type: 'USE_ITEM', slotIndex })}
-                onDeposit={(bagSlotIndex, quantity) =>
-                  void coordinator.dispatch({ type: 'DEPOSIT_TO_STORAGE', bagSlotIndex, quantity })
-                }
-                onEnhanceBag={(slotIndex) => setEnhanceTarget({ location: 'bag', slotIndex })}
-                onDiscard={(slotIndex, quantity) =>
-                  void coordinator.dispatch({ type: 'DISCARD_ITEM', slotIndex, quantity })
-                }
-              />
+              <DockTabs tab={dockTab} onTab={setDockTab} panels={dockPanels} />
             </aside>
           </div>
         )}
         {enhanceTarget && (
           <EnhanceModal
-            state={snapshot.state}
+            state={state}
             target={enhanceTarget}
             disabled={halted}
             onClose={() => setEnhanceTarget(null)}
@@ -322,262 +513,27 @@ export function App({ coordinator }: AppProps) {
             </div>
           )}
 
+          {hasStage(page) && <Stage state={state} page={page} scene={sceneFor(page, state)} />}
+
           <PendingLootPanel
-            bundle={snapshot.state.pendingLoot}
+            bundle={state.pendingLoot}
             disabled={halted}
             onClaimAll={() => void coordinator.dispatch({ type: 'CLAIM_PENDING_LOOT' })}
-            onClaimItem={(entryId) =>
-              void coordinator.dispatch({ type: 'CLAIM_PENDING_LOOT', entryId })
-            }
+            onClaimItem={(entryId) => void coordinator.dispatch({ type: 'CLAIM_PENDING_LOOT', entryId })}
             onDiscardAll={() => void coordinator.dispatch({ type: 'DISCARD_PENDING_LOOT' })}
           />
 
-          {activeTab === 'skills' ? (
-            <div className="layout-grid">
-              <CharacterPanel state={snapshot.state} />
-              <SkillTreePanel
-                state={snapshot.state}
-                disabled={halted}
-                onSelectClass={(classId) => void coordinator.dispatch({ type: 'SELECT_CLASS', classId })}
-                onAllocateNode={(nodeId) =>
-                  void coordinator.dispatch({ type: 'ALLOCATE_SKILL_NODE', nodeId })
-                }
-                onRespec={() => void coordinator.dispatch({ type: 'RESPEC_SKILL_TREE' })}
-              />
-            </div>
-          ) : activeTab === 'home' ? (
-            <div className="layout-grid">
-              <HomePanel
-                state={snapshot.state}
-                disabled={halted}
-                transferPreset={transferPreset}
-                onChangeTransferPreset={setTransferPreset}
-                onPlant={(plotId) => void coordinator.dispatch({ type: 'PLANT_SEED', plotId })}
-                onHarvest={(plotId) =>
-                  void coordinator.dispatch({
-                    type: 'START_HARVEST',
-                    plotId,
-                    actionId: coordinator.nextActionId('harvest'),
-                  })
-                }
-                onDeposit={(bagSlotIndex, quantity) =>
-                  void coordinator.dispatch({ type: 'DEPOSIT_TO_STORAGE', bagSlotIndex, quantity })
-                }
-                onWithdraw={(storageSlotIndex, quantity) =>
-                  void coordinator.dispatch({
-                    type: 'WITHDRAW_FROM_STORAGE',
-                    storageSlotIndex,
-                    quantity,
-                  })
-                }
-                onUpgradeForge={() => void coordinator.dispatch({ type: 'UPGRADE_FORGE' })}
-                onUpgradeBag={() => void coordinator.dispatch({ type: 'UPGRADE_BAG' })}
-              />
-              <InventoryPanel
-                inventory={snapshot.state.inventory}
-                disabled={halted}
-                canEquip={canEquip}
-                canUseConsumable={snapshot.state.encounter === null}
-                transferPreset={transferPreset}
-                onChangeTransferPreset={setTransferPreset}
-                onEquip={(slotIndex) => void coordinator.dispatch({ type: 'EQUIP_ITEM', slotIndex })}
-                onUseItem={(slotIndex) => void coordinator.dispatch({ type: 'USE_ITEM', slotIndex })}
-                onDeposit={(bagSlotIndex, quantity) =>
-                  void coordinator.dispatch({ type: 'DEPOSIT_TO_STORAGE', bagSlotIndex, quantity })
-                }
-                onWithdraw={(storageSlotIndex) => {
-                  const qty = resolveTransferQty(
-                    snapshot.state?.home.storage.slots[storageSlotIndex],
-                    transferPreset
-                  );
-                  void coordinator.dispatch({
-                    type: 'WITHDRAW_FROM_STORAGE',
-                    storageSlotIndex,
-                    quantity: qty,
-                  });
-                }}
-                onEnhanceBag={(slotIndex) =>
-                  setEnhanceTarget({ location: 'bag', slotIndex })
-                }
-                onDiscard={(slotIndex, quantity) =>
-                  void coordinator.dispatch({ type: 'DISCARD_ITEM', slotIndex, quantity })
-                }
-              />
-            </div>
-          ) : activeTab === 'world' ? (
-            <div className="layout-grid">
-              <WorldPanel
-                state={snapshot.state}
-                disabled={halted}
-                onSelectArea={(areaId) => void coordinator.dispatch({ type: 'SELECT_AREA', areaId })}
-                onStartDungeon={(dungeonId) =>
-                  void (async () => {
-                    await ensureBetaAutoCombat();
-                    await coordinator.dispatch({
-                      type: 'START_DUNGEON',
-                      dungeonId,
-                      runId: coordinator.nextActionId('dungeon'),
-                    });
-                  })()
-                }
-                onContinueDungeon={() =>
-                  void (async () => {
-                    await ensureBetaAutoCombat();
-                    await coordinator.dispatch({ type: 'CONTINUE_DUNGEON' });
-                  })()
-                }
-                onAbandonDungeon={() => void coordinator.dispatch({ type: 'ABANDON_DUNGEON' })}
-                onClaimQuest={(questId) => void coordinator.dispatch({ type: 'CLAIM_QUEST', questId })}
-              />
-              <CombatPanel
-                state={snapshot.state}
-                disabled={halted}
-                onStartEncounter={startEncounterWithAuto}
-                onUseSkill={(skillId) =>
-                  void coordinator.dispatch({ type: 'USE_COMBAT_SKILL', skillId })
-                }
-                onPause={() => void coordinator.dispatch({ type: 'PAUSE_ENCOUNTER', reason: 'user' })}
-                onResume={resumeEncounterWithAuto}
-                onRetreat={() => void coordinator.dispatch({ type: 'RETREAT' })}
-              />
-            </div>
-          ) : activeTab === 'merchant' ? (
-            <div className="layout-grid">
-              <MerchantPanel
-                state={snapshot.state}
-                disabled={halted}
-                onBuy={(itemId, quantity) =>
-                  void coordinator.dispatch({ type: 'BUY_ITEM', itemId, quantity })
-                }
-                onSell={(slotIndex, quantity) =>
-                  void coordinator.dispatch({ type: 'SELL_ITEM', slotIndex, quantity })
-                }
-              />
-            </div>
-          ) : activeTab === 'journal' ? (
-            <div className="layout-grid">
-              <JournalPanel state={snapshot.state} />
-            </div>
-          ) : activeTab === 'rebirth' ? (
-            <div className="layout-grid">
-              <RebirthPanel
-                state={snapshot.state}
-                disabled={halted}
-                onConfirmRebirth={(params) =>
-                  void coordinator.dispatch({
-                    type: 'CONFIRM_REBIRTH',
-                    ...params,
-                  })
-                }
-              />
-            </div>
-          ) : activeTab === 'settings' ? (
-            <div className="layout-grid">
-              <SettingsPanel
-                state={snapshot.state}
-                recoveredFromBackup={snapshot.recoveredFromBackup}
-                disabled={halted}
-                onExportSave={() => coordinator.exportSaveJson()}
-                onImportSave={(rawText) => coordinator.importSaveJson(rawText)}
-                onExportEventLog={() => coordinator.exportEventLog()}
-                onToggleOfflineConsent={(enabled) =>
-                  void coordinator.dispatch({ type: 'SET_OFFLINE_CONSENT', enabled })
-                }
-              />
-            </div>
-          ) : (
-            <div className="overview">
-              <div className="stack">
-                <GatheringPanel
-                  state={snapshot.state}
-                  disabled={halted}
-                  onStart={(nodeId, repeat) =>
-                    void coordinator.dispatch({
-                      type: 'START_GATHERING',
-                      nodeId,
-                      actionId: coordinator.nextActionId('gather'),
-                      repeat,
-                    })
-                  }
-                />
-                <CraftingPanel
-                  state={snapshot.state}
-                  disabled={halted}
-                  onStartCraft={(recipeId, repeat) =>
-                    void coordinator.dispatch({
-                      type: 'START_CRAFT',
-                      recipeId,
-                      actionId: coordinator.nextActionId('craft'),
-                      repeat,
-                    })
-                  }
-                />
-                <CombatPanel
-                  state={snapshot.state}
-                  disabled={halted}
-                  onStartEncounter={startEncounterWithAuto}
-                  onUseSkill={(skillId) =>
-                    void coordinator.dispatch({ type: 'USE_COMBAT_SKILL', skillId })
-                  }
-                  onPause={() => void coordinator.dispatch({ type: 'PAUSE_ENCOUNTER', reason: 'user' })}
-                  onResume={resumeEncounterWithAuto}
-                  onRetreat={() => void coordinator.dispatch({ type: 'RETREAT' })}
-                />
-              </div>
-              <div className="stack">
-                <CharacterPanel state={snapshot.state} />
-                <EquipmentPanel
-                  state={snapshot.state}
-                  disabled={halted}
-                  onUnequip={(equipSlot) => void coordinator.dispatch({ type: 'UNEQUIP_ITEM', equipSlot })}
-                  onEnhanceEquipped={(equipSlot) =>
-                    setEnhanceTarget({ location: 'equipped', equipSlot })
-                  }
-                />
-                <InventoryPanel
-                  inventory={snapshot.state.inventory}
-                  disabled={halted}
-                  canEquip={canEquip}
-                  canUseConsumable={snapshot.state.encounter === null}
-                  transferPreset={transferPreset}
-                  onChangeTransferPreset={setTransferPreset}
-                  onEquip={(slotIndex) => void coordinator.dispatch({ type: 'EQUIP_ITEM', slotIndex })}
-                  onUseItem={(slotIndex) => void coordinator.dispatch({ type: 'USE_ITEM', slotIndex })}
-                  onDeposit={(bagSlotIndex, quantity) =>
-                    void coordinator.dispatch({ type: 'DEPOSIT_TO_STORAGE', bagSlotIndex, quantity })
-                  }
-                  onEnhanceBag={(slotIndex) =>
-                    setEnhanceTarget({ location: 'bag', slotIndex })
-                  }
-                  onDiscard={(slotIndex, quantity) =>
-                    void coordinator.dispatch({ type: 'DISCARD_ITEM', slotIndex, quantity })
-                  }
-                />
-                <QueuePanel
-                  state={snapshot.state}
-                  disabled={halted}
-                  onEnqueue={(kind, targetId, repeat) =>
-                    void coordinator.dispatch({
-                      type: 'ENQUEUE_ACTIVITY',
-                      entryId: coordinator.nextActionId(kind === 'gather' ? 'gather' : 'craft'),
-                      kind,
-                      targetId,
-                      repeat,
-                      offlineAllowed: true,
-                    })
-                  }
-                  onRemove={(entryId) => void coordinator.dispatch({ type: 'REMOVE_QUEUE_ENTRY', entryId })}
-                  onSkipHead={() => void coordinator.dispatch({ type: 'SKIP_QUEUE_HEAD' })}
-                  onResumeQueue={() => void coordinator.dispatch({ type: 'RESUME_QUEUE' })}
-                  onToggleOfflineQueue={(allowed) =>
-                    void coordinator.dispatch({ type: 'SET_QUEUE_OFFLINE_ALLOWED', allowed })
-                  }
-                />
-              </div>
-            </div>
-          )}
+          {renderPage()}
         </main>
       </div>
+
+      <RightDock
+        tab={dockTab}
+        onTab={setDockTab}
+        panels={dockPanels}
+        collapsed={dockCollapsed}
+        onToggleCollapsed={() => setDockCollapsedSaved(!dockCollapsed)}
+      />
     </div>
   );
 }

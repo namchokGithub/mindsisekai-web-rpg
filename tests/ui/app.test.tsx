@@ -261,6 +261,8 @@ describe('P0-05 Playable Web UI', () => {
     expect(screen.getByText(/Costs:/i)).toBeTruthy();
     expect(screen.getByText(/Skill EXP:/i)).toBeTruthy();
 
+    // UI v2: the queue lives in the right dock's Queue tab
+    fireEvent.click(screen.getByRole('tab', { name: /^queue$/i }));
     fireEvent.click(screen.getByRole('button', { name: /\+ queue woodcutting/i }));
     await waitFor(() => {
       expect(c2.getSnapshot().state!.queue.entries).toHaveLength(1);

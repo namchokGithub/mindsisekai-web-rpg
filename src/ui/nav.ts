@@ -1,0 +1,124 @@
+import { CONTENT, type NodeId, type RecipeId, type SkillTrack } from '../core/content';
+import type { GameState } from '../core/types';
+
+export type PageId =
+  | 'dashboard'
+  | 'mining'
+  | 'woodcutting'
+  | 'fishing'
+  | 'farming'
+  | 'smithing'
+  | 'crafting'
+  | 'cooking'
+  | 'alchemy'
+  | 'combat'
+  | 'talents'
+  | 'world'
+  | 'merchant'
+  | 'home'
+  | 'journal'
+  | 'rebirth'
+  | 'settings';
+
+export interface NavEntry {
+  id: PageId;
+  label: string;
+  /** Skill whose level and EXP bar show in the sidebar. */
+  track?: SkillTrack;
+  /** Kept in the mobile bottom bar; everything else opens from "More". */
+  primary?: boolean;
+}
+
+export interface NavGroup {
+  label: string | null;
+  entries: readonly NavEntry[];
+}
+
+export const NAV_GROUPS: readonly NavGroup[] = [
+  { label: null, entries: [{ id: 'dashboard', label: 'Dashboard', primary: true }] },
+  {
+    label: 'Gathering',
+    entries: [
+      { id: 'mining', label: 'Mining', track: 'mining' },
+      { id: 'woodcutting', label: 'Woodcutting', track: 'woodcutting' },
+      { id: 'fishing', label: 'Fishing', track: 'fishing' },
+      { id: 'farming', label: 'Farming', track: 'farming' },
+    ],
+  },
+  {
+    label: 'Production',
+    entries: [
+      { id: 'smithing', label: 'Smithing', track: 'smithing' },
+      { id: 'crafting', label: 'Crafting', track: 'crafting' },
+      { id: 'cooking', label: 'Cooking', track: 'cooking' },
+      { id: 'alchemy', label: 'Alchemy', track: 'alchemy' },
+    ],
+  },
+  { label: 'Combat', entries: [{ id: 'combat', label: 'Combat', track: 'combat', primary: true }] },
+  { label: 'Character', entries: [{ id: 'talents', label: 'Talents' }] },
+  {
+    label: 'World',
+    entries: [
+      { id: 'world', label: 'World', primary: true },
+      { id: 'merchant', label: 'Merchant' },
+      { id: 'home', label: 'Home', primary: true },
+    ],
+  },
+  {
+    label: 'Records',
+    entries: [
+      { id: 'journal', label: 'Journal' },
+      { id: 'rebirth', label: 'Rebirth' },
+      { id: 'settings', label: 'Settings' },
+    ],
+  },
+];
+
+/** Pages without a Stage (pure menus). */
+const NO_STAGE: ReadonlySet<PageId> = new Set(['talents', 'journal', 'rebirth', 'settings']);
+
+export function hasStage(page: PageId): boolean {
+  return !NO_STAGE.has(page);
+}
+
+const PAGE_SCENE: Partial<Record<PageId, string>> = {
+  dashboard: 'town',
+  mining: 'mine',
+  woodcutting: 'forest',
+  fishing: 'pond',
+  farming: 'farm',
+  smithing: 'forge',
+  crafting: 'forge',
+  cooking: 'kitchen',
+  alchemy: 'alchemy_lab',
+  home: 'home',
+  merchant: 'shop',
+};
+
+/** Background scene id for a page (file `src/assets/art/backgrounds/<scene>.png`). */
+export function sceneFor(page: PageId, state: GameState): string {
+  if (page === 'combat' || page === 'world') {
+    if (state.dungeon) return 'ruins_dungeon';
+    const area = state.world.currentAreaId;
+    return area === 'starting_home' ? 'town' : area;
+  }
+  return PAGE_SCENE[page] ?? 'town';
+}
+
+/** The skill page that owns the current activity or fight, if any. */
+export function activityPage(state: GameState): PageId | null {
+  if (state.encounter) return 'combat';
+  const { activity } = state;
+  if (activity.status === 'idle' || !activity.kind) return null;
+  if (activity.kind === 'harvest') return 'farming';
+  if (activity.kind === 'gather') {
+    return (CONTENT.nodes[activity.targetId as NodeId]?.skill as PageId | undefined) ?? null;
+  }
+  return (CONTENT.recipes[activity.targetId as RecipeId]?.skill as PageId | undefined) ?? null;
+}
+
+/** True while the page's skill is the one currently running (sidebar dot). */
+export function isPageRunning(page: PageId, state: GameState): boolean {
+  if (activityPage(state) !== page) return false;
+  return state.encounter ? state.encounter.status === 'running' : state.activity.status === 'running';
+}
