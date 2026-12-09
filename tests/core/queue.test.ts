@@ -111,4 +111,35 @@ describe('P2 Task 4: Bounded FIFO Activity Queue', () => {
     );
     expect(bad.ok).toBe(false);
   });
+
+  it('auto-resumes a queue head blocked on node_depleted as soon as the node respawns', () => {
+    let state = createInitialGameState({ characterName: 'Aria', saveId: 'q4', nowMs: 0, rngSeed: 1 });
+    // Deplete starter_ore_vein (2 charges, 10000ms respawn)
+    state.nodes.starter_ore_vein = { charges: 0, respawnRemainingMs: 10000 };
+
+    state = mustDispatch(
+      state,
+      {
+        type: 'ENQUEUE_ACTIVITY',
+        entryId: 'qe-ore',
+        kind: 'gather',
+        targetId: 'starter_ore_vein',
+        repeat: 'once',
+      },
+      0
+    ).nextState;
+
+    // First tick while depleted -> blocked with node_depleted ("Waiting for respawn")
+    state = mustDispatch(state, { type: 'TICK', deltaMs: 1000 }, 1000).nextState;
+    expect(state.activity.status).toBe('idle');
+    expect(state.queue.blockedReason).toBe('node_depleted');
+    expect(state.nodes.starter_ore_vein.respawnRemainingMs).toBe(9000);
+
+    // Advance remaining 9000ms -> node respawns and queue head starts automatically!
+    state = mustDispatch(state, { type: 'TICK', deltaMs: 9000 }, 10000).nextState;
+    expect(state.queue.blockedReason).toBeNull();
+    expect(state.queue.entries).toHaveLength(0);
+    expect(state.activity.status).toBe('running');
+    expect(state.activity.targetId).toBe('starter_ore_vein');
+  });
 });

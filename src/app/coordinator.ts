@@ -597,10 +597,16 @@ export class GameCoordinator {
       const cooldownsActive =
         state.encounter?.status !== 'paused' &&
         Object.values(state.cooldowns).some((cd) => cd > 0);
+      const head = state.queue.entries[0];
+      const respawnUnblocked =
+        state.queue.blockedReason === 'node_depleted' &&
+        head?.kind === 'gather' &&
+        (state.nodes[head.targetId as keyof typeof state.nodes]?.charges ?? 0) >=
+          RULES.nodeChargeCost;
       const queueReady =
         state.activity.status === 'idle' &&
         state.encounter === null &&
-        state.queue.blockedReason === null &&
+        (state.queue.blockedReason === null || respawnUnblocked) &&
         state.queue.entries.length > 0;
       const plotsGrowing = state.home.plots.some((p) => p.status === 'growing');
       const needsTick =

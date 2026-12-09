@@ -92,14 +92,26 @@ export function tryStartQueueHead(
   if (draft.activity.status !== 'idle' || draft.encounter !== null) {
     return [];
   }
-  if (draft.queue.blockedReason !== null || draft.queue.entries.length === 0) {
-    return [];
-  }
-  if (options?.offline && !draft.queue.offlineAllowed) {
+  if (draft.queue.entries.length === 0) {
     return [];
   }
 
   const head = draft.queue.entries[0]!;
+  if (draft.queue.blockedReason !== null) {
+    // Auto-resume a gather head once its depleted node has respawned.
+    const respawned =
+      draft.queue.blockedReason === 'node_depleted' &&
+      head.kind === 'gather' &&
+      (draft.nodes[head.targetId as NodeId]?.charges ?? 0) >= RULES.nodeChargeCost;
+    if (!respawned) {
+      return [];
+    }
+    draft.queue.blockedReason = null;
+  }
+
+  if (options?.offline && !draft.queue.offlineAllowed) {
+    return [];
+  }
   if (options?.offline && !head.offlineAllowed) {
     return [];
   }
