@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CONTENT } from '../../core/content';
 import type { DomainEvent } from '../../core/types';
-import { reasonText, skillText, targetText } from '../labels';
+import { reasonText, seconds, skillText, targetText } from '../labels';
 import { PixelIcon } from '../pixel/PixelIcon';
 
 interface EventLogPanelProps {
@@ -59,7 +59,7 @@ function formatEvent(event: DomainEvent): string {
     case 'DUNGEON_ABANDONED':
       return `Abandoned dungeon ${CONTENT.dungeons[event.dungeonId]?.name ?? event.dungeonId}`;
     case 'BOSS_TELEGRAPH':
-      return `Boss telegraphed ${event.skillId} (${(event.durationMs / 1000).toFixed(1)}s)!`;
+      return `Boss telegraphed ${event.skillId} (${seconds(event.durationMs)})!`;
     case 'QUEST_CLAIMED':
       return `Claimed quest ${CONTENT.quests[event.questId]?.title ?? event.questId} (+${event.goldGained}g, +${event.charExpGained} Char EXP)`;
     case 'ACHIEVEMENT_UNLOCKED':

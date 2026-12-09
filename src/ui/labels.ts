@@ -52,7 +52,19 @@ export function itemText(itemId: string): string {
 }
 
 export function seconds(ms: number): string {
-  return `${(Math.max(0, ms) / 1000).toFixed(1)}s`;
+  const clamped = Math.max(0, ms);
+  if (clamped === 0) return '0s';
+  if (clamped < 1000) {
+    const tenths = Math.max(0.1, Math.round(clamped / 100) / 10);
+    return tenths >= 1 ? '1s' : `${tenths.toFixed(1)}s`;
+  }
+  const totalSec = Math.ceil(clamped / 1000);
+  if (totalSec < 60) {
+    return `${totalSec}s`;
+  }
+  const mins = Math.floor(totalSec / 60);
+  const remSec = totalSec % 60;
+  return remSec === 0 ? `${mins}m` : `${mins}m ${remSec}s`;
 }
 
 /** 'life-3' → 'Life 3' */

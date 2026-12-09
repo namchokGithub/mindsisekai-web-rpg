@@ -179,7 +179,7 @@ export function CombatPanel({
                 >
                   <PixelIcon name={combatSkillIcon(skillId) ?? 'iron_sword'} scale={1} />
                   {skillDef.name}
-                  {cd > 0 ? ` (${(cd / 1000).toFixed(1)}s)` : ''}
+                  {cd > 0 ? ` (${seconds(cd)})` : ''}
                 </button>
               );
             })}
