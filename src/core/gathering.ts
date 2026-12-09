@@ -1,3 +1,4 @@
+import { registerSessionId } from './action-identity';
 import { CONTENT, RULES, type ItemQty, type NodeId } from './content';
 import { applyItemDelta, canApplyItemDelta } from './inventory';
 import { computeActionDurationMs, computeStatsForState } from './modifiers';
@@ -13,17 +14,7 @@ export function startGathering(
   nowMs: number,
   repeat: RepeatMode = 'once'
 ): DomainEvent[] {
-  const trimmedId = actionId.trim();
-  if (trimmedId.length === 0) {
-    reject('requirement_not_met', 'actionId must be a non-empty string');
-  }
-  const firstCycleId = repeat === 'repeat_until_stop' ? `${trimmedId}:0` : trimmedId;
-  if (
-    draft.completedActionIds.includes(trimmedId) ||
-    draft.completedActionIds.includes(firstCycleId)
-  ) {
-    reject('duplicate_action', `actionId "${trimmedId}" was already completed`);
-  }
+  const trimmedId = registerSessionId(draft, actionId);
 
   assertCanStartRewardActivity(draft);
 
@@ -89,9 +80,6 @@ export function completeGathering(draft: GameState, nowMs: number): DomainEvent[
   const def = CONTENT.nodes[nodeId];
   const node = draft.nodes[nodeId];
 
-  if (draft.completedActionIds.includes(actionId)) {
-    reject('duplicate_action', `actionId "${actionId}" was already completed`);
-  }
 
   if (node.charges < RULES.nodeChargeCost) {
     draft.activity = {
@@ -161,7 +149,6 @@ export function completeGathering(draft: GameState, nowMs: number): DomainEvent[
     node.respawnRemainingMs = def.respawnMs;
   }
 
-  draft.completedActionIds.push(actionId);
   draft.activity = {
     status: 'idle',
     kind: null,

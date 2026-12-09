@@ -3,6 +3,7 @@ import type { LifecycleAdapter } from '../adapters/lifecycle';
 import type { StorageAdapter } from '../adapters/storage';
 import type { WriterLockAdapter, WriterLockHandle } from '../adapters/writer-lock';
 import { RULES, type OriginId } from '../core/content';
+import type { ParsedSaveEnvelope } from '../core/migration';
 import { dispatchGameCommand } from '../core/dispatch';
 import { createInitialGameState } from '../core/initial-state';
 import { previewRebirth } from '../core/rebirth';
@@ -58,7 +59,8 @@ export class GameCoordinator {
   private status: CoordinatorStatus = 'loading';
   private committedState: GameState | null = null;
   private pendingSavedEnvelope: SaveEnvelope | null = null;
-  private pendingMigratedFrom: 1 | 2 | 3 | 4 | 5 | null = null;
+  private pendingMigratedFrom: ParsedSaveEnvelope['migratedFrom'] = null;
+  private pendingContentMigratedFrom: number | null = null;
   private events: DomainEvent[] = [];
   private recoveredFromBackup = false;
   private offlineSummary: OfflineSummary | null = null;
@@ -167,6 +169,7 @@ export class GameCoordinator {
         if (loaded.status === 'ok') {
           this.pendingSavedEnvelope = loaded.envelope;
           this.pendingMigratedFrom = loaded.migratedFrom;
+          this.pendingContentMigratedFrom = loaded.contentMigratedFrom ?? null;
           this.recoveredFromBackup = loaded.recoveredFromBackup;
           if (loaded.recoveredFromBackup) {
             this.appendEvents([
@@ -226,7 +229,8 @@ export class GameCoordinator {
       }
 
       const envelope: SaveEnvelope = {
-        schemaVersion: 6,
+        schemaVersion: RULES.schemaVersion,
+        contentVersion: RULES.contentVersion,
         saveId: initialState.saveId,
         revision: initialState.revision,
         savedAtMs: nowMs,
@@ -270,15 +274,16 @@ export class GameCoordinator {
 
       let state = structuredClone(this.pendingSavedEnvelope.state);
       const nowMs = this.clock.now();
-      let committedMigration = false;
       let expectedRevision = state.revision;
 
-      if (this.pendingMigratedFrom !== null) {
+      if (this.pendingMigratedFrom !== null || this.pendingContentMigratedFrom !== null) {
         const fromVersion = this.pendingMigratedFrom;
+        const fromContentVersion = this.pendingContentMigratedFrom;
         state.revision += 1;
         state.lastUpdatedAtMs = Math.max(state.lastUpdatedAtMs, nowMs);
         const migratedEnvelope: SaveEnvelope = {
-          schemaVersion: 6,
+          schemaVersion: RULES.schemaVersion,
+          contentVersion: RULES.contentVersion,
           saveId: state.saveId,
           revision: state.revision,
           savedAtMs: nowMs,
@@ -294,12 +299,15 @@ export class GameCoordinator {
         }
         this.pendingSavedEnvelope = migratedEnvelope;
         this.pendingMigratedFrom = null;
+        this.pendingContentMigratedFrom = null;
         expectedRevision = state.revision;
-        committedMigration = true;
         this.appendEvents([
           {
             type: 'SYSTEM_NOTE',
-            message: `Migrated save from v${fromVersion} to v6.`,
+            message:
+              fromVersion !== null
+                ? `Migrated save from v${fromVersion} to v${RULES.schemaVersion}.`
+                : `Migrated save content from version ${fromContentVersion} to ${RULES.contentVersion}.`,
             timestampMs: nowMs,
           },
         ]);
@@ -310,14 +318,15 @@ export class GameCoordinator {
         const rec = reconcileOffline(state, nowMs);
         if (rec.nextState.revision !== state.revision) {
           const recEnvelope: SaveEnvelope = {
-            schemaVersion: 6,
+            schemaVersion: RULES.schemaVersion,
+            contentVersion: RULES.contentVersion,
             saveId: rec.nextState.saveId,
             revision: rec.nextState.revision,
             savedAtMs: nowMs,
             state: rec.nextState,
           };
           try {
-            await this.storage.commit(recEnvelope, expectedRevision);
+            await this.storage.commit(recEnvelope, expectedRevision, rec.events);
           } catch (error) {
             this.status = 'storage_error';
             this.errorMessage = error instanceof Error ? error.message : String(error);
@@ -332,7 +341,8 @@ export class GameCoordinator {
         }
         this.appendEvents(rec.events);
       } else {
-        const needsActivityPause = !committedMigration && state.activity.status === 'running';
+        // Always pause running work on load: content-only migrations do not pause it themselves.
+        const needsActivityPause = state.activity.status === 'running';
         const needsEncounterPause = state.encounter !== null && state.encounter.status === 'running';
         if (needsActivityPause || needsEncounterPause) {
           const pauseCmd: GameCommand = needsEncounterPause
@@ -345,14 +355,15 @@ export class GameCoordinator {
             return false;
           }
           const nextEnvelope: SaveEnvelope = {
-            schemaVersion: 6,
+            schemaVersion: RULES.schemaVersion,
+            contentVersion: RULES.contentVersion,
             saveId: pausedRes.nextState.saveId,
             revision: pausedRes.nextState.revision,
             savedAtMs: nowMs,
             state: pausedRes.nextState,
           };
           try {
-            await this.storage.commit(nextEnvelope, expectedRevision);
+            await this.storage.commit(nextEnvelope, expectedRevision, pausedRes.events);
           } catch (error) {
             this.status = 'storage_error';
             this.errorMessage = error instanceof Error ? error.message : String(error);
@@ -397,7 +408,8 @@ export class GameCoordinator {
       }
 
       const envelope: SaveEnvelope = {
-        schemaVersion: 6,
+        schemaVersion: RULES.schemaVersion,
+        contentVersion: RULES.contentVersion,
         saveId: result.nextState.saveId,
         revision: result.nextState.revision,
         savedAtMs: nowMs,
@@ -405,7 +417,7 @@ export class GameCoordinator {
       };
 
       try {
-        await this.storage.commit(envelope, currentState.revision);
+        await this.storage.commit(envelope, currentState.revision, result.events);
       } catch (error) {
         // Halt mutations and preserve last committed state
         this.stopAutoTick();
@@ -459,14 +471,15 @@ export class GameCoordinator {
         return;
       }
       const envelope: SaveEnvelope = {
-        schemaVersion: 6,
+        schemaVersion: RULES.schemaVersion,
+        contentVersion: RULES.contentVersion,
         saveId: result.nextState.saveId,
         revision: result.nextState.revision,
         savedAtMs: nowMs,
         state: result.nextState,
       };
       try {
-        await this.storage.commit(envelope, currentState.revision);
+        await this.storage.commit(envelope, currentState.revision, result.events);
       } catch (error) {
         this.stopAutoTick();
         this.status = 'storage_error';
@@ -497,13 +510,23 @@ export class GameCoordinator {
       return null;
     }
     const envelope: SaveEnvelope = {
-      schemaVersion: 6,
+      schemaVersion: RULES.schemaVersion,
+      contentVersion: RULES.contentVersion,
       saveId: this.committedState.saveId,
       revision: this.committedState.revision,
       savedAtMs: this.clock.now(),
       state: this.committedState,
     };
     return exportSaveJson(envelope);
+  }
+
+  /** Playtest log export: committed events of the current save as JSON Lines. */
+  async exportEventLog(): Promise<string> {
+    if (!this.committedState) {
+      return '';
+    }
+    const events = await this.storage.readEventLog(this.committedState.saveId);
+    return events.map((event) => JSON.stringify(event)).join('\n') + (events.length > 0 ? '\n' : '');
   }
 
   async importSaveJson(rawText: string): Promise<boolean> {
@@ -538,13 +561,14 @@ export class GameCoordinator {
       this.committedState = importedEnvelope.state;
       this.pendingSavedEnvelope = importedEnvelope;
       this.pendingMigratedFrom = null;
+      this.pendingContentMigratedFrom = null;
       this.status = 'ready';
       this.errorMessage = null;
       this.offlineSummary = null;
       this.appendEvents([
         {
           type: 'SYSTEM_NOTE',
-          message: `Imported save "${importedEnvelope.state.character.name}"${parsed.migratedFrom ? ` (migrated from v${parsed.migratedFrom} to v6)` : ''}.`,
+          message: `Imported save "${importedEnvelope.state.character.name}"${parsed.migratedFrom ? ` (migrated from v${parsed.migratedFrom} to v${RULES.schemaVersion})` : ''}.`,
           timestampMs: nowMs,
         },
       ]);

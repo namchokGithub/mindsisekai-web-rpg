@@ -1,0 +1,253 @@
+{
+  "schemaVersion": 6,
+  "saveId": "fixture-v6",
+  "revision": 19,
+  "savedAtMs": 30500,
+  "state": {
+    "schemaVersion": 6,
+    "saveId": "fixture-v6",
+    "revision": 19,
+    "createdAtMs": 1000,
+    "lastUpdatedAtMs": 30500,
+    "character": {
+      "name": "Fixture",
+      "originId": "wanderer",
+      "classId": "unclassified",
+      "level": 2,
+      "exp": 18,
+      "currentHp": 35
+    },
+    "skills": {
+      "mining": {
+        "level": 1,
+        "exp": 10
+      },
+      "woodcutting": {
+        "level": 1,
+        "exp": 10
+      },
+      "fishing": {
+        "level": 1,
+        "exp": 0
+      },
+      "farming": {
+        "level": 1,
+        "exp": 0
+      },
+      "smithing": {
+        "level": 1,
+        "exp": 6
+      },
+      "crafting": {
+        "level": 1,
+        "exp": 0
+      },
+      "cooking": {
+        "level": 1,
+        "exp": 0
+      },
+      "alchemy": {
+        "level": 1,
+        "exp": 0
+      },
+      "combat": {
+        "level": 1,
+        "exp": 10
+      }
+    },
+    "skillTree": {
+      "allocatedNodeIds": [
+        "root"
+      ]
+    },
+    "inventory": {
+      "slots": [
+        {
+          "kind": "stack",
+          "itemId": "iron_ingot",
+          "quantity": 1
+        },
+        {
+          "kind": "stack",
+          "itemId": "slime_gel",
+          "quantity": 1
+        },
+        {
+          "kind": "stack",
+          "itemId": "oak_wood",
+          "quantity": 2
+        },
+        null,
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    "equipment": {
+      "weapon": null,
+      "pickaxe": null,
+      "axe": null
+    },
+    "home": {
+      "storage": {
+        "slots": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "forgeLevel": 1,
+      "plots": [
+        {
+          "plotId": 0,
+          "status": "empty",
+          "cropId": null,
+          "growthRemainingMs": 0
+        },
+        {
+          "plotId": 1,
+          "status": "empty",
+          "cropId": null,
+          "growthRemainingMs": 0
+        }
+      ]
+    },
+    "worldTime": {
+      "elapsedMs": 29500
+    },
+    "wallet": {
+      "gold": 20
+    },
+    "world": {
+      "currentAreaId": "starting_home",
+      "discoveredAreaIds": [
+        "starting_home",
+        "whispering_forest"
+      ]
+    },
+    "dungeon": null,
+    "quests": {
+      "q_first_tools": {
+        "status": "active",
+        "progress": 0
+      },
+      "q_first_harvest": {
+        "status": "active",
+        "progress": 0
+      },
+      "q_first_victory": {
+        "status": "ready",
+        "progress": 1
+      }
+    },
+    "records": {
+      "bestiary": {
+        "green_slime": {
+          "discovered": true,
+          "defeated": 1
+        },
+        "cave_beetle": {
+          "discovered": false,
+          "defeated": 0
+        },
+        "ancient_guardian": {
+          "discovered": false,
+          "defeated": 0
+        }
+      },
+      "collection": [
+        "iron_ore",
+        "iron_ingot",
+        "slime_gel",
+        "oak_wood"
+      ],
+      "achievements": [
+        "first_gather",
+        "first_craft",
+        "first_victory"
+      ],
+      "lifetimeClaimedAchievements": [
+        "first_gather",
+        "first_craft",
+        "first_victory"
+      ]
+    },
+    "rebirth": {
+      "count": 0,
+      "lifeId": "life-1",
+      "history": []
+    },
+    "nodes": {
+      "starter_ore_vein": {
+        "charges": 2,
+        "respawnRemainingMs": 0
+      },
+      "starter_oak_tree": {
+        "charges": 1,
+        "respawnRemainingMs": 0
+      },
+      "starter_pond": {
+        "charges": 3,
+        "respawnRemainingMs": 0
+      }
+    },
+    "activity": {
+      "status": "running",
+      "kind": "gather",
+      "targetId": "starter_oak_tree",
+      "actionId": "fx-oak",
+      "repeat": "repeat_until_stop",
+      "cycleIndex": 2,
+      "elapsedMs": 1000,
+      "durationMs": 4000,
+      "lastStopReason": null
+    },
+    "encounter": null,
+    "cooldowns": {
+      "basic_attack": 0,
+      "slash": 0,
+      "guard": 0
+    },
+    "pendingLoot": null,
+    "rng": {
+      "algorithm": "mulberry32",
+      "version": 1,
+      "state": 1831566419
+    },
+    "nextInstanceSeq": 1,
+    "completedActionIds": [
+      "fx-mine-1",
+      "fx-mine-2",
+      "fx-smelt-1",
+      "fx-enc-1",
+      "fx-oak:0",
+      "fx-oak:1"
+    ],
+    "simulationCursor": {
+      "wallMs": 30500
+    },
+    "offlineConsent": false,
+    "queue": {
+      "entries": [],
+      "offlineAllowed": false,
+      "blockedReason": null
+    },
+    "autoCombat": {
+      "enabled": false,
+      "stopRules": {
+        "minHpRatio": 0.25,
+        "stopOnPendingLoot": true,
+        "killGoal": null
+      },
+      "killsCompleted": 0,
+      "lastStopReason": null
+    },
+    "reconciliation": null
+  }
+}

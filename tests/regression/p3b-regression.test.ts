@@ -342,6 +342,8 @@ describe('P3b World, Economy & Records Regression Suite (D10–D16)', () => {
       quests: _q,
       records: _r,
       rebirth: _rb,
+      recentActionIds: _ra,
+      nextEventSeq: _ne,
       ...rest
     } = v5;
     const v4Env: SaveEnvelopeV4 = {
@@ -355,13 +357,14 @@ describe('P3b World, Economy & Records Regression Suite (D10–D16)', () => {
         revision: 3,
         character: { ...rest.character, originId: 'dwarf', classId: 'warrior', currentHp: 50 },
         home: { ...rest.home, forgeLevel: 2 },
+        completedActionIds: [],
       },
     };
 
     const parsed = parseSaveEnvelope(v4Env);
     expect(parsed).not.toBeNull();
     expect(parsed?.migratedFrom).toBe(4);
-    expect(parsed?.envelope.schemaVersion).toBe(6);
+    expect(parsed?.envelope.schemaVersion).toBe(7);
     expect(parsed?.envelope.state.character.originId).toBe('dwarf');
     expect(parsed?.envelope.state.character.classId).toBe('warrior');
     expect(parsed?.envelope.state.home.forgeLevel).toBe(2);
@@ -375,6 +378,6 @@ describe('P3b World, Economy & Records Regression Suite (D10–D16)', () => {
     });
 
     // Reject unknown future v7
-    expect(parseSaveEnvelope({ ...parsed?.envelope, schemaVersion: 7 })).toBeNull();
+    expect(parseSaveEnvelope({ ...parsed?.envelope, schemaVersion: 8 })).toBeNull();
   });
 });

@@ -1,14 +1,37 @@
 import { RULES, type ItemId, type ItemQty, type SkillTrack } from './content';
+import { stampEvents, type CommittedEvent } from './events';
 import { tickNodeRespawns } from './gathering';
 import { assertStateInvariants } from './invariants';
 import { applyCommittedEventReactions } from './records';
 import { advanceSimulation } from './simulation';
 import type { DomainEvent, GameState, OfflineSummary, StopReason } from './types';
 
-export interface ReconcileOfflineResult {
+interface RawReconcileResult {
   nextState: GameState;
   summary: OfflineSummary;
   events: DomainEvent[];
+}
+
+export interface ReconcileOfflineResult {
+  nextState: GameState;
+  summary: OfflineSummary;
+  events: CommittedEvent[];
+}
+
+export function reconcileOffline(
+  state: GameState,
+  wallNowMs: number,
+  capMs: number = RULES.offlineCapMs
+): ReconcileOfflineResult {
+  const raw = reconcileOfflineRaw(state, wallNowMs, capMs);
+  const draft = raw.nextState;
+  if (raw.events.length > 0 && draft.revision === state.revision) {
+    // Emitting a committed event is a state change (nextEventSeq advances): commit it.
+    draft.revision += 1;
+  }
+  const events = stampEvents(draft, raw.events, 'OFFLINE_RECONCILE');
+  assertStateInvariants(draft);
+  return { nextState: draft, summary: raw.summary, events };
 }
 
 function isOfflineAllowlistedActivity(state: GameState): boolean {
@@ -30,11 +53,11 @@ function mergeQty(target: ItemQty[], incoming: readonly ItemQty[]): void {
   }
 }
 
-export function reconcileOffline(
+function reconcileOfflineRaw(
   state: GameState,
   wallNowMs: number,
-  capMs: number = RULES.offlineCapMs
-): ReconcileOfflineResult {
+  capMs: number
+): RawReconcileResult {
   assertStateInvariants(state);
   const draft = structuredClone(state);
   const safeWallNow = Number.isFinite(wallNowMs) && wallNowMs >= 0 ? Math.floor(wallNowMs) : draft.simulationCursor.wallMs;

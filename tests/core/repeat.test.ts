@@ -35,7 +35,11 @@ describe('P2 Task 2: Repeat (AFK) for Gathering & Production', () => {
     expect(state.nodes.starter_oak_tree.charges).toBe(0);
     expect(state.activity.status).toBe('idle');
     expect(state.activity.lastStopReason).toBe('node_depleted');
-    expect(state.completedActionIds).toEqual(['sess-oak:0', 'sess-oak:1', 'sess-oak:2']);
+    expect(state.recentActionIds).toEqual(['sess-oak']);
+    const completedIds = res.events
+      .filter((e) => e.type === 'ACTIVITY_COMPLETED')
+      .map((e) => (e as { actionId: string }).actionId);
+    expect(completedIds).toEqual(['sess-oak:0', 'sess-oak:1', 'sess-oak:2']);
   });
 
   it('carries leftover elapsed time into the next repeat cycle accurately', () => {
@@ -73,12 +77,18 @@ describe('P2 Task 2: Repeat (AFK) for Gathering & Production', () => {
       0
     ).nextState;
 
-    state = mustDispatch(state, { type: 'TICK', deltaMs: 10000 }, 10000).nextState;
+    const smeltRes = mustDispatch(state, { type: 'TICK', deltaMs: 10000 }, 10000);
+    state = smeltRes.nextState;
     expect(state.inventory.slots[0]).toEqual({ kind: 'stack', itemId: 'iron_ore', quantity: 1 });
     expect(state.inventory.slots[1]).toEqual({ kind: 'stack', itemId: 'iron_ingot', quantity: 2 });
     expect(state.activity.status).toBe('idle');
     expect(state.activity.lastStopReason).toBe('missing_inputs');
-    expect(state.completedActionIds).toEqual(['sess-smelt:0', 'sess-smelt:1']);
+    expect(state.recentActionIds).toEqual(['sess-smelt']);
+    expect(
+      smeltRes.events
+        .filter((e) => e.type === 'ACTIVITY_COMPLETED')
+        .map((e) => (e as { actionId: string }).actionId)
+    ).toEqual(['sess-smelt:0', 'sess-smelt:1']);
   });
 
   it('switches Manual (once) -> Auto (repeat_until_stop) safely mid-session without overlapping actions', () => {

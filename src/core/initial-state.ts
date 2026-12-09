@@ -144,7 +144,8 @@ export function createInitialGameState(input: CreateInitialGameStateInput): Game
     pendingLoot: null,
     rng: createRngState(seed),
     nextInstanceSeq: 1,
-    completedActionIds: [],
+    recentActionIds: [],
+    nextEventSeq: 1,
     simulationCursor: { wallMs: nowMs },
     offlineConsent: false,
     queue: {

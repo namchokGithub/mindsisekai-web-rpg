@@ -35,7 +35,7 @@ describe('P1 Tasks 9 & 10: Timed Combat, Defeat Recovery, Retreat & Pause', () =
     expect(state.character.currentHp).toBe(35); // 3 slime hits of 5 dmg at 2200, 4400, 6600
     expect(state.character.exp).toBe(20);
     expect(state.skills.combat.exp).toBe(10);
-    expect(state.completedActionIds).toContain('enc-1');
+    expect(state.recentActionIds).toContain('enc-1');
   });
 
   it('tie at 2,200 ms: player slash that kills resolves first and player takes no damage', () => {

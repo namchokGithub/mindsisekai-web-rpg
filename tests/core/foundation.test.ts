@@ -23,7 +23,7 @@ describe('P0-01 Foundation (v2 re-baselined)', () => {
       nowMs: 1000,
       rngSeed: 1,
     });
-    expect(state.schemaVersion).toBe(6);
+    expect(state.schemaVersion).toBe(7);
     expect(state.saveId).toBe('save-001');
     expect(state.revision).toBe(0);
     expect(state.character.name).toBe('Aria');
@@ -37,7 +37,8 @@ describe('P0-01 Foundation (v2 re-baselined)', () => {
     expect(state.nodes.starter_ore_vein.respawnRemainingMs).toBe(0);
     expect(state.activity.status).toBe('idle');
     expect(state.activity.elapsedMs).toBe(0);
-    expect(state.completedActionIds).toEqual([]);
+    expect(state.recentActionIds).toEqual([]);
+    expect(state.nextEventSeq).toBe(1);
   });
 
   it('rejects empty character name', () => {

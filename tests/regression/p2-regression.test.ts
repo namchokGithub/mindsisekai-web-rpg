@@ -50,7 +50,7 @@ describe('P2 Shared Progression Regression & Equivalence Suite (E01–E15)', () 
     expect(offline.nextState.character).toEqual(online.nextState.character);
     expect(offline.nextState.skills).toEqual(online.nextState.skills);
     expect(offline.nextState.nodes).toEqual(online.nextState.nodes);
-    expect(offline.nextState.completedActionIds).toEqual(online.nextState.completedActionIds);
+    expect(offline.nextState.recentActionIds).toEqual(online.nextState.recentActionIds);
   });
 
   it('E02: Online repeat woodcutting equals offline reconciliation', () => {
@@ -320,7 +320,7 @@ describe('P2 Shared Progression Regression & Equivalence Suite (E01–E15)', () 
     await coord.init();
     expect(await coord.continueGame()).toBe(true);
     const s = coord.getSnapshot().state!;
-    expect(s.schemaVersion).toBe(6);
+    expect(s.schemaVersion).toBe(7);
     expect(s.offlineConsent).toBe(false);
     expect(s.simulationCursor.wallMs).toBe(5000);
     expect(s.inventory.slots[0]).toEqual({ kind: 'stack', itemId: 'iron_ore', quantity: 4 });

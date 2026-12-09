@@ -246,7 +246,7 @@ describe('P0-05 GameCoordinator', () => {
     const h1 = createHarness(storage, lock);
     await h1.coordinator.init();
     expect(await h1.coordinator.continueGame()).toBe(true);
-    expect(h1.coordinator.getSnapshot().state?.schemaVersion).toBe(6);
+    expect(h1.coordinator.getSnapshot().state?.schemaVersion).toBe(7);
     expect(h1.coordinator.getSnapshot().state?.revision).toBe(3);
     await h1.coordinator.dispose();
 
@@ -255,7 +255,7 @@ describe('P0-05 GameCoordinator', () => {
     expect(loaded.status).toBe('ok');
     if (loaded.status === 'ok') {
       expect(loaded.migratedFrom).toBeNull();
-      expect(loaded.envelope.schemaVersion).toBe(6);
+      expect(loaded.envelope.schemaVersion).toBe(7);
       expect(loaded.envelope.revision).toBe(3);
     }
   });
@@ -438,9 +438,122 @@ describe('P0-05 GameCoordinator', () => {
     const { coordinator } = createHarness(storage);
     await coordinator.init();
     expect(await coordinator.continueGame()).toBe(true);
-    expect(coordinator.getSnapshot().state?.schemaVersion).toBe(6);
+    expect(coordinator.getSnapshot().state?.schemaVersion).toBe(7);
     expect(coordinator.getSnapshot().state?.activity.status).toBe('paused');
     expect(coordinator.getSnapshot().state?.activity.elapsedMs).toBe(1500);
     await coordinator.dispose();
+  });
+});
+
+describe('Hardening Task 3: content reference recovery', () => {
+  it('primary with an unknown item and a valid backup loads the backup and leaves the primary untouched', async () => {
+    const storage = new InMemoryStorageAdapter();
+    const first = createHarness(storage);
+    await first.coordinator.init();
+    await first.coordinator.newGame('Backup');
+    await first.coordinator.dispatch({ type: 'START_MINING', actionId: 'b1' });
+    const good = first.coordinator.getSnapshot().state!;
+    await first.coordinator.dispose();
+
+    const corrupt = structuredClone(good);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    corrupt.inventory.slots[0] = { kind: 'stack', itemId: 'ghost_item' as any, quantity: 1 };
+    storage.seedRawCurrentForTest({
+      schemaVersion: 7,
+      contentVersion: 1,
+      saveId: corrupt.saveId,
+      revision: corrupt.revision,
+      savedAtMs: 2000,
+      state: corrupt,
+    });
+
+    const second = createHarness(storage);
+    await second.coordinator.init();
+    expect(second.coordinator.getSnapshot().recoveredFromBackup).toBe(true);
+
+    const reloaded = await storage.load();
+    expect(reloaded.status).toBe('ok');
+    if (reloaded.status === 'ok') expect(reloaded.recoveredFromBackup).toBe(true);
+  });
+});
+
+describe('Hardening Task 3: content migration durable commit', () => {
+  it('commits a content-migrated save durably before publishing', async () => {
+    class ContentMigratedStorage extends InMemoryStorageAdapter {
+      commits = 0;
+      async load() {
+        const loaded = await super.load();
+        return loaded.status === 'ok' ? { ...loaded, contentMigratedFrom: 0 } : loaded;
+      }
+      async commit(...args: Parameters<InMemoryStorageAdapter['commit']>) {
+        this.commits += 1;
+        return super.commit(...args);
+      }
+    }
+    const storage = new ContentMigratedStorage();
+    const first = createHarness(storage);
+    await first.coordinator.init();
+    await first.coordinator.newGame('Content');
+    const before = first.coordinator.getSnapshot().state!.revision;
+    await first.coordinator.dispose();
+    storage.commits = 0;
+
+    const second = createHarness(storage);
+    await second.coordinator.init();
+    expect(await second.coordinator.continueGame()).toBe(true);
+    expect(storage.commits).toBeGreaterThanOrEqual(1);
+    expect(second.coordinator.getSnapshot().state!.revision).toBeGreaterThan(before);
+  });
+});
+
+describe('Hardening Task 5: coordinator event log', () => {
+  it('persists committed events; a failed commit writes none and seq continues afterwards', async () => {
+    const { coordinator, storage } = createHarness();
+    await coordinator.init();
+    await coordinator.newGame('Logger');
+    expect(await coordinator.dispatch({ type: 'START_MINING', actionId: 'e1' })).toBe(true);
+    const saveId = coordinator.getSnapshot().state!.saveId;
+    const afterStart = await storage.readEventLog(saveId);
+    expect(afterStart.map((e) => e.seq)).toEqual([1]);
+
+    storage.failNextCommitMessage = 'disk full';
+    expect(await coordinator.dispatch({ type: 'TICK', deltaMs: 5000 })).toBe(false);
+    expect((await storage.readEventLog(saveId)).map((e) => e.seq)).toEqual([1]);
+    expect(coordinator.getSnapshot().state!.nextEventSeq).toBe(2);
+  });
+
+  it('exportEventLog returns one JSON object per line', async () => {
+    const { coordinator, storage } = createHarness();
+    await coordinator.init();
+    await coordinator.newGame('Exporter');
+    await coordinator.dispatch({ type: 'START_MINING', actionId: 'x1' });
+    await coordinator.dispatch({ type: 'TICK', deltaMs: 5000 });
+    const text = await coordinator.exportEventLog();
+    const lines = text.trim().split('\n');
+    const saveId = coordinator.getSnapshot().state!.saveId;
+    expect(lines).toHaveLength((await storage.readEventLog(saveId)).length);
+    expect(lines.map((l) => JSON.parse(l).seq)).toEqual(lines.map((_, i) => i + 1));
+  });
+});
+
+describe('Final review fix: content-only migration does not resume running work', () => {
+  it('a running activity loads paused after a content migration commit', async () => {
+    class ContentOnlyMigrated extends InMemoryStorageAdapter {
+      override async load() {
+        const res = await super.load();
+        return res.status === 'ok' ? { ...res, contentMigratedFrom: 0 } : res;
+      }
+    }
+    const storage = new ContentOnlyMigrated();
+    const first = createHarness(storage);
+    await first.coordinator.init();
+    await first.coordinator.newGame('Runner');
+    expect(await first.coordinator.dispatch({ type: 'START_MINING', actionId: 'cm-run' })).toBe(true);
+    await first.coordinator.dispose();
+
+    const second = createHarness(storage);
+    await second.coordinator.init();
+    expect(await second.coordinator.continueGame()).toBe(true);
+    expect(second.coordinator.getSnapshot().state!.activity.status).toBe('paused');
   });
 });

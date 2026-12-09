@@ -247,7 +247,10 @@ function deepFreeze<T>(obj: T): T {
 }
 
 export const RULES = deepFreeze({
-  schemaVersion: 6 as const,
+  schemaVersion: 7 as const,
+  contentVersion: 1,
+  recentActionIdLimit: 256,
+  eventLogLimit: 20000,
   startingGold: 20,
   rebirthMinCharacterLevel: 5,
   legacyBmax: 0.5,

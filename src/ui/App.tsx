@@ -329,6 +329,7 @@ export function App({ coordinator }: AppProps) {
             disabled={halted}
             onExportSave={() => coordinator.exportSaveJson()}
             onImportSave={(rawText) => coordinator.importSaveJson(rawText)}
+            onExportEventLog={() => coordinator.exportEventLog()}
           />
           <EventLogPanel events={snapshot.events} />
         </div>

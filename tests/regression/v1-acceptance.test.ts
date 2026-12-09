@@ -71,7 +71,8 @@ describe('P4 V1 Acceptance Gate (Review Focus #1–#5)', () => {
     initial.character.currentHp = 90;
     await storage.commit(
       {
-        schemaVersion: 6,
+        schemaVersion: 7,
+        contentVersion: 1,
         saveId: initial.saveId,
         revision: initial.revision,
         savedAtMs: 1000,
@@ -168,7 +169,7 @@ describe('P4 V1 Acceptance Gate (Review Focus #1–#5)', () => {
 
     // Future schemaVersion 7 -> rejected
     const futurePayload = JSON.parse(exportedOriginal);
-    futurePayload.schemaVersion = 7;
+    futurePayload.schemaVersion = 8;
     expect(await coordinator.importSaveJson(JSON.stringify(futurePayload))).toBe(false);
     expect(coordinator.getSnapshot().state?.saveId).toBe(beforeState.saveId);
     expect(coordinator.getSnapshot().state?.character.name).toBe('OriginalHero');
@@ -187,7 +188,8 @@ describe('P4 V1 Acceptance Gate (Review Focus #1–#5)', () => {
       rngSeed: 77,
     });
     const otherJson = JSON.stringify({
-      schemaVersion: 6,
+      schemaVersion: 7,
+      contentVersion: 1,
       saveId: other.saveId,
       revision: other.revision,
       savedAtMs: 5000,

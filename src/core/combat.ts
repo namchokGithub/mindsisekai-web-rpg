@@ -1,3 +1,4 @@
+import { registerSessionId } from './action-identity';
 import { chooseAutoCombatSkill } from './auto-combat';
 import { computeDamage } from './combat-math';
 import { CONTENT, RULES, type CombatSkillId, type EnemyId, type ItemQty } from './content';
@@ -44,13 +45,7 @@ export function startEncounter(
   nowMs: number,
   options?: { allowDuringDungeon?: boolean }
 ): DomainEvent[] {
-  const trimmedId = encounterId.trim();
-  if (trimmedId.length === 0) {
-    reject('requirement_not_met', 'encounterId must be a non-empty string');
-  }
-  if (draft.completedActionIds.includes(trimmedId)) {
-    reject('duplicate_action', `encounterId "${trimmedId}" was already completed`);
-  }
+  const trimmedId = registerSessionId(draft, encounterId);
 
   assertCanStartRewardActivity(draft, options);
 
@@ -140,7 +135,6 @@ export function endEncounter(
   }
 
   draft.encounter = null;
-  draft.completedActionIds.push(encounterId);
 
   if (outcome === 'victory') {
     const items: ItemQty[] = resolveRewardTable(enemyDef.rewards, draft.rng);

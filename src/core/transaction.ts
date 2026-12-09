@@ -1,3 +1,4 @@
+import { stampEvents } from './events';
 import { assertStateInvariants } from './invariants';
 import type { DomainEvent, GameCommand, GameState, TransactionResult } from './types';
 
@@ -21,11 +22,12 @@ export function executeTransaction(
     draft.lastUpdatedAtMs = Math.max(draft.lastUpdatedAtMs, safeNowMs);
     draft.simulationCursor.wallMs = Math.max(draft.simulationCursor.wallMs, safeNowMs);
     draft.revision += 1;
+    const committedEvents = stampEvents(draft, events, command.type);
     assertStateInvariants(draft);
     return {
       ok: true,
       nextState: draft,
-      events,
+      events: committedEvents,
     };
   } catch (error) {
     return {

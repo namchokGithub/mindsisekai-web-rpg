@@ -1,3 +1,4 @@
+import { registerSessionId } from './action-identity';
 import { CONTENT, type RecipeId } from './content';
 import { rollEquipmentMetadata } from './enhancement';
 import { applyItemDelta, canApplyItemDelta, countItem } from './inventory';
@@ -37,17 +38,7 @@ export function startCraft(
   nowMs: number,
   repeat: RepeatMode = 'once'
 ): DomainEvent[] {
-  const trimmedId = actionId.trim();
-  if (trimmedId.length === 0) {
-    reject('requirement_not_met', 'actionId must be a non-empty string');
-  }
-  const firstCycleId = repeat === 'repeat_until_stop' ? `${trimmedId}:0` : trimmedId;
-  if (
-    draft.completedActionIds.includes(trimmedId) ||
-    draft.completedActionIds.includes(firstCycleId)
-  ) {
-    reject('duplicate_action', `actionId "${trimmedId}" was already completed`);
-  }
+  const trimmedId = registerSessionId(draft, actionId);
 
   assertCanStartRewardActivity(draft);
 
@@ -95,9 +86,6 @@ export function completeCraft(draft: GameState, nowMs: number): DomainEvent[] {
   const recipeId = draft.activity.targetId as RecipeId;
   const def = CONTENT.recipes[recipeId];
 
-  if (draft.completedActionIds.includes(actionId)) {
-    reject('duplicate_action', `actionId "${actionId}" was already completed`);
-  }
 
   if (!hasAllInputs(draft, recipeId)) {
     draft.activity = {
@@ -166,7 +154,6 @@ export function completeCraft(draft: GameState, nowMs: number): DomainEvent[] {
   const charLevelUps = applyExpGain(draft.character, def.characterExp, CHARACTER_THRESHOLDS);
   const skillLevelUps = applyExpGain(draft.skills[def.skill], def.skillExp, PROFICIENCY_THRESHOLDS);
 
-  draft.completedActionIds.push(actionId);
   draft.activity = {
     status: 'idle',
     kind: null,

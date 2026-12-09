@@ -395,8 +395,27 @@ export function assertStateInvariants(state: GameState): void {
   if (state.nextInstanceSeq < 1) {
     throw new Error('Invariant violation: nextInstanceSeq must be >= 1');
   }
-  if (!Array.isArray(state.completedActionIds)) {
-    throw new Error('Invariant violation: completedActionIds must be an array');
+  if (!Array.isArray(state.recentActionIds)) {
+    throw new Error('Invariant violation: recentActionIds must be an array');
+  }
+  if (state.recentActionIds.length > RULES.recentActionIdLimit) {
+    throw new Error(
+      `Invariant violation: recentActionIds cannot exceed ${RULES.recentActionIdLimit} entries`
+    );
+  }
+  const seenActionIds = new Set<string>();
+  for (const id of state.recentActionIds) {
+    if (typeof id !== 'string' || id.trim().length === 0) {
+      throw new Error('Invariant violation: recentActionIds entries must be non-empty strings');
+    }
+    if (seenActionIds.has(id)) {
+      throw new Error(`Invariant violation: duplicate recentActionIds entry "${id}"`);
+    }
+    seenActionIds.add(id);
+  }
+  assertNonNegativeInteger(state.nextEventSeq, 'nextEventSeq');
+  if (state.nextEventSeq < 1) {
+    throw new Error('Invariant violation: nextEventSeq must be >= 1');
   }
 
   // P2 fields

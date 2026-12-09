@@ -1,3 +1,4 @@
+import { registerSessionId } from './action-identity';
 import { RULES } from './content';
 import { applyItemDelta, canApplyItemDelta, countItem } from './inventory';
 import { applyExpGain, CHARACTER_THRESHOLDS, PROFICIENCY_THRESHOLDS } from './progression';
@@ -81,13 +82,7 @@ export function startHarvest(
   actionId: string,
   nowMs: number
 ): DomainEvent[] {
-  const trimmedId = actionId.trim();
-  if (trimmedId.length === 0) {
-    reject('requirement_not_met', 'actionId must be non-empty');
-  }
-  if (draft.completedActionIds.includes(trimmedId)) {
-    reject('duplicate_action', `actionId "${trimmedId}" was already completed`);
-  }
+  const trimmedId = registerSessionId(draft, actionId);
   assertCanStartRewardActivity(draft);
 
   const plot = draft.home.plots.find((p) => p.plotId === plotId);
@@ -130,9 +125,6 @@ export function completeHarvest(draft: GameState, nowMs: number): DomainEvent[] 
   const plotId = parsePlotId(draft.activity.targetId);
   const plot = draft.home.plots.find((p) => p.plotId === plotId);
 
-  if (draft.completedActionIds.includes(actionId)) {
-    reject('duplicate_action', `actionId "${actionId}" was already completed`);
-  }
 
   if (!plot || plot.status !== 'ready') {
     draft.activity = {
@@ -173,7 +165,6 @@ export function completeHarvest(draft: GameState, nowMs: number): DomainEvent[] 
   const charLevelUps = applyExpGain(draft.character, RULES.harvestCharExp, CHARACTER_THRESHOLDS);
   const farmLevelUps = applyExpGain(draft.skills.farming, RULES.harvestFarmingExp, PROFICIENCY_THRESHOLDS);
 
-  draft.completedActionIds.push(actionId);
   draft.activity = {
     status: 'idle',
     kind: null,

@@ -252,7 +252,7 @@ describe('P0-06 Regression Suite (T01–T16, re-baselined for v2)', () => {
     await c1.dispose();
 
     await new Promise<void>((resolve, reject) => {
-      const req = indexedDB.open(dbName, 1);
+      const req = indexedDB.open(dbName);
       req.onerror = () => reject(req.error);
       req.onsuccess = () => {
         const db = req.result;
@@ -338,7 +338,8 @@ describe('P0-06 Regression Suite (T01–T16, re-baselined for v2)', () => {
     await expect(
       storage.commit(
         {
-          schemaVersion: 6,
+          schemaVersion: 7,
+          contentVersion: 1,
           saveId: staleState.saveId,
           revision: staleState.revision,
           savedAtMs: 2000,

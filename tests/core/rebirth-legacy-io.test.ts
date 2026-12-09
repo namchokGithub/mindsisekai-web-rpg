@@ -103,7 +103,7 @@ describe('P4 Core: Legacy, Rebirth Preview, Save I/O & v1–v5 Fixtures', () => 
       expect(res.ok).toBe(true);
       if (res.ok) {
         expect(res.migratedFrom).toBe(ver);
-        expect(res.envelope.schemaVersion).toBe(6);
+        expect(res.envelope.schemaVersion).toBe(7);
         expect(res.envelope.state.rebirth.lifeId).toBe('life-1');
         expect(res.envelope.state.rebirth.count).toBe(0);
       }
@@ -117,7 +117,8 @@ describe('P4 Core: Legacy, Rebirth Preview, Save I/O & v1–v5 Fixtures', () => 
       rngSeed: 7,
     });
     const json = exportSaveJson({
-      schemaVersion: 6,
+      schemaVersion: 7,
+      contentVersion: 1,
       saveId: fresh.saveId,
       revision: fresh.revision,
       savedAtMs: 1000,
@@ -133,10 +134,10 @@ describe('P4 Core: Legacy, Rebirth Preview, Save I/O & v1–v5 Fixtures', () => 
     // Reject invalid JSON, tampered invariants, and future v7
     expect(parseImportedSaveJson('{bad json').ok).toBe(false);
     const future = JSON.parse(json);
-    future.schemaVersion = 7;
+    future.schemaVersion = 8;
     const futureRes = parseImportedSaveJson(JSON.stringify(future));
     expect(futureRes.ok).toBe(false);
-    if (!futureRes.ok) expect(futureRes.reason).toContain('7');
+    if (!futureRes.ok) expect(futureRes.reason).toContain('8');
 
     const tampered = JSON.parse(json);
     tampered.state.wallet.gold = -100;

@@ -181,7 +181,6 @@ export function confirmRebirth(
   draft.encounter = null;
   draft.cooldowns = { basic_attack: 0, slash: 0, guard: 0 };
   draft.pendingLoot = null;
-  draft.completedActionIds = [];
   draft.queue = {
     entries: [],
     offlineAllowed: draft.queue.offlineAllowed,

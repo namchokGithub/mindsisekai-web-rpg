@@ -8,6 +8,7 @@ interface SettingsPanelProps {
   disabled?: boolean;
   onExportSave: () => string | null;
   onImportSave: (rawText: string) => Promise<boolean>;
+  onExportEventLog: () => Promise<string>;
 }
 
 export function SettingsPanel({
@@ -16,6 +17,7 @@ export function SettingsPanel({
   disabled = false,
   onExportSave,
   onImportSave,
+  onExportEventLog,
 }: SettingsPanelProps) {
   const [pendingImportText, setPendingImportText] = useState<string | null>(null);
   const [importFileName, setImportFileName] = useState<string | null>(null);
@@ -30,6 +32,17 @@ export function SettingsPanel({
     const safeName = `mindsisekai-${state.character.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-v${state.schemaVersion}-r${state.revision}.json`;
     downloadJsonFile(safeName, json);
     setStatusNote(`Exported ${safeName}`);
+  };
+
+  const handleExportEventLog = async () => {
+    const jsonl = await onExportEventLog();
+    if (!jsonl) {
+      setStatusNote('No committed events to export yet.');
+      return;
+    }
+    const fileName = `mindsisekai-events-${state.saveId}.jsonl`;
+    downloadJsonFile(fileName, jsonl);
+    setStatusNote(`Exported ${fileName}`);
   };
 
   const handleFileChange = async (file: File | undefined) => {
@@ -80,9 +93,19 @@ export function SettingsPanel({
       </div>
 
       <div className="subcard">
+        <h3>Playtest Log (JSON Lines)</h3>
+        <p className="meta">Committed game events for this save, kept on this device only.</p>
+        <div className="button-row">
+          <button type="button" onClick={() => void handleExportEventLog()}>
+            Export Playtest Log
+          </button>
+        </div>
+      </div>
+
+      <div className="subcard">
         <h3>Import Save (JSON)</h3>
         <p className="meta">
-          Validated strictly against schema v1–v6 invariants. Invalid or future-version files are
+          Validated strictly against schema v1–v7 invariants. Invalid or future-version files are
           rejected without touching your current save.
         </p>
         <input

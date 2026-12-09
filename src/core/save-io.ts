@@ -1,12 +1,12 @@
 import { RULES } from './content';
-import { parseSaveEnvelope } from './migration';
+import { parseSaveEnvelopeResult, type ParsedSaveEnvelope } from './migration';
 import type { SaveEnvelope } from './types';
 
 export type ImportSaveResult =
   | {
       ok: true;
       envelope: SaveEnvelope;
-      migratedFrom: 1 | 2 | 3 | 4 | 5 | null;
+      migratedFrom: ParsedSaveEnvelope['migratedFrom'];
     }
   | {
       ok: false;
@@ -41,9 +41,9 @@ export function parseImportedSaveJson(rawText: string): ImportSaveResult {
     };
   }
 
-  const parsed = parseSaveEnvelope(parsedJson);
-  if (!parsed) {
-    return { ok: false, reason: 'Save file failed schema or invariant validation.' };
+  const parsed = parseSaveEnvelopeResult(parsedJson);
+  if (!parsed.ok) {
+    return { ok: false, reason: `Save file failed validation: ${parsed.reason}` };
   }
 
   // Imported saves always pause running activities/encounters so no surprise ticks fire

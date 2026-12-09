@@ -18,6 +18,7 @@ import type {
   SkillTreeNodeId,
 } from './content';
 import type { ExpTrack } from './progression';
+import type { CommittedEvent } from './events';
 import type { RngState } from './rng';
 
 export type { ExpTrack };
@@ -246,7 +247,7 @@ export interface CharacterState {
 }
 
 export interface GameState {
-  schemaVersion: 6;
+  schemaVersion: 7;
   saveId: string;
   revision: number;
   createdAtMs: number;
@@ -271,7 +272,10 @@ export interface GameState {
   pendingLoot: PendingLootBundle | null;
   rng: RngState;
   nextInstanceSeq: number;
-  completedActionIds: string[];
+  /** Bounded ring of recently registered session IDs (replay rejection). */
+  recentActionIds: string[];
+  /** Next committed-event sequence number for this save (never reset). */
+  nextEventSeq: number;
   simulationCursor: SimulationCursor;
   offlineConsent: boolean;
   queue: ActivityQueueState;
@@ -280,11 +284,25 @@ export interface GameState {
 }
 
 export interface SaveEnvelope {
-  schemaVersion: 6;
+  schemaVersion: 7;
+  contentVersion: number;
   saveId: string;
   revision: number;
   savedAtMs: number;
   state: GameState;
+}
+
+export type GameStateV6 = Omit<GameState, 'schemaVersion' | 'recentActionIds' | 'nextEventSeq'> & {
+  schemaVersion: 6;
+  completedActionIds: string[];
+};
+
+export interface SaveEnvelopeV6 {
+  schemaVersion: 6;
+  saveId: string;
+  revision: number;
+  savedAtMs: number;
+  state: GameStateV6;
 }
 
 export interface GameStateV5 {
@@ -660,5 +678,5 @@ export type DomainEvent =
   | { type: 'SYSTEM_NOTE'; message: string; timestampMs: number };
 
 export type TransactionResult =
-  | { ok: true; nextState: GameState; events: DomainEvent[] }
+  | { ok: true; nextState: GameState; events: CommittedEvent[] }
   | { ok: false; reason: string };
