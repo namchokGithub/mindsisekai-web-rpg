@@ -144,6 +144,8 @@ export interface RebirthState {
   count: number;
   lifeId: string;
   history: RebirthHistoryEntry[];
+  /** Ancient Guardian defeated during the current life. Missing in older v7 saves = false. */
+  bossClearedThisLife?: boolean;
 }
 
 export interface RebirthPreview {

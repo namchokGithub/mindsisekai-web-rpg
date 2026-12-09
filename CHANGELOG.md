@@ -4,6 +4,14 @@ All notable changes to MindsIsekai are recorded here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 `0.x` means prototype: content, balance and save format may still change. Build metadata (`+YYYYMMDD`) is the build date and does not affect version order.
 
+## [Unreleased]
+
+### Fixed
+
+- Rebirth eligibility now needs character Lv 5 **or a boss clear in the current life**. Before, a boss clear from any earlier life kept every new Lv 1 life eligible, so legacy could be farmed in seconds.
+- Past-life history `bossCleared` now reflects that life only (stored as optional `rebirth.bossClearedThisLife`; missing in older v7 saves means `false`, no schema bump).
+- The legacy **Wanderer** origin is no longer offered or accepted on Rebirth. Lives already on Wanderer default to the first selectable origin at their next Rebirth.
+
 ## [0.1.0-beta.1+20261209] — 2026-12-09
 
 First playtest beta. Single-player, browser-only, text/UI-driven fantasy life & idle RPG prototype. Save schema **v7**.

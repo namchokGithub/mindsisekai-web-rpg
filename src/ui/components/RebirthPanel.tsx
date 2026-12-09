@@ -21,7 +21,11 @@ export function RebirthPanel({
   onConfirmRebirth,
 }: RebirthPanelProps) {
   const preview = previewRebirth(state);
-  const [selectedOrigin, setSelectedOrigin] = useState<OriginId>(state.character.originId);
+  const [selectedOrigin, setSelectedOrigin] = useState<OriginId>(
+    preview.origins.includes(state.character.originId)
+      ? state.character.originId
+      : (preview.origins[0] ?? 'human')
+  );
   const [discardPendingConfirmed, setDiscardPendingConfirmed] = useState(false);
 
   const canConfirm =

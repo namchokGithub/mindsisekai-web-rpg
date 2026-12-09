@@ -4,17 +4,20 @@ import { computeCharacterStats } from './modifiers';
 import { reject } from './requirements';
 import type { DomainEvent, GameState, RebirthPreview } from './types';
 
-const REBIRTH_ORIGINS: OriginId[] = ['human', 'dwarf', 'beastkin', 'wanderer'];
+// Only selectable origins; legacy `wanderer` exists for migrated P0–P2 saves only (P3 D1).
+const REBIRTH_ORIGINS = (Object.keys(CONTENT.origins) as OriginId[]).filter(
+  (id) => CONTENT.origins[id].selectable
+);
 
 export function previewRebirth(state: GameState): RebirthPreview {
   const reasons: string[] = [];
   const meetsMilestone =
     state.character.level >= RULES.rebirthMinCharacterLevel ||
-    state.records.achievements.includes('first_boss_clear');
+    state.rebirth.bossClearedThisLife === true;
 
   if (!meetsMilestone) {
     reasons.push(
-      `Requires Character Level ${RULES.rebirthMinCharacterLevel} or defeating the Ancient Guardian`
+      `Requires Character Level ${RULES.rebirthMinCharacterLevel} or defeating the Ancient Guardian in this life`
     );
   }
   if (state.encounter !== null || state.dungeon !== null) {
@@ -73,7 +76,7 @@ export function confirmRebirth(
     reject('requirement_not_met', preview.reasons.join('; '));
   }
 
-  if (!(params.originId in CONTENT.origins)) {
+  if (!REBIRTH_ORIGINS.includes(params.originId)) {
     reject('unknown_target', `unknown origin "${String(params.originId)}"`);
   }
 
@@ -94,9 +97,10 @@ export function confirmRebirth(
     originId: draft.character.originId,
     endedAtMs: nowMs,
     characterLevel: draft.character.level,
-    bossCleared: draft.records.achievements.includes('first_boss_clear'),
+    bossCleared: draft.rebirth.bossClearedThisLife === true,
   });
   draft.rebirth.count = nextCount;
+  draft.rebirth.bossClearedThisLife = false;
   draft.rebirth.lifeId = nextLifeId;
 
   // Reset per-life character state with chosen origin

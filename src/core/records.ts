@@ -53,6 +53,7 @@ export function applyCommittedEventReactions(
           entry.defeated += 1;
           unlockAchievement(draft, 'first_victory', nowMs, extra);
           if (ev.enemyId === 'ancient_guardian') {
+            draft.rebirth.bossClearedThisLife = true;
             unlockAchievement(draft, 'first_boss_clear', nowMs, extra);
           }
           if (!ev.pendingLootCreated) {
