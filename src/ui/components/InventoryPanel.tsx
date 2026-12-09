@@ -5,8 +5,11 @@ import {
   BAG_DRAG_MIME,
   canAcceptDrag,
   readDroppedSlotIndex,
+  resolveTransferQty,
   startSlotDrag,
   STORAGE_DRAG_MIME,
+  TRANSFER_PRESETS,
+  type TransferPreset,
 } from '../drag';
 import { itemIcon } from '../pixel/icon-map';
 import { PixelIcon } from '../pixel/PixelIcon';
@@ -16,10 +19,12 @@ interface InventoryPanelProps {
   disabled?: boolean;
   canEquip?: boolean;
   canUseConsumable?: boolean;
+  transferPreset?: TransferPreset;
+  onChangeTransferPreset?: (preset: TransferPreset) => void;
   onDiscard: (slotIndex: number, quantity: number) => void;
   onEquip?: (slotIndex: number) => void;
   onUseItem?: (slotIndex: number) => void;
-  onDeposit?: (slotIndex: number) => void;
+  onDeposit?: (slotIndex: number, quantity?: number) => void;
   onWithdraw?: (storageSlotIndex: number) => void;
   onEnhanceBag?: (slotIndex: number) => void;
 }
@@ -29,6 +34,8 @@ export function InventoryPanel({
   disabled = false,
   canEquip = true,
   canUseConsumable = true,
+  transferPreset = 'max',
+  onChangeTransferPreset,
   onDiscard,
   onEquip,
   onUseItem,
@@ -74,7 +81,33 @@ export function InventoryPanel({
           {used}/{RULES.inventorySlotCount} slots
         </span>
       </div>
-      {dropActive && <div className="drop-hint">Drop to withdraw to Bag</div>}
+      {onDeposit && onChangeTransferPreset && (
+        <div
+          className="split-presets"
+          role="group"
+          aria-label="Bag transfer split amount"
+          style={{ marginBottom: 'var(--space-2)' }}
+        >
+          <span className="meta">Split:</span>
+          {TRANSFER_PRESETS.map((preset) => (
+            <button
+              key={String(preset)}
+              type="button"
+              className={`btn-sm${transferPreset === preset ? ' btn-primary' : ''}`}
+              aria-pressed={transferPreset === preset}
+              disabled={disabled}
+              onClick={() => onChangeTransferPreset(preset)}
+            >
+              {preset === 'max' ? 'Max' : preset}
+            </button>
+          ))}
+        </div>
+      )}
+      {dropActive && (
+        <div className="drop-hint">
+          Drop to withdraw to Bag ({transferPreset === 'max' ? 'Max' : `up to ${transferPreset}`})
+        </div>
+      )}
       <div className="inventory-grid">
         {inventory.slots.map((slot, index) => {
           const maxQty = slot?.kind === 'stack' ? slot.quantity : 1;
@@ -172,8 +205,14 @@ export function InventoryPanel({
                         </button>
                       )}
                     {onDeposit && (
-                      <button type="button" disabled={disabled} onClick={() => onDeposit(index)}>
-                        Store
+                      <button
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => onDeposit(index, resolveTransferQty(slot, transferPreset))}
+                      >
+                        {transferPreset !== 'max' && slot.kind === 'stack' && slot.quantity > 1
+                          ? `Store ${resolveTransferQty(slot, transferPreset)}`
+                          : 'Store'}
                       </button>
                     )}
                     <button

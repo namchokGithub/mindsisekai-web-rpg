@@ -7,8 +7,11 @@ import {
   BAG_DRAG_MIME,
   canAcceptDrag,
   readDroppedSlotIndex,
+  resolveTransferQty,
   startSlotDrag,
   STORAGE_DRAG_MIME,
+  TRANSFER_PRESETS,
+  type TransferPreset,
 } from '../drag';
 import { seconds } from '../labels';
 import { itemIcon } from '../pixel/icon-map';
@@ -18,10 +21,12 @@ import { Bar } from './Bar';
 interface HomePanelProps {
   state: GameState;
   disabled?: boolean;
+  transferPreset: TransferPreset;
+  onChangeTransferPreset: (preset: TransferPreset) => void;
   onPlant: (plotId: number) => void;
   onHarvest: (plotId: number) => void;
-  onDeposit?: (bagSlotIndex: number) => void;
-  onWithdraw: (storageSlotIndex: number) => void;
+  onDeposit?: (bagSlotIndex: number, quantity?: number) => void;
+  onWithdraw: (storageSlotIndex: number, quantity?: number) => void;
   onUpgradeForge: () => void;
 }
 
@@ -34,6 +39,8 @@ const PLOT_STATUS: Record<string, { text: string; chip: string }> = {
 export function HomePanel({
   state,
   disabled = false,
+  transferPreset,
+  onChangeTransferPreset,
   onPlant,
   onHarvest,
   onDeposit,
@@ -131,13 +138,30 @@ export function HomePanel({
         })}
       </div>
 
-      <h3 style={{ marginTop: 'var(--space-4)' }}>
-        Home Storage{' '}
-        <span className="num meta">
-          {state.home.storage.slots.filter((s) => s !== null).length} stored · Unlimited
-        </span>
-      </h3>
-      <p className="meta" style={{ margin: 0 }}>
+      <div className="row-between" style={{ marginTop: 'var(--space-4)', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
+        <h3 style={{ margin: 0 }}>
+          Home Storage{' '}
+          <span className="num meta">
+            {state.home.storage.slots.filter((s) => s !== null).length} stored · Unlimited
+          </span>
+        </h3>
+        <div className="split-presets" role="group" aria-label="Transfer split amount">
+          <span className="meta">Split:</span>
+          {TRANSFER_PRESETS.map((preset) => (
+            <button
+              key={String(preset)}
+              type="button"
+              className={`btn-sm${transferPreset === preset ? ' btn-primary' : ''}`}
+              aria-pressed={transferPreset === preset}
+              disabled={disabled}
+              onClick={() => onChangeTransferPreset(preset)}
+            >
+              {preset === 'max' ? 'Max' : preset}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="meta" style={{ margin: '6px 0 0' }}>
         Stored items are safe but are never used by recipes — withdraw them to your bag first.
         {onDeposit && ' Drag items between Bag and Storage or use the buttons.'}
       </p>
@@ -161,14 +185,20 @@ export function HomePanel({
           if (disabled || !onDeposit) return;
           const bagSlotIndex = readDroppedSlotIndex(e.dataTransfer, BAG_DRAG_MIME);
           if (bagSlotIndex !== null) {
-            onDeposit(bagSlotIndex);
+            const qty = resolveTransferQty(state.inventory.slots[bagSlotIndex], transferPreset);
+            onDeposit(bagSlotIndex, qty);
           }
         }}
       >
-        {dropActive && <div className="drop-hint">Drop to store in Home Storage</div>}
+        {dropActive && (
+          <div className="drop-hint">
+            Drop to store in Home Storage ({transferPreset === 'max' ? 'Max' : `up to ${transferPreset}`})
+          </div>
+        )}
         <div className="inventory-grid" style={{ marginTop: 'var(--space-2)' }}>
           {state.home.storage.slots.map((slot, idx) => {
             const canDrag = !disabled && slot !== null;
+            const moveQty = resolveTransferQty(slot, transferPreset);
             return (
               <div
                 key={idx}
@@ -198,8 +228,14 @@ export function HomePanel({
                         : `${slot.rarity ?? 'common'} · +${slot.enhancementLevel ?? 0}`}
                     </div>
                     <div className="button-row">
-                      <button type="button" disabled={disabled} onClick={() => onWithdraw(idx)}>
-                        Withdraw
+                      <button
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => onWithdraw(idx, moveQty)}
+                      >
+                        {moveQty !== undefined && slot.kind === 'stack' && slot.quantity > 1
+                          ? `Withdraw ${moveQty}`
+                          : 'Withdraw'}
                       </button>
                     </div>
                   </>

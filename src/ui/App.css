@@ -1080,6 +1080,18 @@ progress {
   outline-offset: 4px;
 }
 
+.split-presets {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.split-presets button {
+  min-width: 34px;
+  padding: 2px 8px;
+}
+
 .drop-hint {
   margin: var(--space-2) 0;
   padding: 6px 10px;

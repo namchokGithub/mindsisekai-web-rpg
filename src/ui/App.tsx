@@ -21,6 +21,7 @@ import { MerchantPanel } from './components/MerchantPanel';
 import { NowBar } from './components/NowBar';
 import { NAV_ICON } from './pixel/icon-map';
 import { PixelIcon } from './pixel/PixelIcon';
+import { resolveTransferQty, type TransferPreset } from './drag';
 import { OfflineSummaryBanner } from './components/OfflineSummaryBanner';
 import { PendingLootPanel } from './components/PendingLootPanel';
 import { QueuePanel } from './components/QueuePanel';
@@ -52,6 +53,7 @@ export function App({ coordinator }: AppProps) {
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
   const [navExpanded, setNavExpanded] = useState(false);
   const [enhanceTarget, setEnhanceTarget] = useState<EnhanceTarget | null>(null);
+  const [transferPreset, setTransferPreset] = useState<TransferPreset>('max');
   const snapshot = useSyncExternalStore(
     (listener) => coordinator.subscribe(listener),
     () => coordinator.getSnapshot()
@@ -265,6 +267,8 @@ export function App({ coordinator }: AppProps) {
               <HomePanel
                 state={snapshot.state}
                 disabled={halted}
+                transferPreset={transferPreset}
+                onChangeTransferPreset={setTransferPreset}
                 onPlant={(plotId) => void coordinator.dispatch({ type: 'PLANT_SEED', plotId })}
                 onHarvest={(plotId) =>
                   void coordinator.dispatch({
@@ -273,11 +277,15 @@ export function App({ coordinator }: AppProps) {
                     actionId: coordinator.nextActionId('harvest'),
                   })
                 }
-                onDeposit={(bagSlotIndex) =>
-                  void coordinator.dispatch({ type: 'DEPOSIT_TO_STORAGE', bagSlotIndex })
+                onDeposit={(bagSlotIndex, quantity) =>
+                  void coordinator.dispatch({ type: 'DEPOSIT_TO_STORAGE', bagSlotIndex, quantity })
                 }
-                onWithdraw={(storageSlotIndex) =>
-                  void coordinator.dispatch({ type: 'WITHDRAW_FROM_STORAGE', storageSlotIndex })
+                onWithdraw={(storageSlotIndex, quantity) =>
+                  void coordinator.dispatch({
+                    type: 'WITHDRAW_FROM_STORAGE',
+                    storageSlotIndex,
+                    quantity,
+                  })
                 }
                 onUpgradeForge={() => void coordinator.dispatch({ type: 'UPGRADE_FORGE' })}
               />
@@ -286,14 +294,24 @@ export function App({ coordinator }: AppProps) {
                 disabled={halted}
                 canEquip={canEquip}
                 canUseConsumable={snapshot.state.encounter === null}
+                transferPreset={transferPreset}
+                onChangeTransferPreset={setTransferPreset}
                 onEquip={(slotIndex) => void coordinator.dispatch({ type: 'EQUIP_ITEM', slotIndex })}
                 onUseItem={(slotIndex) => void coordinator.dispatch({ type: 'USE_ITEM', slotIndex })}
-                onDeposit={(bagSlotIndex) =>
-                  void coordinator.dispatch({ type: 'DEPOSIT_TO_STORAGE', bagSlotIndex })
+                onDeposit={(bagSlotIndex, quantity) =>
+                  void coordinator.dispatch({ type: 'DEPOSIT_TO_STORAGE', bagSlotIndex, quantity })
                 }
-                onWithdraw={(storageSlotIndex) =>
-                  void coordinator.dispatch({ type: 'WITHDRAW_FROM_STORAGE', storageSlotIndex })
-                }
+                onWithdraw={(storageSlotIndex) => {
+                  const qty = resolveTransferQty(
+                    snapshot.state?.home.storage.slots[storageSlotIndex],
+                    transferPreset
+                  );
+                  void coordinator.dispatch({
+                    type: 'WITHDRAW_FROM_STORAGE',
+                    storageSlotIndex,
+                    quantity: qty,
+                  });
+                }}
                 onEnhanceBag={(slotIndex) =>
                   setEnhanceTarget({ location: 'bag', slotIndex })
                 }
@@ -437,16 +455,15 @@ export function App({ coordinator }: AppProps) {
                   disabled={halted}
                   canEquip={canEquip}
                   canUseConsumable={snapshot.state.encounter === null}
+                  transferPreset={transferPreset}
+                  onChangeTransferPreset={setTransferPreset}
                   onEquip={(slotIndex) => void coordinator.dispatch({ type: 'EQUIP_ITEM', slotIndex })}
                   onUseItem={(slotIndex) => void coordinator.dispatch({ type: 'USE_ITEM', slotIndex })}
-                  onDeposit={(bagSlotIndex) =>
-                    void coordinator.dispatch({ type: 'DEPOSIT_TO_STORAGE', bagSlotIndex })
+                  onDeposit={(bagSlotIndex, quantity) =>
+                    void coordinator.dispatch({ type: 'DEPOSIT_TO_STORAGE', bagSlotIndex, quantity })
                   }
                   onEnhanceBag={(slotIndex) =>
-                    void coordinator.dispatch({
-                      type: 'ENHANCE_ITEM',
-                      target: { location: 'bag', slotIndex },
-                    })
+                    setEnhanceTarget({ location: 'bag', slotIndex })
                   }
                   onDiscard={(slotIndex, quantity) =>
                     void coordinator.dispatch({ type: 'DISCARD_ITEM', slotIndex, quantity })
