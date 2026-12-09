@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CONTENT } from '../../core/content';
 import type { DomainEvent } from '../../core/types';
-import { itemText, skillText } from '../labels';
+import { itemText, lifeText, skillText } from '../labels';
 import { itemIcon } from '../pixel/icon-map';
 import type { IconName } from '../pixel/icons';
 import { PixelIcon } from '../pixel/PixelIcon';
@@ -33,6 +33,14 @@ function toastsFor(event: DomainEvent): Omit<Toast, 'id'>[] {
             event.track === 'character'
               ? `${skillText(event.track)} Lv ${event.newLevel}! +1 skill point (Skills tab)`
               : `${skillText(event.track)} Lv ${event.newLevel}!`,
+        },
+      ];
+    case 'REBIRTH_COMPLETED':
+      return [
+        {
+          tone: 'level',
+          icon: 'flame',
+          text: `Rebirth complete! ${lifeText(event.newLifeId)} · Gathering +${(event.legacyBonus * 100).toFixed(1)}%`,
         },
       ];
     case 'BAG_UPGRADED':

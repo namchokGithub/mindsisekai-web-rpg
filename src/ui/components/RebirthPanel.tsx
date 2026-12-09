@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CONTENT, type OriginId } from '../../core/content';
+import { computeLegacyBonus } from '../../core/legacy';
 import { previewRebirth } from '../../core/rebirth';
 import type { GameState } from '../../core/types';
 import { lifeText } from '../labels';
@@ -27,6 +28,9 @@ export function RebirthPanel({
       : (preview.origins[0] ?? 'human')
   );
   const [discardPendingConfirmed, setDiscardPendingConfirmed] = useState(false);
+  // Life ID we just asked to be reborn into; the summary shows once state reaches it.
+  const [rebornInto, setRebornInto] = useState<string | null>(null);
+  const showSummary = rebornInto !== null && state.rebirth.lifeId === rebornInto;
 
   const canConfirm =
     !disabled &&
@@ -47,6 +51,28 @@ export function RebirthPanel({
           Gathering speed +{(preview.legacyBonusBefore * 100).toFixed(1)}%
         </span>
       </div>
+
+      {showSummary && (
+        <div role="status" className="banner banner-ok rebirth-summary">
+          <div>
+            <strong>Rebirth complete — welcome to {lifeText(state.rebirth.lifeId)}.</strong>
+            <ul>
+              <li>
+                Origin: {CONTENT.origins[state.character.originId]?.name ?? state.character.originId} · Lv{' '}
+                {state.character.level}
+              </li>
+              <li>
+                Gathering speed legacy: +{(computeLegacyBonus(state.rebirth.count) * 100).toFixed(1)}%
+                (Rebirth #{state.rebirth.count})
+              </li>
+              <li>Bag kept at {state.inventory.slots.length} slots (emptied) · Gold reset to {state.wallet.gold}g</li>
+            </ul>
+          </div>
+          <button type="button" onClick={() => setRebornInto(null)}>
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {!preview.eligible ? (
         <div className="subcard">
@@ -130,13 +156,14 @@ export function RebirthPanel({
               type="button"
               className="btn-danger"
               disabled={!canConfirm}
-              onClick={() =>
+              onClick={() => {
+                setRebornInto(preview.nextLifeId);
                 onConfirmRebirth({
                   previewRevision: preview.revision,
                   originId: selectedOrigin,
                   confirmDiscardPendingLoot: discardPendingConfirmed,
-                })
-              }
+                });
+              }}
             >
               Confirm Rebirth ({lifeText(preview.nextLifeId)})
             </button>

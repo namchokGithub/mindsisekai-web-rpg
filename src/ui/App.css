@@ -593,6 +593,23 @@ progress {
   border: 2px solid var(--gold);
 }
 
+.banner-ok {
+  background: var(--success-soft);
+  border: 2px solid var(--success);
+}
+
+.rebirth-summary {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.rebirth-summary ul {
+  margin: var(--space-2) 0 0;
+  padding-left: 1.2em;
+}
+
 .banner-error {
   background: var(--danger-soft);
   border: 2px solid var(--danger);
