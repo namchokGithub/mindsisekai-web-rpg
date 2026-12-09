@@ -68,7 +68,9 @@ export function Stage({ state, page, scene }: StageProps) {
     const enemy = CONTENT.enemies[encounter.enemyId];
     const stats = currentStats(state);
     const actIn = Math.max(0, encounter.enemyAction.remainingMs - sinceCommit);
-    target = { kind: 'actors', id: encounter.enemyId, icon: enemyIcon(encounter.enemyId) ?? 'green_slime' };
+    // Boss phase 2 swaps to `<enemy>_p2` art when that file exists.
+    const p2 = encounter.bossPhase === 2 && artUrl('actors', `${encounter.enemyId}_p2`) ? `${encounter.enemyId}_p2` : null;
+    target = { kind: 'actors', id: p2 ?? encounter.enemyId, icon: enemyIcon(encounter.enemyId) ?? 'green_slime' };
     overlay = (
       <div className="stage-overlay stage-overlay-fight">
         <div className="stage-fighter">

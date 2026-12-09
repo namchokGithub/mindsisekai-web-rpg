@@ -291,6 +291,24 @@ export function App({ coordinator }: AppProps) {
       onPause={() => void coordinator.dispatch({ type: 'PAUSE_ENCOUNTER', reason: 'user' })}
       onResume={resumeEncounterWithAuto}
       onRetreat={() => void coordinator.dispatch({ type: 'RETREAT' })}
+      onStartDungeon={(dungeonId) =>
+        void (async () => {
+          await ensureBetaAutoCombat();
+          await coordinator.dispatch({
+            type: 'START_DUNGEON',
+            dungeonId,
+            runId: coordinator.nextActionId('dungeon'),
+          });
+        })()
+      }
+      onContinueDungeon={() =>
+        void (async () => {
+          await ensureBetaAutoCombat();
+          await coordinator.dispatch({ type: 'CONTINUE_DUNGEON' });
+        })()
+      }
+      onAbandonDungeon={() => void coordinator.dispatch({ type: 'ABANDON_DUNGEON' })}
+      onUseItem={(slotIndex) => void coordinator.dispatch({ type: 'USE_ITEM', slotIndex })}
     />
   );
   const homePanel = (
@@ -373,23 +391,6 @@ export function App({ coordinator }: AppProps) {
             state={state}
             disabled={halted}
             onSelectArea={(areaId) => void coordinator.dispatch({ type: 'SELECT_AREA', areaId })}
-            onStartDungeon={(dungeonId) =>
-              void (async () => {
-                await ensureBetaAutoCombat();
-                await coordinator.dispatch({
-                  type: 'START_DUNGEON',
-                  dungeonId,
-                  runId: coordinator.nextActionId('dungeon'),
-                });
-              })()
-            }
-            onContinueDungeon={() =>
-              void (async () => {
-                await ensureBetaAutoCombat();
-                await coordinator.dispatch({ type: 'CONTINUE_DUNGEON' });
-              })()
-            }
-            onAbandonDungeon={() => void coordinator.dispatch({ type: 'ABANDON_DUNGEON' })}
             onClaimQuest={(questId) => void coordinator.dispatch({ type: 'CLAIM_QUEST', questId })}
           />
         );

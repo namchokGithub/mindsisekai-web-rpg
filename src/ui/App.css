@@ -1409,32 +1409,118 @@ progress {
 }
 
 /* Combat */
-.fighters {
+.combat-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: 6px;
+}
+
+.combat-status-hp {
+  flex: 1 1 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.action-card-wide {
+  grid-column: 1 / -1;
+}
+
+.dungeon-stages {
+  gap: var(--space-4);
+  height: auto;
+  padding: var(--space-2);
+}
+
+.dungeon-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px var(--space-2);
+  border: 2px solid transparent;
+  border-radius: var(--radius-sm);
+}
+
+.dungeon-stage[data-current='true'] {
+  border-color: var(--gold);
+}
+
+.dungeon-stage .art-img {
+  width: 64px;
+  height: 64px;
+}
+
+.fight-cards {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-3);
   margin-top: var(--space-2);
 }
 
-.fighter {
+.fight-card {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
   padding: var(--space-3);
   background: var(--surface);
   border: 2px solid var(--border);
   border-radius: var(--radius-sm);
 }
 
-.fighter .bar {
-  margin-top: 6px;
+.fight-card .art-img {
+  width: 64px;
+  height: 64px;
+  flex: none;
 }
 
-.fighter-sprite {
-  float: right;
-  margin: -4px -4px 0 4px;
+.fight-card-enemy {
+  flex-direction: row-reverse;
+  text-align: right;
 }
 
-.fighter[data-telegraph='true'] {
-  border-color: var(--gold);
+.fight-card-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fight-card[data-telegraph='true'] {
+  border-color: var(--danger);
+  background: var(--danger-soft);
   animation: telegraph-pulse 700ms ease-in-out infinite alternate;
+}
+
+.skill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.skill-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+
+.skill-btn-cd {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  transform-origin: bottom;
+  pointer-events: none;
+}
+
+.skill-btn > :not(.skill-btn-cd) {
+  position: relative;
 }
 
 @keyframes telegraph-pulse {
@@ -2142,7 +2228,7 @@ progress {
     justify-content: flex-start;
   }
 
-  .fighters {
+  .fight-cards {
     grid-template-columns: 1fr;
   }
 }
