@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { GameCoordinator } from '../app/coordinator';
-import type { NodeId, RecipeId } from '../core/content';
+import { CONTENT, type NodeId, type RecipeId } from '../core/content';
 import type { EnhanceTarget } from '../core/enhancement';
+import { computeStatsForState } from '../core/modifiers';
 import { getSkillPoints } from '../core/skill-tree';
 import type { RepeatMode } from '../core/types';
 import './App.css';
@@ -239,6 +240,15 @@ export function App({ coordinator }: AppProps) {
       canUseConsumable={state.encounter === null}
       transferPreset={transferPreset}
       onChangeTransferPreset={setTransferPreset}
+      equipPreview={(slotIndex) => {
+        const item = state.inventory.slots[slotIndex];
+        const equipSlot = item?.kind === 'equipment' ? CONTENT.items[item.itemId]?.equipSlot : undefined;
+        if (item?.kind !== 'equipment' || !equipSlot) return null;
+        return {
+          before: computeStatsForState(state),
+          after: computeStatsForState({ ...state, equipment: { ...state.equipment, [equipSlot]: item } }),
+        };
+      }}
       onEquip={(slotIndex) => void coordinator.dispatch({ type: 'EQUIP_ITEM', slotIndex })}
       onUseItem={(slotIndex) => void coordinator.dispatch({ type: 'USE_ITEM', slotIndex })}
       onDeposit={(bagSlotIndex, quantity) =>
@@ -449,7 +459,7 @@ export function App({ coordinator }: AppProps) {
 
       <div className="main-col">
         <div className="top-stack">
-          <HudBar state={state} bagOpen={bagOpen} onToggleBag={toggleBag} />
+          <HudBar state={state} bagOpen={bagOpen} onToggleBag={toggleBag} eventLog={<EventLogPanel events={snapshot.events} />} />
           {showNowBar(page, state) && (
             <NowBar
               state={state}
@@ -463,7 +473,6 @@ export function App({ coordinator }: AppProps) {
 
         <FeedbackLayer events={snapshot.events} />
         <Snackbar message={snapshot.status === 'ready' ? snapshot.errorMessage : null} trigger={snapshot} />
-        <EventLogPanel events={snapshot.events} />
         {bagOpen && (
           <div
             className="drawer-backdrop"

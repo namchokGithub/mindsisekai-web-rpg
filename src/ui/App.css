@@ -1060,7 +1060,7 @@ progress {
 /* Talents page */
 .class-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: var(--space-3);
 }
 
@@ -1454,6 +1454,7 @@ progress {
 }
 
 .hud {
+  position: relative; /* anchors the Event Log popover */
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1562,13 +1563,6 @@ progress {
   margin-top: 0;
 }
 
-.dash-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-bottom: var(--space-2);
-}
-
 .dash-list {
   list-style: none;
   margin: 0;
@@ -1600,6 +1594,23 @@ progress {
   counter-increment: dash-queue;
   content: counter(dash-queue) '.';
   color: var(--text-muted);
+}
+
+.dash-hints,
+.dash-build {
+  grid-column: 1 / -1;
+}
+
+.dash-build {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+}
+
+.dash-build h2 {
+  margin: 0;
 }
 
 .dash-hints {
@@ -1810,6 +1821,93 @@ progress {
 }
 
 /* Inventory */
+.bag-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 6px;
+}
+
+.bag-cell {
+  position: relative;
+  aspect-ratio: 1;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.bag-cell[data-empty='true'] {
+  border-style: dashed;
+  background: transparent;
+  cursor: default;
+}
+
+.bag-cell[draggable='true']:hover {
+  border-color: var(--primary);
+}
+
+.bag-cell[data-selected='true'] {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.bag-cell[data-dragging='true'] {
+  opacity: 0.5;
+}
+
+.bag-cell > button {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  pointer-events: none;
+}
+
+.bag-cell-qty {
+  position: absolute;
+  right: 3px;
+  bottom: 1px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-shadow: 1px 1px 0 var(--shadow-color), -1px -1px 0 var(--shadow-color), 1px -1px 0 var(--shadow-color),
+    -1px 1px 0 var(--shadow-color);
+}
+
+.bag-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  background: var(--surface);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.bag-detail .button-row {
+  margin-top: 0;
+}
+
+.bag-detail-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* Kept away from Store so a slip does not start a discard. */
+.bag-discard {
+  margin-left: auto;
+}
+
+.bag-panel:focus:not(:focus-visible) {
+  outline: none;
+}
+
 .inventory-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
@@ -2005,24 +2103,8 @@ progress {
   font-weight: 600;
 }
 
-.event-log-floating {
-  position: fixed;
-  right: var(--space-4);
-  bottom: var(--space-4);
-  z-index: 30;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--space-2);
-}
-
-.event-log-fab {
+.event-log-btn {
   position: relative;
-  width: 52px;
-  height: 52px;
-  min-height: 52px;
-  padding: 0;
-  border-radius: var(--radius);
 }
 
 .event-log-badge {
@@ -2043,6 +2125,9 @@ progress {
 }
 
 .event-log-popover {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: var(--space-3);
   width: min(380px, calc(100vw - 32px));
   max-height: min(420px, 60vh);
   display: flex;
@@ -2327,16 +2412,13 @@ progress {
   .right-dock {
     display: none;
   }
-
-  /* Clears the floating Event Log button, which sits over the page without a dock. */
-  .talent-detail {
-    bottom: 80px;
-  }
 }
 
 @media (max-width: 767px) {
   /* Touch target: the HUD bag toggle is the main way to open the bag on phones. */
-  .hud-bag-btn {
+  .hud-bag-btn,
+  .event-log-btn {
+    min-width: 44px;
     min-height: 44px;
   }
 
@@ -2387,7 +2469,7 @@ progress {
   }
 
   .talent-detail {
-    bottom: 140px;
+    bottom: 88px;
   }
 
   .nav-list li[data-secondary='true'] {
@@ -2499,13 +2581,8 @@ progress {
   .toast-layer {
     right: var(--space-3);
     left: var(--space-3);
-    bottom: 136px;
+    bottom: 84px;
     align-items: stretch;
-  }
-
-  .event-log-floating {
-    right: var(--space-3);
-    bottom: 76px;
   }
 
   .snackbar {

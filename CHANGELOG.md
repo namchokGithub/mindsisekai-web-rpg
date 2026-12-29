@@ -16,15 +16,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   - The current activity shows once per page: on the Stage with Repeat / Pause / Stop on its own page and the Dashboard, in the Now bar everywhere else.
   - Farming has its own page.
   - Combat page: enemy and dungeon cards. A fight plays on the Stage: HP in the corners, an action gauge under each fighter, and Pause / Retreat right below. Skills show as status (in use, cooldown) because Auto Combat picks them.
-  - A Dashboard (replaces Overview) with next steps, resources, queue and quests.
+  - A Dashboard (replaces Overview): up to three next steps with their action (e.g. claim a quest on the spot), build stats, resources, quests, and the queue when it is not empty.
   - World areas shown as cards with the area background.
 - Custom art: drop PNGs into `src/assets/art/<backgrounds|actors|cards|icons>/<id>.png` (see the README there). Missing files fall back to the built-in icons; large images are smoothed instead of pixelated.
 - Talents page: four branches with links between talents, each showing what it gives (e.g. `ATK +3`) and the stat before and after you learn it. Classes show their outfit and what switching gains or loses. The skill level list is gone from this page; levels are in the sidebar (on phones, under More).
 - The Dashboard warns about low HP with a shortcut to use food or a potion, or to cook.
+- Bag shows icons and amounts; pick an item to see its details and actions. Equipment shows the stat before and after you equip it. Discard sits apart from Store and still asks for confirmation.
 - **Quick Bag** drawer from the HUD backpack button or the `B` key, on every tab (equip, use, deposit, enhance, discard). `Esc` or a click outside closes it.
 
 ### Changed
 
+- The Event Log button moved from the page corner into the top bar, so it no longer covers cards or menu items.
 - The dungeon moved from the World tab to the Combat page. The Skills tab is now **Talents**, and Home no longer shows the farm plots.
 - **Repeat gathering waits for the node to respawn** instead of stopping when it runs out, so leaving the game (or offline progress) keeps gathering. The Now bar shows "Waiting" with the respawn timer. A repeat gather now keeps going until you press Stop and does not hand over to the queue; it still stops when the bag is full. Spec P2 D6 amended (playtest `23cf7873`: 48 depletion stops, 4 h idle with no gains).
 - Starter Ore Vein has 3 charges (was 2), the same as the oak tree and the pond.

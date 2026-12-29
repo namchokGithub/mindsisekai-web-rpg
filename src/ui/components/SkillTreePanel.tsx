@@ -1,44 +1,14 @@
 import { useState } from 'react';
 import { CONTENT, type ClassId, type SkillTreeNodeId } from '../../core/content';
-import { computeStatsForState, type CharacterStats } from '../../core/modifiers';
+import { computeStatsForState } from '../../core/modifiers';
 import { getSkillPoints, previewRespecSkillTree } from '../../core/skill-tree';
 import type { GameState } from '../../core/types';
 import { playerArtId } from '../art/art';
 import { ArtImage } from '../art/ArtImage';
-import { modifierText, STAT_TEXT, statChangeText } from '../labels';
+import { modifierText, statChangeText } from '../labels';
 import { PixelIcon } from '../pixel/PixelIcon';
 import type { IconName } from '../pixel/icons';
-
-const STAT_KINDS = [
-  ['maxHp', 'flat'],
-  ['attack', 'flat'],
-  ['armor', 'flat'],
-  ['miningSpeed', 'rate'],
-  ['woodcuttingSpeed', 'rate'],
-  ['fishingSpeed', 'rate'],
-  ['productionSpeed', 'rate'],
-] as const;
-
-type StatEntry = (typeof STAT_KINDS)[number];
-
-function changedStats(before: CharacterStats, after: CharacterStats): StatEntry[] {
-  return STAT_KINDS.filter(([key]) => Math.abs(after[key] - before[key]) >= 1e-9);
-}
-
-/** Every stat that changes, as "ATK 14 → 17". The numbers come from the core stat engine. */
-function StatPreview({ before, after }: { before: CharacterStats; after: CharacterStats }) {
-  const show = (stats: CharacterStats, [key, kind]: StatEntry) =>
-    kind === 'rate' ? `×${stats[key].toFixed(2)}` : String(stats[key]);
-  return (
-    <span className="stat-preview num">
-      {changedStats(before, after).map((entry) => (
-        <span key={entry[0]}>
-          {STAT_TEXT[entry[0]]} {show(before, entry)} → <strong>{show(after, entry)}</strong>
-        </span>
-      ))}
-    </span>
-  );
-}
+import { changedStats, StatPreview } from './StatPreview';
 
 const BRANCHES: ReadonlyArray<{ label: string; icon: IconName; nodes: readonly SkillTreeNodeId[] }> = [
   { label: 'Combat', icon: 'iron_sword', nodes: ['combat_atk', 'combat_arm'] },

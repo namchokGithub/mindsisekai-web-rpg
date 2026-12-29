@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { currentStats } from '../../core/equipment';
 import { CHARACTER_THRESHOLDS, getLevelThreshold } from '../../core/progression';
 import type { GameState } from '../../core/types';
@@ -9,11 +9,13 @@ interface HudBarProps {
   state: GameState;
   bagOpen?: boolean;
   onToggleBag?: () => void;
+  /** Event Log button; it lives here so it never covers the page. */
+  eventLog?: ReactNode;
 }
 
 /** Always-visible character summary. Numbers are formatted differently from the Character
  *  panel on purpose, so each text appears once on the page. */
-export function HudBar({ state, bagOpen = false, onToggleBag }: HudBarProps) {
+export function HudBar({ state, bagOpen = false, onToggleBag, eventLog }: HudBarProps) {
   const stats = currentStats(state);
   const { level, exp } = state.character;
   const nextLevelExp = getLevelThreshold(level, CHARACTER_THRESHOLDS);
@@ -80,6 +82,7 @@ export function HudBar({ state, bagOpen = false, onToggleBag }: HudBarProps) {
         <span className={`chip${state.offlineConsent ? ' chip-active' : ''}`}>
           Offline {state.offlineConsent ? 'on' : 'off'}
         </span>
+        {eventLog}
       </span>
     </div>
   );

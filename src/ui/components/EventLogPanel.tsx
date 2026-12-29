@@ -148,7 +148,21 @@ export function EventLogPanel({ events: allEvents }: EventLogPanelProps) {
   }, [open]);
 
   return (
-    <div className="event-log-floating">
+    <div className="event-log-anchor">
+      <button
+        type="button"
+        className={`btn-sm event-log-btn${open ? ' btn-primary' : ''}`}
+        aria-label={open ? 'Close Event Log' : 'Open Event Log'}
+        aria-expanded={open}
+        aria-controls="event-log-popover"
+        title="Event Log"
+        onClick={() => setOpen((prev) => !prev)}
+      >
+        <PixelIcon name="paper" scale={2} />
+        {!open && unreadCount > 0 && (
+          <span className="event-log-badge num">{unreadCount}</span>
+        )}
+      </button>
       {open && (
         <section
           id="event-log-popover"
@@ -181,20 +195,6 @@ export function EventLogPanel({ events: allEvents }: EventLogPanelProps) {
           )}
         </section>
       )}
-      <button
-        type="button"
-        className={`event-log-fab${open ? ' btn-primary' : ''}`}
-        aria-label={open ? 'Close Event Log' : 'Open Event Log'}
-        aria-expanded={open}
-        aria-controls="event-log-popover"
-        title="Event Log"
-        onClick={() => setOpen((prev) => !prev)}
-      >
-        <PixelIcon name="paper" scale={2} />
-        {!open && unreadCount > 0 && (
-          <span className="event-log-badge num">{unreadCount}</span>
-        )}
-      </button>
     </div>
   );
 }

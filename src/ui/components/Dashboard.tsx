@@ -5,7 +5,7 @@ import { previewRebirth } from '../../core/rebirth';
 import { getSkillPoints } from '../../core/skill-tree';
 import type { GameState } from '../../core/types';
 import { useSinceCommit } from '../hooks/useSinceCommit';
-import { itemText, lifeText, liveSeconds, targetText } from '../labels';
+import { itemText, liveSeconds, targetText } from '../labels';
 import type { PageId } from '../nav';
 import { nodeIcon } from '../pixel/icon-map';
 import { PixelIcon } from '../pixel/PixelIcon';
@@ -28,30 +28,53 @@ interface Hint {
   key: string;
   text: string;
   action: string;
+  disabled?: boolean;
   onClick: () => void;
 }
 
-/** "Next steps" — the few things worth doing now, each with a shortcut. */
-function buildHints(state: GameState, { onNavigate, onOpenDock, onUseItem }: DashboardProps): Hint[] {
+const MAX_HINTS = 3;
+
+/** "Next steps": what blocks or pays off now, most urgent first, each with its action. */
+function buildHints(
+  state: GameState,
+  { disabled = false, onNavigate, onOpenDock, onUseItem, onClaimQuest }: DashboardProps
+): Hint[] {
   const hints: Hint[] = [];
   const { maxHp } = currentStats(state);
   const { currentHp } = state.character;
+  const { slots } = state.inventory;
   // HP never regenerates by itself, and food and potions only work between fights.
   if (state.encounter === null && currentHp / maxHp < RULES.autoCombatGuardHpRatio) {
-    const slotIndex = state.inventory.slots.findIndex(
-      (s) => s?.kind === 'stack' && CONTENT.items[s.itemId]?.kind === 'consumable'
-    );
-    const slot = state.inventory.slots[slotIndex];
+    const slotIndex = slots.findIndex((s) => s?.kind === 'stack' && CONTENT.items[s.itemId]?.kind === 'consumable');
+    const slot = slots[slotIndex];
     hints.push(
       slot?.kind === 'stack'
-        ? { key: 'hp', text: `Low HP: ${currentHp} / ${maxHp}.`, action: `Use ${itemText(slot.itemId)}`, onClick: () => onUseItem(slotIndex) }
+        ? { key: 'hp', text: `Low HP: ${currentHp} / ${maxHp}.`, action: `Use ${itemText(slot.itemId)}`, disabled, onClick: () => onUseItem(slotIndex) }
         : { key: 'hp', text: `Low HP: ${currentHp} / ${maxHp}. Cook food to recover.`, action: 'Cooking', onClick: () => onNavigate('cooking') }
     );
   }
-  const points = getSkillPoints(state).available;
-  if (state.character.classId === 'unclassified') {
+  const free = slots.filter((s) => s === null).length;
+  if (free === 0) {
+    hints.push({ key: 'bag', text: 'Your bag is full. Gathering will stop.', action: 'Open Bag', onClick: () => onOpenDock('bag') });
+  }
+  for (const questId of QUEST_IDS.filter((id) => state.quests[id].status === 'ready')) {
+    const def = CONTENT.quests[questId];
+    hints.push({
+      key: questId,
+      text: `${def.title} is done.`,
+      action: `Claim ${def.rewardGold} gold`,
+      disabled,
+      onClick: () => onClaimQuest(questId),
+    });
+  }
+  const readyPlots = state.home.plots.filter((p) => p.status === 'ready').length;
+  if (readyPlots > 0) {
+    hints.push({ key: 'farm', text: `${readyPlots} crop${readyPlots > 1 ? 's' : ''} ready to harvest.`, action: 'Farming', onClick: () => onNavigate('farming') });
+  }
+  if (state.character.classId === 'unclassified' && state.character.level >= CONTENT.classes.warrior.minCharacterLevel) {
     hints.push({ key: 'class', text: 'Choose a class to shape your build.', action: 'Talents', onClick: () => onNavigate('talents') });
   }
+  const points = getSkillPoints(state).available;
   if (points > 0) {
     hints.push({
       key: 'talents',
@@ -60,36 +83,16 @@ function buildHints(state: GameState, { onNavigate, onOpenDock, onUseItem }: Das
       onClick: () => onNavigate('talents'),
     });
   }
-  const ready = QUEST_IDS.filter((id) => state.quests[id].status === 'ready');
-  if (ready.length > 0) {
-    hints.push({
-      key: 'quests',
-      text: `${ready.length} quest reward${ready.length > 1 ? 's' : ''} ready to claim.`,
-      action: 'Claim below',
-      onClick: () => document.getElementById('dash-quests')?.scrollIntoView({ behavior: 'smooth' }),
-    });
-  }
-  const slots = state.inventory.slots;
-  const free = slots.filter((s) => s === null).length;
-  if (free <= 1) {
-    hints.push({
-      key: 'bag',
-      text: free === 0 ? 'Your bag is full — gathering will stop.' : 'Only 1 bag slot left.',
-      action: 'Open Bag',
-      onClick: () => onOpenDock('bag'),
-    });
-  }
-  const readyPlots = state.home.plots.filter((p) => p.status === 'ready').length;
-  if (readyPlots > 0) {
-    hints.push({ key: 'farm', text: `${readyPlots} crop${readyPlots > 1 ? 's' : ''} ready to harvest.`, action: 'Farming', onClick: () => onNavigate('farming') });
-  }
   if (previewRebirth(state).eligible) {
     hints.push({ key: 'rebirth', text: 'Rebirth is available for a permanent Legacy bonus.', action: 'Rebirth', onClick: () => onNavigate('rebirth') });
+  }
+  if (free === 1) {
+    hints.push({ key: 'bag', text: 'Only 1 bag slot left.', action: 'Open Bag', onClick: () => onOpenDock('bag') });
   }
   if (state.activity.status === 'idle' && state.encounter === null && state.queue.entries.length === 0) {
     hints.push({ key: 'idle', text: 'Nothing running. Start a skill or queue a few actions.', action: 'Mining', onClick: () => onNavigate('mining') });
   }
-  return hints;
+  return hints.slice(0, MAX_HINTS);
 }
 
 export function Dashboard(props: DashboardProps) {
@@ -105,35 +108,6 @@ export function Dashboard(props: DashboardProps) {
 
   return (
     <div className="dashboard">
-      <section className="card dash-character">
-        <div className="card-head">
-          <h2>{character.name}</h2>
-          <span className="chip">{CONTENT.origins[character.originId]?.name ?? character.originId}</span>
-          <span className="chip">{CONTENT.classes[character.classId]?.name ?? character.classId}</span>
-          <span className="chip chip-gold">{lifeText(state.rebirth.lifeId)}</span>
-        </div>
-        <div className="dash-stat">
-          <span className="meta num">
-            Lv {character.level} · {threshold ? `${character.exp} / ${threshold} EXP` : 'Max level'}
-          </span>
-          <Bar value={threshold ? character.exp : 1} max={threshold ?? 1} tone="exp" label="Character EXP" />
-        </div>
-        <div className="dash-stat">
-          <span className="meta num">
-            HP {character.currentHp} / {stats.maxHp}
-          </span>
-          <Bar value={character.currentHp} max={stats.maxHp} tone="hp" label="Health" />
-        </div>
-        <div className="row-sub">
-          <span className="chip num">ATK {stats.attack}</span>
-          <span className="chip num">ARM {stats.armor}</span>
-          <span className="chip chip-gold num">
-            <PixelIcon name="coin" scale={1} />
-            {state.wallet.gold}
-          </span>
-        </div>
-      </section>
-
       <section className="card dash-hints">
         <h2>Next steps</h2>
         {hints.length === 0 ? (
@@ -142,14 +116,23 @@ export function Dashboard(props: DashboardProps) {
           <ul className="dash-list">
             {hints.map((h) => (
               <li key={h.key}>
-                <span>{h.text}</span>
-                <button type="button" className="btn-sm" disabled={h.key === 'hp' && disabled} onClick={h.onClick}>
+                <span className="dash-grow">{h.text}</span>
+                <button type="button" className="btn-sm" disabled={h.disabled} onClick={h.onClick}>
                   {h.action}
                 </button>
               </li>
             ))}
           </ul>
         )}
+      </section>
+
+      {/* Name, level, HP and gold are in the HUD; this adds only what is not. */}
+      <section className="card dash-build" aria-label="Build">
+        <h2>{CONTENT.classes[character.classId]?.name ?? character.classId}</h2>
+        <span className="chip">{CONTENT.origins[character.originId]?.name ?? character.originId}</span>
+        <span className="chip num">ATK {stats.attack}</span>
+        <span className="chip num">ARM {stats.armor}</span>
+        <span className="num meta">{threshold ? `${character.exp} / ${threshold} EXP` : 'Max level'}</span>
       </section>
 
       <section className="card">
@@ -167,7 +150,7 @@ export function Dashboard(props: DashboardProps) {
                     ? `Respawns in ${liveSeconds(node.respawnRemainingMs - sinceCommit)}`
                     : `${node.charges} / ${def.maxCharges}`}
                 </span>
-                <button type="button" className="btn-sm" onClick={() => onNavigate(def.skill)}>
+                <button type="button" className="btn-sm" aria-label={`Go to ${def.name}`} onClick={() => onNavigate(def.skill)}>
                   Go
                 </button>
               </li>
@@ -184,7 +167,7 @@ export function Dashboard(props: DashboardProps) {
                     ? 'Ready'
                     : 'Empty'}
               </span>
-              <button type="button" className="btn-sm" onClick={() => onNavigate('farming')}>
+              <button type="button" className="btn-sm" aria-label={`Go to plot ${plot.plotId + 1}`} onClick={() => onNavigate('farming')}>
                 Go
               </button>
             </li>
@@ -192,16 +175,14 @@ export function Dashboard(props: DashboardProps) {
         </ul>
       </section>
 
-      <section className="card">
-        <div className="card-head">
-          <h2>Queue</h2>
-          <span className="chip num">
-            {queue.length} / {RULES.queueMaxEntries}
-          </span>
-        </div>
-        {queue.length === 0 ? (
-          <p className="meta" style={{ margin: 0 }}>Empty. Use “+ Queue” on a skill card.</p>
-        ) : (
+      {queue.length > 0 && (
+        <section className="card">
+          <div className="card-head">
+            <h2>Queue</h2>
+            <span className="chip num">
+              {queue.length} / {RULES.queueMaxEntries}
+            </span>
+          </div>
           <ol className="dash-list dash-queue">
             {queue.map((entry) => (
               <li key={entry.entryId}>
@@ -210,15 +191,15 @@ export function Dashboard(props: DashboardProps) {
               </li>
             ))}
           </ol>
-        )}
-        <div className="button-row">
-          <button type="button" className="btn-sm" onClick={() => onOpenDock('queue')}>
-            Manage queue
-          </button>
-        </div>
-      </section>
+          <div className="button-row">
+            <button type="button" className="btn-sm" onClick={() => onOpenDock('queue')}>
+              Manage queue
+            </button>
+          </div>
+        </section>
+      )}
 
-      <section className="card dash-quests" id="dash-quests">
+      <section className="card dash-quests">
         <h2>Quests</h2>
         <ul className="dash-list">
           {QUEST_IDS.filter((id) => state.quests[id].status !== 'claimed').map((questId) => {
@@ -238,18 +219,19 @@ export function Dashboard(props: DashboardProps) {
                     {Math.min(prog.progress, def.targetCount)} / {def.targetCount}
                   </span>
                 ) : (
-                  <span className={prog.status === 'ready' ? 'chip chip-ok' : 'chip'}>
-                    {prog.status === 'ready' ? 'Ready' : 'In progress'}
-                  </span>
+                  prog.status !== 'ready' && <span className="chip">In progress</span>
                 )}
-                <button
-                  type="button"
-                  className="btn-primary btn-sm"
-                  disabled={disabled || prog.status !== 'ready'}
-                  onClick={() => onClaimQuest(questId)}
-                >
-                  Claim
-                </button>
+                {prog.status === 'ready' && (
+                  <button
+                    type="button"
+                    className="btn-primary btn-sm"
+                    aria-label={`Claim ${def.title}`}
+                    disabled={disabled}
+                    onClick={() => onClaimQuest(questId)}
+                  >
+                    Claim
+                  </button>
+                )}
               </li>
             );
           })}

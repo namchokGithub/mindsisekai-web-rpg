@@ -61,8 +61,7 @@ describe('P0-05 Playable Web UI', () => {
 
     await coordinator.tick(5000);
     await waitFor(() => {
-      expect(screen.getByText(/^Iron Ore$/i)).toBeTruthy();
-      expect(screen.getByText(/^1 \/ 20$/)).toBeTruthy();
+      expect(screen.getByRole('button', { name: /^iron ore 1$/i })).toBeTruthy();
       expect(within(oreRow).getByText(new RegExp(`^${oreMax - 1} / ${oreMax}$`))).toBeTruthy();
     });
 
@@ -114,10 +113,11 @@ describe('P0-05 Playable Web UI', () => {
 
     render(<App coordinator={coordinator} />);
 
-    expect(screen.getByText(/Lv 1 · 10 \/ 50/i)).toBeTruthy();
+    expect(screen.getByText(/^10 \/ 50 EXP/i)).toBeTruthy();
     goTo(/^mining/i);
     expect(screen.getByText(/^5 \/ 25 XP$/i)).toBeTruthy();
 
+    fireEvent.click(screen.getByRole('button', { name: /^iron ore/i }));
     fireEvent.click(screen.getByRole('button', { name: /^discard$/i }));
     fireEvent.click(screen.getByRole('button', { name: /confirm discard/i }));
 
