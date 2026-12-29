@@ -19,7 +19,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   - A Dashboard (replaces Overview) with next steps, resources, queue and quests.
   - World areas shown as cards with the area background.
 - Custom art: drop PNGs into `src/assets/art/<backgrounds|actors|cards|icons>/<id>.png` (see the README there). Missing files fall back to the built-in icons; large images are smoothed instead of pixelated.
-- Talents show what they give (e.g. `ATK +3`), and the Dashboard warns about low HP with a shortcut to use food or a potion, or to cook.
+- Talents page: four branches with links between talents, each showing what it gives (e.g. `ATK +3`) and the stat before and after you learn it. Classes show their outfit and what switching gains or loses. The skill level list is gone from this page; levels are in the sidebar (on phones, under More).
+- The Dashboard warns about low HP with a shortcut to use food or a potion, or to cook.
 - **Quick Bag** drawer from the HUD backpack button or the `B` key, on every tab (equip, use, deposit, enhance, discard). `Esc` or a click outside closes it.
 
 ### Changed

@@ -5,7 +5,6 @@ import type { EnhanceTarget } from '../core/enhancement';
 import { getSkillPoints } from '../core/skill-tree';
 import type { RepeatMode } from '../core/types';
 import './App.css';
-import { CharacterPanel } from './components/CharacterPanel';
 import { CombatPanel } from './components/CombatPanel';
 import { EnhanceModal } from './components/EnhanceModal';
 import { EquipmentPanel } from './components/EquipmentPanel';
@@ -371,17 +370,14 @@ export function App({ coordinator }: AppProps) {
         return combatPanel;
       case 'talents':
         return (
-          <div className="layout-grid">
-            <CharacterPanel state={state} />
-            <SkillTreePanel
-              state={state}
-              disabled={halted}
-              onSelectClass={(classId) => void coordinator.dispatch({ type: 'SELECT_CLASS', classId })}
-              onAllocateNode={(nodeId) => void coordinator.dispatch({ type: 'ALLOCATE_SKILL_NODE', nodeId })}
-              onRespec={() => void coordinator.dispatch({ type: 'RESPEC_SKILL_TREE' })}
-              onStopActivity={() => void coordinator.dispatch({ type: 'STOP_ACTIVITY' })}
-            />
-          </div>
+          <SkillTreePanel
+            state={state}
+            disabled={halted}
+            onSelectClass={(classId) => void coordinator.dispatch({ type: 'SELECT_CLASS', classId })}
+            onAllocateNode={(nodeId) => void coordinator.dispatch({ type: 'ALLOCATE_SKILL_NODE', nodeId })}
+            onRespec={() => void coordinator.dispatch({ type: 'RESPEC_SKILL_TREE' })}
+            onStopActivity={() => void coordinator.dispatch({ type: 'STOP_ACTIVITY' })}
+          />
         );
       case 'world':
         return (

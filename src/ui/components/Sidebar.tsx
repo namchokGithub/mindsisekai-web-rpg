@@ -61,7 +61,7 @@ export function Sidebar({ state, page, expanded, unspentTalentPoints, onSelect, 
                       {entry.id === 'talents' && unspentTalentPoints > 0 && (
                         <span className="nav-badge num">
                           {unspentTalentPoints}
-                          <span className="visually-hidden"> unspent skill points</span>
+                          <span className="visually-hidden"> unspent talent points</span>
                         </span>
                       )}
                       {skill && (

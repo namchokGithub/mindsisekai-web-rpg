@@ -31,7 +31,7 @@ function toastsFor(event: DomainEvent): Omit<Toast, 'id'>[] {
           icon: 'star',
           text:
             event.track === 'character'
-              ? `${skillText(event.track)} Lv ${event.newLevel}! +1 skill point (Talents)`
+              ? `${skillText(event.track)} Lv ${event.newLevel}! +1 talent point`
               : `${skillText(event.track)} Lv ${event.newLevel}!`,
         },
       ];

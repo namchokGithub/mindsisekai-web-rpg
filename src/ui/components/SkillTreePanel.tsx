@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { CONTENT, type ClassId, type SkillTreeNodeId } from '../../core/content';
-import { computeStatsForState } from '../../core/modifiers';
+import { computeStatsForState, type CharacterStats } from '../../core/modifiers';
 import { getSkillPoints, previewRespecSkillTree } from '../../core/skill-tree';
 import type { GameState } from '../../core/types';
-import { modifierText, statChangeText } from '../labels';
+import { playerArtId } from '../art/art';
+import { ArtImage } from '../art/ArtImage';
+import { modifierText, STAT_TEXT, statChangeText } from '../labels';
 import { PixelIcon } from '../pixel/PixelIcon';
 import type { IconName } from '../pixel/icons';
 
@@ -17,23 +19,35 @@ const STAT_KINDS = [
   ['productionSpeed', 'rate'],
 ] as const;
 
-/** What switching to `classId` would change, versus the current build. */
-function classDiff(state: GameState, classId: ClassId): string[] {
-  const now = computeStatsForState(state);
-  const next = computeStatsForState({ ...state, character: { ...state.character, classId } });
-  return STAT_KINDS.flatMap(([key, kind]) => {
-    const delta = next[key] - now[key];
-    return Math.abs(delta) < 1e-9 ? [] : [statChangeText(key, delta, kind)];
-  });
+type StatEntry = (typeof STAT_KINDS)[number];
+
+function changedStats(before: CharacterStats, after: CharacterStats): StatEntry[] {
+  return STAT_KINDS.filter(([key]) => Math.abs(after[key] - before[key]) >= 1e-9);
 }
 
-const BRANCH: Record<string, { label: string; icon: IconName }> = {
-  combat: { label: 'Combat', icon: 'iron_sword' },
-  survival: { label: 'Survival', icon: 'heart' },
-  gathering: { label: 'Gathering', icon: 'iron_pickaxe' },
-  production: { label: 'Production', icon: 'hammer' },
-  root: { label: 'Root', icon: 'star' },
-};
+/** Every stat that changes, as "ATK 14 → 17". The numbers come from the core stat engine. */
+function StatPreview({ before, after }: { before: CharacterStats; after: CharacterStats }) {
+  const show = (stats: CharacterStats, [key, kind]: StatEntry) =>
+    kind === 'rate' ? `×${stats[key].toFixed(2)}` : String(stats[key]);
+  return (
+    <span className="stat-preview num">
+      {changedStats(before, after).map((entry) => (
+        <span key={entry[0]}>
+          {STAT_TEXT[entry[0]]} {show(before, entry)} → <strong>{show(after, entry)}</strong>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+const BRANCHES: ReadonlyArray<{ label: string; icon: IconName; nodes: readonly SkillTreeNodeId[] }> = [
+  { label: 'Combat', icon: 'iron_sword', nodes: ['combat_atk', 'combat_arm'] },
+  { label: 'Survival', icon: 'heart', nodes: ['surv_hp', 'surv_hp2'] },
+  { label: 'Gathering', icon: 'iron_pickaxe', nodes: ['gath_spd', 'gath_fish'] },
+  { label: 'Production', icon: 'hammer', nodes: ['prod_spd', 'prod_adv'] },
+];
+
+const SELECTABLE_CLASSES: readonly ClassId[] = ['warrior', 'artisan', 'gatherer'];
 
 interface SkillTreePanelProps {
   state: GameState;
@@ -45,18 +59,6 @@ interface SkillTreePanelProps {
   onStopActivity: () => void;
 }
 
-const SELECTABLE_CLASSES: readonly ClassId[] = ['warrior', 'artisan', 'gatherer'];
-const TREE_NODES: readonly SkillTreeNodeId[] = [
-  'combat_atk',
-  'combat_arm',
-  'surv_hp',
-  'surv_hp2',
-  'gath_spd',
-  'gath_fish',
-  'prod_spd',
-  'prod_adv',
-];
-
 export function SkillTreePanel({
   state,
   disabled = false,
@@ -65,19 +67,14 @@ export function SkillTreePanel({
   onRespec,
   onStopActivity,
 }: SkillTreePanelProps) {
-  const [showRespecPreview, setShowRespecPreview] = useState(false);
-  const points = getSkillPoints(state);
-  const respecPreview = previewRespecSkillTree(state);
   const busy = state.activity.status !== 'idle' || state.encounter !== null;
-
   return (
-    <section className="card">
-      <h2>Class &amp; Skill Tree</h2>
+    <>
       {busy && (
         <div className="banner banner-warn" role="status">
           {state.encounter !== null
-            ? 'Finish or retreat from the fight to change your class or spend skill points.'
-            : 'Stop your current activity to change your class or spend skill points.'}
+            ? 'Finish or retreat from the fight to change your class or spend talent points.'
+            : 'Stop your current activity to change your class or spend talent points.'}
           {state.encounter === null && (
             <div className="button-row">
               <button type="button" className="btn-danger" disabled={disabled} onClick={onStopActivity}>
@@ -87,134 +84,197 @@ export function SkillTreePanel({
           )}
         </div>
       )}
-      <div className="subcard">
-        <div className="row-between" style={{ marginTop: 0 }}>
-          <strong>
-            Skill points{' '}
-            <span className="chip chip-gold">{points.available} free</span>{' '}
-            <span className="meta num">
-              {points.spent} / {points.total} spent
-            </span>
-            <span className="meta"> · +1 per character level</span>
-          </strong>
-          <button
-            type="button"
-            disabled={disabled || !respecPreview.eligible}
-            onClick={() => setShowRespecPreview((v) => !v)}
-          >
-            Respec Preview
-          </button>
-        </div>
+      <ClassPicker state={state} locked={disabled || busy} onSelectClass={onSelectClass} />
+      <TalentTree state={state} locked={disabled || busy} onAllocateNode={onAllocateNode} onRespec={onRespec} />
+    </>
+  );
+}
 
-        {showRespecPreview && respecPreview.eligible && (
-          <div className="banner banner-warn">
-            Refund {respecPreview.refundedPoints} pt(s). MaxHP: {respecPreview.statsBefore.maxHp} →{' '}
-            {respecPreview.statsAfter.maxHp}, ATK: {respecPreview.statsBefore.attack} →{' '}
-            {respecPreview.statsAfter.attack}
-            <div className="button-row">
-              <button
-                type="button"
-                className="btn-danger"
-                disabled={disabled}
-                onClick={() => {
-                  onRespec();
-                  setShowRespecPreview(false);
-                }}
-              >
-                Confirm Respec
-              </button>
-              <button type="button" onClick={() => setShowRespecPreview(false)}>
-                Cancel
-              </button>
-            </div>
-          </div>
-        )}
-
-        <div className="list" style={{ marginTop: 'var(--space-3)' }}>
-        {TREE_NODES.map((nodeId) => {
-          const def = CONTENT.skillTree[nodeId];
-          const allocated = state.skillTree.allocatedNodeIds.includes(nodeId);
-          const parentAllocated =
-            def.parentId === null || state.skillTree.allocatedNodeIds.includes(def.parentId);
-          const canAlloc = !disabled && !busy && !allocated && parentAllocated && points.available >= def.cost;
-          const branch = BRANCH[def.branch] ?? { label: def.branch, icon: 'star' as IconName };
-          const lockedBy =
-            !allocated && !parentAllocated && def.parentId
-              ? `Needs ${CONTENT.skillTree[def.parentId]?.name ?? def.parentId}`
-              : null;
+function ClassPicker({
+  state,
+  locked,
+  onSelectClass,
+}: {
+  state: GameState;
+  locked: boolean;
+  onSelectClass: (classId: ClassId) => void;
+}) {
+  const { character } = state;
+  const now = computeStatsForState(state);
+  return (
+    <section className="card">
+      <h2>Class</h2>
+      <div className="class-grid">
+        {SELECTABLE_CLASSES.map((classId) => {
+          const def = CONTENT.classes[classId];
+          const current = character.classId === classId;
+          const levelLocked = character.level < def.minCharacterLevel;
+          // Compared with the class worn now, so switching never hides what is lost.
+          const next = computeStatsForState({ ...state, character: { ...character, classId } });
+          const effects = current
+            ? def.modifiers.map((mod) => ({ text: modifierText(mod), loss: false }))
+            : changedStats(now, next).map(([key, kind]) => ({
+                text: statChangeText(key, next[key] - now[key], kind),
+                loss: next[key] < now[key],
+              }));
           return (
-            <div key={nodeId} className="row has-icon" data-active={allocated}>
-              <span className={allocated || parentAllocated ? undefined : 'silhouette'}>
-                <PixelIcon name={branch.icon} scale={2} />
-              </span>
-              <div>
-                <div className="row-title">{def.name}</div>
-                <div className="row-sub">
-                  {def.modifiers.map((mod) => (
-                    <span key={mod.stat} className="chip chip-ok num">{modifierText(mod)}</span>
+            <article key={classId} className="class-card" data-active={current} aria-labelledby={`class-${classId}`}>
+              <ArtImage kind="actors" id={playerArtId(character.originId, classId)} fallbackIcon="star" size={72} />
+              <div className="class-card-main">
+                <h3 className="action-card-title" id={`class-${classId}`}>
+                  {def.name}
+                </h3>
+                <ul className="class-effects num">
+                  {effects.map((e) => (
+                    <li key={e.text} data-loss={e.loss}>
+                      {e.text}
+                    </li>
                   ))}
-                </div>
-                <div className="row-sub">
-                  <span className="chip">{branch.label}</span>
-                  <span className="chip">{def.cost} pt</span>
-                  {lockedBy && <span>{lockedBy}</span>}
-                </div>
+                </ul>
               </div>
-              <div className="row-actions">
-                {allocated ? (
-                  <span className="chip chip-ok">Learned</span>
+              <div className="class-card-action">
+                {current ? (
+                  <span className="chip chip-active">Current class</span>
+                ) : levelLocked ? (
+                  <span className="reason">Requires character Lv {def.minCharacterLevel}</span>
                 ) : (
-                  <button type="button" disabled={!canAlloc} onClick={() => onAllocateNode(nodeId)}>
-                    Allocate
+                  <button type="button" disabled={locked} onClick={() => onSelectClass(classId)}>
+                    {character.classId === 'unclassified' ? 'Choose' : 'Switch to'} {def.name}
                   </button>
                 )}
               </div>
-            </div>
+            </article>
           );
         })}
-        </div>
       </div>
-      <div className="subcard">
-        <div className="row-between" style={{ marginTop: 0 }}>
-          <strong>Class: {CONTENT.classes[state.character.classId].name}</strong>
-          {state.character.level < CONTENT.classes.warrior.minCharacterLevel && (
-            <span className="meta">Unlocks at character Lv {CONTENT.classes.warrior.minCharacterLevel}</span>
-          )}
+    </section>
+  );
+}
+
+function TalentTree({
+  state,
+  locked,
+  onAllocateNode,
+  onRespec,
+}: {
+  state: GameState;
+  locked: boolean;
+  onAllocateNode: (nodeId: SkillTreeNodeId) => void;
+  onRespec: () => void;
+}) {
+  const points = getSkillPoints(state);
+  const learned = state.skillTree.allocatedNodeIds;
+  const isOpen = (id: SkillTreeNodeId) => {
+    const { parentId } = CONTENT.skillTree[id];
+    return parentId === null || learned.includes(parentId);
+  };
+  const [selected, setSelected] = useState<SkillTreeNodeId>(
+    () => BRANCHES.flatMap((b) => b.nodes).find((id) => !learned.includes(id) && isOpen(id)) ?? 'combat_atk'
+  );
+  const [confirmRespec, setConfirmRespec] = useState(false);
+  const respec = previewRespecSkillTree(state);
+
+  const def = CONTENT.skillTree[selected];
+  const isLearned = learned.includes(selected);
+  const before = computeStatsForState(state);
+  const after = isLearned
+    ? before
+    : computeStatsForState({ ...state, skillTree: { ...state.skillTree, allocatedNodeIds: [...learned, selected] } });
+  const missingPoints = def.cost - points.available;
+  const blocked = isLearned
+    ? null
+    : !isOpen(selected) && def.parentId
+      ? `Needs ${CONTENT.skillTree[def.parentId].name}`
+      : missingPoints > 0
+        ? `Needs ${missingPoints} more point${missingPoints > 1 ? 's' : ''}`
+        : null;
+
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2>Talents</h2>
+        <span className={`chip num${points.available > 0 ? ' chip-gold' : ''}`}>
+          {points.available} of {points.total} points free
+        </span>
+        <button type="button" className="btn-sm" disabled={locked || !respec.eligible} onClick={() => setConfirmRespec(true)}>
+          Respec
+        </button>
+      </div>
+
+      {confirmRespec && respec.eligible && (
+        <div className="banner banner-warn">
+          Unlearn every talent and get {respec.refundedPoints} point{respec.refundedPoints > 1 ? 's' : ''} back.
+          <StatPreview before={respec.statsBefore} after={respec.statsAfter} />
+          <div className="button-row">
+            <button
+              type="button"
+              className="btn-danger"
+              disabled={locked}
+              onClick={() => {
+                onRespec();
+                setConfirmRespec(false);
+              }}
+            >
+              Confirm Respec
+            </button>
+            <button type="button" onClick={() => setConfirmRespec(false)}>
+              Cancel
+            </button>
+          </div>
         </div>
-        <div className="list" style={{ marginTop: 'var(--space-2)' }}>
-          {SELECTABLE_CLASSES.map((classId) => {
-            const def = CONTENT.classes[classId];
-            const isCurrent = state.character.classId === classId;
-            const eligible =
-              !disabled && !busy && state.character.level >= def.minCharacterLevel && !isCurrent;
-            const diff = isCurrent ? [] : classDiff(state, classId);
-            return (
-              <div key={classId} className="row" data-active={isCurrent}>
-                <div>
-                  <div className="row-title">{def.name}</div>
-                  <div className="row-sub">
-                    {isCurrent ? (
-                      <span className="chip chip-active">Current class</span>
-                    ) : diff.length === 0 ? (
-                      <span>No stat change</span>
-                    ) : (
-                      diff.map((d) => (
-                        <span key={d} className={`chip ${d.includes('−') ? 'chip-missing' : 'chip-ok'}`}>
-                          {d}
-                        </span>
-                      ))
-                    )}
-                  </div>
-                </div>
-                <div className="row-actions">
-                  <button type="button" disabled={!eligible} onClick={() => onSelectClass(classId)}>
-                    {isCurrent ? 'Selected' : `Switch to ${def.name}`}
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+      )}
+
+      <div className="talent-tree">
+        {BRANCHES.map((branch) => (
+          <div key={branch.label} className="talent-branch" role="group" aria-label={branch.label}>
+            <span className="talent-branch-name">
+              <PixelIcon name={branch.icon} scale={2} />
+              {branch.label}
+            </span>
+            {branch.nodes.map((id) => {
+              const node = CONTENT.skillTree[id];
+              const status = learned.includes(id) ? 'learned' : isOpen(id) ? 'open' : 'locked';
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  className="talent-node"
+                  data-status={status}
+                  aria-pressed={selected === id}
+                  onClick={() => setSelected(id)}
+                >
+                  <span className="talent-node-name">{node.name}</span>
+                  {node.modifiers.map((mod) => (
+                    <span key={mod.stat} className="num">
+                      {modifierText(mod)}
+                    </span>
+                  ))}
+                  <span className="talent-node-status num">
+                    {status === 'learned' ? 'Learned' : `${status === 'locked' ? 'Locked · ' : ''}${node.cost} pt`}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+
+      <div className="talent-detail" role="status">
+        <strong>{def.name}</strong>
+        {isLearned ? (
+          <span className="num">{def.modifiers.map(modifierText).join(', ')}</span>
+        ) : (
+          <StatPreview before={before} after={after} />
+        )}
+        {blocked && <span className="reason">{blocked}</span>}
+        <button
+          type="button"
+          className="btn-primary"
+          disabled={locked || isLearned || blocked !== null}
+          onClick={() => onAllocateNode(selected)}
+        >
+          {isLearned ? 'Learned' : `Learn for ${def.cost} pt`}
+        </button>
       </div>
     </section>
   );

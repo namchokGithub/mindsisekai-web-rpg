@@ -35,9 +35,9 @@ function formatEvent(event: DomainEvent): string {
     case 'CLASS_SELECTED':
       return `Selected class ${CONTENT.classes[event.classId]?.name ?? event.classId}`;
     case 'SKILL_NODE_ALLOCATED':
-      return `Allocated skill node ${CONTENT.skillTree[event.nodeId]?.name ?? event.nodeId}`;
+      return `Learned ${CONTENT.skillTree[event.nodeId]?.name ?? event.nodeId}`;
     case 'SKILL_TREE_RESPECED':
-      return `Respeced Skill Tree (refunded ${event.refundedPoints} pt)`;
+      return `Respec: ${event.refundedPoints} talent pt refunded`;
     case 'PLOT_PLANTED':
       return `Planted ${event.cropId} in plot ${event.plotId + 1}`;
     case 'PLOT_READY':
