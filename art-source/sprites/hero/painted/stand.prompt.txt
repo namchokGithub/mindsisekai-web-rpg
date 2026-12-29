@@ -1,0 +1,20 @@
+The FIRST attached picture is a plan sheet for pixel art of a game: one small figure, the same one in all 5 drawings, seen from 5 sides and a little from above, on flat blue. It is put together from plain solids: every size, every place, every limb and what lies in front of what is right, but the surfaces are still empty.
+
+The figure: a young chibi adventurer with big messy spiky brown hair, dark eyes and a calm serious face, a red hooded scarf and short red cape with a gold brooch and a small gold emblem on its back, white rolled sleeves, brown leather vest and belt with a gold buckle, brown leather gloves, dark brown trousers and brown boots; empty hands.
+
+The drawings, from left to right and from the upper row to the lower one:
+- drawing 1: seen from the front, it looks at us
+- drawing 2: seen half from the front, it looks to the lower right
+- drawing 3: seen from the side, it looks to the right
+- drawing 4: seen half from behind, it looks to the upper right
+- drawing 5: seen from behind, it looks away from us
+
+The colours of the plan: trousers (#4a3730), boot (#7a4a2e), vest (#8f6340), belt (#3f2a22), buckle (#e8b04a), sleeve (#ece3d4), glove (#6a4029), cape (#c63a35), emblem (#e8b04a), scarf (#c63a35), brooch (#e8b04a), hair (#6e4238), face (#f2c295), eye (#2a1c28). The limb that is farther away from us is a tone darker there.
+
+Paint the finished sheet over this plan. Every drawing stays exactly at its place, in its size, turned as it is, and follows its outline; the plan's blocky edges may be rounded by a square. It is ONE figure that turns on the spot: the same clothes, the same number of buttons, straps and folds, every thing on the same side of its body from every side, and nothing of the face where only the back of the head is seen. A face is small: clear eyes with their light, no more lines than it needs. Behind a glass, a mask or a veil only that of it shows which the words above name. The hands are small closed shapes, no fingers spread.
+
+The style: Detailed 16-bit JRPG pixel art with a dark outline, warm colours and three or four tones a material, like the character in the picture of the finished figure.
+
+The SECOND attached picture shows the finished figure. Take from it the face, the clothes, the colours, the materials and the hand of the artist; sizes, places and sides come from the plan.
+
+Crisp pixel art: three to five clear tones to a material, clear clusters, the light from the upper left, a dark outline one square wide round the figure and thin dark lines between its large parts. No blur, no soft gradients, no grain, no dithering, no single stray pixels. The finished picture is 1536 x 1024 points large, and every square pixel in it is exactly 6 x 6 points: 256 squares across, 170 down, on the same squares as in the plan. The figure is only about 68 squares high: large simple shapes, no detail smaller than a square. The ground stays flat pure blue (0, 0, 255), also between the legs and under the arms. No blue on the figure, no shadow on the ground, no text, no numbers, no frames, no lines between the drawings.

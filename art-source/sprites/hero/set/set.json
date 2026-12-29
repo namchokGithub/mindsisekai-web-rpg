@@ -1,0 +1,116 @@
+{
+  "schema": "generate2dsprite.eight_ways.v1",
+  "tool": {
+    "name": "eight_ways",
+    "version": "1.1.3"
+  },
+  "name": "hero",
+  "frameSize": [
+    46,
+    74
+  ],
+  "anchor": [
+    23,
+    67
+  ],
+  "height": 71,
+  "ground": 0.36,
+  "mirrored": true,
+  "moves": {
+    "stand": {
+      "flat": "stand.png",
+      "normal": "stand_normal.png",
+      "columns": 4,
+      "rows": [
+        "s",
+        "se",
+        "e",
+        "ne",
+        "n",
+        "nw",
+        "w",
+        "sw"
+      ],
+      "ticks": [
+        34,
+        5,
+        30,
+        5
+      ],
+      "loop": true
+    },
+    "walk": {
+      "flat": "walk.png",
+      "normal": "walk_normal.png",
+      "columns": 8,
+      "rows": [
+        "s",
+        "se",
+        "e",
+        "ne",
+        "n",
+        "nw",
+        "w",
+        "sw"
+      ],
+      "ticks": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "loop": true,
+      "advance": {
+        "s": [
+          0.0,
+          1.08
+        ],
+        "se": [
+          2.121,
+          0.764
+        ],
+        "e": [
+          3.0,
+          0.0
+        ],
+        "ne": [
+          2.121,
+          -0.764
+        ],
+        "n": [
+          0.0,
+          -1.08
+        ],
+        "nw": [
+          -2.121,
+          -0.764
+        ],
+        "w": [
+          -3.0,
+          -0.0
+        ],
+        "sw": [
+          -2.121,
+          0.764
+        ]
+      },
+      "step": 3
+    }
+  },
+  "palette": 40,
+  "sides": "rows of a sheet: the figure looks to s (toward us), se, e (to our right), ne, n, nw, w, sw",
+  "advance": "dots of the picture [right, down] the figure goes in one drawing so that a standing foot does not slide",
+  "normals": "red = right, green = up, blue = toward the viewer",
+  "qa": {
+    "status": "pass",
+    "warnings": [],
+    "notProven": [
+      "That the figure looks good and is the same one from every side: look at every drawing enlarged, at hands, faces and both legs above all.",
+      "That it walks well on the game's own ground: walk about in the page (index.html) and look at the feet."
+    ]
+  }
+}

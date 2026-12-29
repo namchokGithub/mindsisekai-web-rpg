@@ -1,0 +1,727 @@
+{
+  "schema": "generate2dsprite.animation_clips.v2",
+  "frames": [
+    {
+      "name": "stand_s_0",
+      "file": "frames/stand_s_0.png"
+    },
+    {
+      "name": "stand_s_1",
+      "file": "frames/stand_s_1.png"
+    },
+    {
+      "name": "stand_s_2",
+      "file": "frames/stand_s_2.png"
+    },
+    {
+      "name": "stand_s_3",
+      "file": "frames/stand_s_3.png"
+    },
+    {
+      "name": "stand_se_0",
+      "file": "frames/stand_se_0.png"
+    },
+    {
+      "name": "stand_se_1",
+      "file": "frames/stand_se_1.png"
+    },
+    {
+      "name": "stand_se_2",
+      "file": "frames/stand_se_2.png"
+    },
+    {
+      "name": "stand_se_3",
+      "file": "frames/stand_se_3.png"
+    },
+    {
+      "name": "stand_e_0",
+      "file": "frames/stand_e_0.png"
+    },
+    {
+      "name": "stand_e_1",
+      "file": "frames/stand_e_1.png"
+    },
+    {
+      "name": "stand_e_2",
+      "file": "frames/stand_e_2.png"
+    },
+    {
+      "name": "stand_e_3",
+      "file": "frames/stand_e_3.png"
+    },
+    {
+      "name": "stand_ne_0",
+      "file": "frames/stand_ne_0.png"
+    },
+    {
+      "name": "stand_ne_1",
+      "file": "frames/stand_ne_1.png"
+    },
+    {
+      "name": "stand_ne_2",
+      "file": "frames/stand_ne_2.png"
+    },
+    {
+      "name": "stand_ne_3",
+      "file": "frames/stand_ne_3.png"
+    },
+    {
+      "name": "stand_n_0",
+      "file": "frames/stand_n_0.png"
+    },
+    {
+      "name": "stand_n_1",
+      "file": "frames/stand_n_1.png"
+    },
+    {
+      "name": "stand_n_2",
+      "file": "frames/stand_n_2.png"
+    },
+    {
+      "name": "stand_n_3",
+      "file": "frames/stand_n_3.png"
+    },
+    {
+      "name": "stand_nw_0",
+      "file": "frames/stand_nw_0.png"
+    },
+    {
+      "name": "stand_nw_1",
+      "file": "frames/stand_nw_1.png"
+    },
+    {
+      "name": "stand_nw_2",
+      "file": "frames/stand_nw_2.png"
+    },
+    {
+      "name": "stand_nw_3",
+      "file": "frames/stand_nw_3.png"
+    },
+    {
+      "name": "stand_w_0",
+      "file": "frames/stand_w_0.png"
+    },
+    {
+      "name": "stand_w_1",
+      "file": "frames/stand_w_1.png"
+    },
+    {
+      "name": "stand_w_2",
+      "file": "frames/stand_w_2.png"
+    },
+    {
+      "name": "stand_w_3",
+      "file": "frames/stand_w_3.png"
+    },
+    {
+      "name": "stand_sw_0",
+      "file": "frames/stand_sw_0.png"
+    },
+    {
+      "name": "stand_sw_1",
+      "file": "frames/stand_sw_1.png"
+    },
+    {
+      "name": "stand_sw_2",
+      "file": "frames/stand_sw_2.png"
+    },
+    {
+      "name": "stand_sw_3",
+      "file": "frames/stand_sw_3.png"
+    },
+    {
+      "name": "walk_s_0",
+      "file": "frames/walk_s_0.png"
+    },
+    {
+      "name": "walk_s_1",
+      "file": "frames/walk_s_1.png"
+    },
+    {
+      "name": "walk_s_2",
+      "file": "frames/walk_s_2.png"
+    },
+    {
+      "name": "walk_s_3",
+      "file": "frames/walk_s_3.png"
+    },
+    {
+      "name": "walk_s_4",
+      "file": "frames/walk_s_4.png"
+    },
+    {
+      "name": "walk_s_5",
+      "file": "frames/walk_s_5.png"
+    },
+    {
+      "name": "walk_s_6",
+      "file": "frames/walk_s_6.png"
+    },
+    {
+      "name": "walk_s_7",
+      "file": "frames/walk_s_7.png"
+    },
+    {
+      "name": "walk_se_0",
+      "file": "frames/walk_se_0.png"
+    },
+    {
+      "name": "walk_se_1",
+      "file": "frames/walk_se_1.png"
+    },
+    {
+      "name": "walk_se_2",
+      "file": "frames/walk_se_2.png"
+    },
+    {
+      "name": "walk_se_3",
+      "file": "frames/walk_se_3.png"
+    },
+    {
+      "name": "walk_se_4",
+      "file": "frames/walk_se_4.png"
+    },
+    {
+      "name": "walk_se_5",
+      "file": "frames/walk_se_5.png"
+    },
+    {
+      "name": "walk_se_6",
+      "file": "frames/walk_se_6.png"
+    },
+    {
+      "name": "walk_se_7",
+      "file": "frames/walk_se_7.png"
+    },
+    {
+      "name": "walk_e_0",
+      "file": "frames/walk_e_0.png"
+    },
+    {
+      "name": "walk_e_1",
+      "file": "frames/walk_e_1.png"
+    },
+    {
+      "name": "walk_e_2",
+      "file": "frames/walk_e_2.png"
+    },
+    {
+      "name": "walk_e_3",
+      "file": "frames/walk_e_3.png"
+    },
+    {
+      "name": "walk_e_4",
+      "file": "frames/walk_e_4.png"
+    },
+    {
+      "name": "walk_e_5",
+      "file": "frames/walk_e_5.png"
+    },
+    {
+      "name": "walk_e_6",
+      "file": "frames/walk_e_6.png"
+    },
+    {
+      "name": "walk_e_7",
+      "file": "frames/walk_e_7.png"
+    },
+    {
+      "name": "walk_ne_0",
+      "file": "frames/walk_ne_0.png"
+    },
+    {
+      "name": "walk_ne_1",
+      "file": "frames/walk_ne_1.png"
+    },
+    {
+      "name": "walk_ne_2",
+      "file": "frames/walk_ne_2.png"
+    },
+    {
+      "name": "walk_ne_3",
+      "file": "frames/walk_ne_3.png"
+    },
+    {
+      "name": "walk_ne_4",
+      "file": "frames/walk_ne_4.png"
+    },
+    {
+      "name": "walk_ne_5",
+      "file": "frames/walk_ne_5.png"
+    },
+    {
+      "name": "walk_ne_6",
+      "file": "frames/walk_ne_6.png"
+    },
+    {
+      "name": "walk_ne_7",
+      "file": "frames/walk_ne_7.png"
+    },
+    {
+      "name": "walk_n_0",
+      "file": "frames/walk_n_0.png"
+    },
+    {
+      "name": "walk_n_1",
+      "file": "frames/walk_n_1.png"
+    },
+    {
+      "name": "walk_n_2",
+      "file": "frames/walk_n_2.png"
+    },
+    {
+      "name": "walk_n_3",
+      "file": "frames/walk_n_3.png"
+    },
+    {
+      "name": "walk_n_4",
+      "file": "frames/walk_n_4.png"
+    },
+    {
+      "name": "walk_n_5",
+      "file": "frames/walk_n_5.png"
+    },
+    {
+      "name": "walk_n_6",
+      "file": "frames/walk_n_6.png"
+    },
+    {
+      "name": "walk_n_7",
+      "file": "frames/walk_n_7.png"
+    },
+    {
+      "name": "walk_nw_0",
+      "file": "frames/walk_nw_0.png"
+    },
+    {
+      "name": "walk_nw_1",
+      "file": "frames/walk_nw_1.png"
+    },
+    {
+      "name": "walk_nw_2",
+      "file": "frames/walk_nw_2.png"
+    },
+    {
+      "name": "walk_nw_3",
+      "file": "frames/walk_nw_3.png"
+    },
+    {
+      "name": "walk_nw_4",
+      "file": "frames/walk_nw_4.png"
+    },
+    {
+      "name": "walk_nw_5",
+      "file": "frames/walk_nw_5.png"
+    },
+    {
+      "name": "walk_nw_6",
+      "file": "frames/walk_nw_6.png"
+    },
+    {
+      "name": "walk_nw_7",
+      "file": "frames/walk_nw_7.png"
+    },
+    {
+      "name": "walk_w_0",
+      "file": "frames/walk_w_0.png"
+    },
+    {
+      "name": "walk_w_1",
+      "file": "frames/walk_w_1.png"
+    },
+    {
+      "name": "walk_w_2",
+      "file": "frames/walk_w_2.png"
+    },
+    {
+      "name": "walk_w_3",
+      "file": "frames/walk_w_3.png"
+    },
+    {
+      "name": "walk_w_4",
+      "file": "frames/walk_w_4.png"
+    },
+    {
+      "name": "walk_w_5",
+      "file": "frames/walk_w_5.png"
+    },
+    {
+      "name": "walk_w_6",
+      "file": "frames/walk_w_6.png"
+    },
+    {
+      "name": "walk_w_7",
+      "file": "frames/walk_w_7.png"
+    },
+    {
+      "name": "walk_sw_0",
+      "file": "frames/walk_sw_0.png"
+    },
+    {
+      "name": "walk_sw_1",
+      "file": "frames/walk_sw_1.png"
+    },
+    {
+      "name": "walk_sw_2",
+      "file": "frames/walk_sw_2.png"
+    },
+    {
+      "name": "walk_sw_3",
+      "file": "frames/walk_sw_3.png"
+    },
+    {
+      "name": "walk_sw_4",
+      "file": "frames/walk_sw_4.png"
+    },
+    {
+      "name": "walk_sw_5",
+      "file": "frames/walk_sw_5.png"
+    },
+    {
+      "name": "walk_sw_6",
+      "file": "frames/walk_sw_6.png"
+    },
+    {
+      "name": "walk_sw_7",
+      "file": "frames/walk_sw_7.png"
+    }
+  ],
+  "anchor_px": [
+    23,
+    67
+  ],
+  "sampling": "nearest",
+  "pixel_art": true,
+  "art_source": "mixed",
+  "body_height_px": 71,
+  "clips": {
+    "stand_s": {
+      "frames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "ticks": [
+        34,
+        5,
+        30,
+        5
+      ],
+      "loop_policy": "cycle",
+      "events": []
+    },
+    "stand_se": {
+      "frames": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "ticks": [
+        34,
+        5,
+        30,
+        5
+      ],
+      "loop_policy": "cycle",
+      "events": []
+    },
+    "stand_e": {
+      "frames": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "ticks": [
+        34,
+        5,
+        30,
+        5
+      ],
+      "loop_policy": "cycle",
+      "events": []
+    },
+    "stand_ne": {
+      "frames": [
+        12,
+        13,
+        14,
+        15
+      ],
+      "ticks": [
+        34,
+        5,
+        30,
+        5
+      ],
+      "loop_policy": "cycle",
+      "events": []
+    },
+    "stand_n": {
+      "frames": [
+        16,
+        17,
+        18,
+        19
+      ],
+      "ticks": [
+        34,
+        5,
+        30,
+        5
+      ],
+      "loop_policy": "cycle",
+      "events": []
+    },
+    "stand_nw": {
+      "frames": [
+        20,
+        21,
+        22,
+        23
+      ],
+      "ticks": [
+        34,
+        5,
+        30,
+        5
+      ],
+      "loop_policy": "cycle",
+      "events": []
+    },
+    "stand_w": {
+      "frames": [
+        24,
+        25,
+        26,
+        27
+      ],
+      "ticks": [
+        34,
+        5,
+        30,
+        5
+      ],
+      "loop_policy": "cycle",
+      "events": []
+    },
+    "stand_sw": {
+      "frames": [
+        28,
+        29,
+        30,
+        31
+      ],
+      "ticks": [
+        34,
+        5,
+        30,
+        5
+      ],
+      "loop_policy": "cycle",
+      "events": []
+    },
+    "walk_s": {
+      "frames": [
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39
+      ],
+      "ticks": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "loop_policy": "cycle",
+      "events": [],
+      "stride_px_per_frame": 1.08
+    },
+    "walk_se": {
+      "frames": [
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47
+      ],
+      "ticks": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "loop_policy": "cycle",
+      "events": [],
+      "stride_px_per_frame": 2.254
+    },
+    "walk_e": {
+      "frames": [
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55
+      ],
+      "ticks": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "loop_policy": "cycle",
+      "events": [],
+      "stride_px_per_frame": 3.0
+    },
+    "walk_ne": {
+      "frames": [
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63
+      ],
+      "ticks": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "loop_policy": "cycle",
+      "events": [],
+      "stride_px_per_frame": 2.254
+    },
+    "walk_n": {
+      "frames": [
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71
+      ],
+      "ticks": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "loop_policy": "cycle",
+      "events": [],
+      "stride_px_per_frame": 1.08
+    },
+    "walk_nw": {
+      "frames": [
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79
+      ],
+      "ticks": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "loop_policy": "cycle",
+      "events": [],
+      "stride_px_per_frame": 2.254
+    },
+    "walk_w": {
+      "frames": [
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87
+      ],
+      "ticks": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "loop_policy": "cycle",
+      "events": [],
+      "stride_px_per_frame": 3.0
+    },
+    "walk_sw": {
+      "frames": [
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95
+      ],
+      "ticks": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "loop_policy": "cycle",
+      "events": [],
+      "stride_px_per_frame": 2.254
+    }
+  }
+}
