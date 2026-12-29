@@ -1,17 +1,14 @@
 import { isWaitingForRespawn } from '../../core/activity';
 import { CONTENT, RULES, type NodeId } from '../../core/content';
-import type { GameState, RepeatMode } from '../../core/types';
+import type { GameState } from '../../core/types';
 import { liveSeconds, reasonText, targetText } from '../labels';
 import { useSinceCommit } from '../hooks/useSinceCommit';
+import { ActivityControls, type ActivityControlHandlers } from './ActivityControls';
 import { Bar } from './Bar';
 
-interface NowBarProps {
+interface NowBarProps extends ActivityControlHandlers {
   state: GameState;
   disabled?: boolean;
-  onToggleRepeat: (repeat: RepeatMode) => void;
-  onPause: () => void;
-  onResume: () => void;
-  onStop: () => void;
   onStartGather?: (nodeId: NodeId) => void;
   onViewFight: () => void;
 }
@@ -22,7 +19,7 @@ const KIND_VERB: Record<string, string> = {
   harvest: 'Harvesting',
 };
 
-/** The single place that shows and controls the current activity, on every tab. */
+/** Shows and controls the current activity on pages whose Stage does not (see `showNowBar`). */
 export function NowBar({
   state,
   disabled = false,
@@ -55,8 +52,6 @@ export function NowBar({
       running && !waiting
         ? Math.min(activity.durationMs, activity.elapsedMs + sinceCommit)
         : activity.elapsedMs;
-    const mode =
-      activity.repeat === 'repeat_until_stop' ? `Repeat · cycle ${activity.cycleIndex + 1}` : 'Once';
     return (
       <section className="now-bar" data-state={activity.status} aria-label="Current activity">
         <div>
@@ -66,7 +61,6 @@ export function NowBar({
             <span className={`chip${running && !waiting ? ' chip-active' : ' chip-gold'}`}>
               {waiting ? 'Waiting' : running ? 'Running' : 'Paused'}
             </span>
-            <span className="chip">{mode}</span>
             {queueChip}
           </div>
           <div className="now-progress">
@@ -89,27 +83,14 @@ export function NowBar({
             </p>
           )}
         </div>
-        <div className="now-actions">
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => onToggleRepeat(activity.repeat === 'once' ? 'repeat_until_stop' : 'once')}
-          >
-            {activity.repeat === 'once' ? 'Enable Repeat' : 'Switch to Once'}
-          </button>
-          {running ? (
-            <button type="button" disabled={disabled} onClick={onPause}>
-              Pause
-            </button>
-          ) : (
-            <button type="button" className="btn-primary" disabled={disabled} onClick={onResume}>
-              Resume
-            </button>
-          )}
-          <button type="button" className="btn-danger" disabled={disabled} onClick={onStop}>
-            Stop
-          </button>
-        </div>
+        <ActivityControls
+          state={state}
+          disabled={disabled}
+          onToggleRepeat={onToggleRepeat}
+          onPause={onPause}
+          onResume={onResume}
+          onStop={onStop}
+        />
       </section>
     );
   }

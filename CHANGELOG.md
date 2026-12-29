@@ -12,7 +12,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   - Grouped sidebar (Gathering, Production, Combat, Character, World, Records) with each skill's level, EXP bar and a dot on the running skill.
   - A **Stage** at the top of every main page: location background, player and target, and a live overlay with the current task or fight.
   - Right dock with Bag / Equipment / Queue tabs on screens 1280px and wider; narrower screens open the same tabs in a drawer.
-  - Skill pages with a header (level, speed, tool, next mastery) and action cards with Start / Repeat / + Queue.
+  - Skill pages with a thin header (level, speed, tool, next mastery) and action cards with Start / Repeat / + Queue, all visible without scrolling on a 1440×900 screen. A recipe says so when its missing materials are in Home Storage.
+  - The current activity shows once per page: on the Stage with Repeat / Pause / Stop on its own page and the Dashboard, in the Now bar everywhere else.
   - Farming has its own page.
   - Combat page: enemy and dungeon cards. A fight plays on the Stage: HP in the corners, an action gauge under each fighter, and Pause / Retreat right below. Skills show as status (in use, cooldown) because Auto Combat picks them.
   - A Dashboard (replaces Overview) with next steps, resources, queue and quests.

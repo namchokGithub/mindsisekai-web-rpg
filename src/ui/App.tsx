@@ -34,7 +34,7 @@ import { Stage } from './components/Stage';
 import { Dashboard } from './components/Dashboard';
 import { FarmPanel } from './components/FarmPanel';
 import { GatherSkillPage, ProductionSkillPage } from './components/SkillPages';
-import { hasStage, sceneFor, type PageId } from './nav';
+import { hasStage, sceneFor, showNowBar, type PageId } from './nav';
 
 const DOCK_COLLAPSED_KEY = 'mindsisekai.ui.dockCollapsed';
 const WIDE_QUERY = '(min-width: 1280px)';
@@ -215,13 +215,6 @@ export function App({ coordinator }: AppProps) {
     onPause: () => void coordinator.dispatch({ type: 'PAUSE_ACTIVITY', reason: 'user' }),
     onResume: () => void coordinator.dispatch({ type: 'RESUME_ACTIVITY' }),
     onStop: () => void coordinator.dispatch({ type: 'STOP_ACTIVITY' }),
-    onStartGather: (nodeId: NodeId) =>
-      void coordinator.dispatch({
-        type: 'START_GATHERING',
-        nodeId,
-        actionId: coordinator.nextActionId('gather'),
-        repeat: 'once',
-      }),
   };
 
   const startGathering = (nodeId: NodeId, repeat: RepeatMode) =>
@@ -461,12 +454,12 @@ export function App({ coordinator }: AppProps) {
       <div className="main-col">
         <div className="top-stack">
           <HudBar state={state} bagOpen={bagOpen} onToggleBag={toggleBag} />
-          {/* On the Combat page the Stage and its controls are the fight display. */}
-          {(page !== 'combat' || state.activity.status !== 'idle') && (
+          {showNowBar(page, state) && (
             <NowBar
               state={state}
               disabled={halted}
               {...activityControls}
+              onStartGather={(nodeId) => startGathering(nodeId, 'once')}
               onViewFight={() => selectPage('combat')}
             />
           )}
@@ -536,7 +529,15 @@ export function App({ coordinator }: AppProps) {
             </div>
           )}
 
-          {hasStage(page) && <Stage state={state} page={page} scene={sceneFor(page, state)} />}
+          {hasStage(page) && (
+            <Stage
+              state={state}
+              page={page}
+              scene={sceneFor(page, state)}
+              disabled={halted}
+              controls={activityControls}
+            />
+          )}
 
           <PendingLootPanel
             bundle={state.pendingLoot}

@@ -8,7 +8,7 @@ import type { ActivityKind, GameState, RepeatMode } from '../../core/types';
 import { useSinceCommit } from '../hooks/useSinceCommit';
 import { itemText, liveSeconds, reasonText } from '../labels';
 import { nodeIcon, recipeIcon } from '../pixel/icon-map';
-import { ActionCard, type ActionCardProgress } from './ActionCard';
+import { ActionCard } from './ActionCard';
 import { SkillHeader } from './SkillHeader';
 
 type GatherSkill = 'mining' | 'woodcutting' | 'fishing';
@@ -33,26 +33,14 @@ function StatusChip({ text, tone }: { text: string; tone: 'active' | 'gold' }) {
   return <span className={`chip chip-${tone}`}>{text}</span>;
 }
 
-/** Live progress for the card that owns the running activity; null for every other card. */
-function useCardProgress(state: GameState, kind: ActivityKind, targetId: string) {
+function isCurrent(state: GameState, kind: ActivityKind, targetId: string): boolean {
   const { activity } = state;
-  const mine = activity.status !== 'idle' && activity.kind === kind && activity.targetId === targetId;
-  const running = mine && activity.status === 'running';
-  const waiting = mine && isWaitingForRespawn(state);
-  const sinceCommit = useSinceCommit(state, running);
-  if (!mine) return { mine, waiting, progress: null as ActionCardProgress | null, sinceCommit };
-  const value = running && !waiting ? Math.min(activity.durationMs, activity.elapsedMs + sinceCommit) : activity.elapsedMs;
-  return {
-    mine,
-    waiting,
-    sinceCommit,
-    progress: {
-      value,
-      max: activity.durationMs,
-      live: running && !waiting,
-      text: `${liveSeconds(value, 'elapsed')} / ${liveSeconds(activity.durationMs, 'elapsed')}`,
-    } as ActionCardProgress,
-  };
+  return activity.status !== 'idle' && activity.kind === kind && activity.targetId === targetId;
+}
+
+/** One or two cards lie flat so the row fills the page and the buttons stay high up. */
+function gridLayout(count: number): 'wide' | undefined {
+  return count <= 2 ? 'wide' : undefined;
 }
 
 function GatherCard({ state, disabled = false, onEnqueue, nodeId, onStart }: CommonProps & {
@@ -64,9 +52,10 @@ function GatherCard({ state, disabled = false, onEnqueue, nodeId, onStart }: Com
   const stats = currentStats(state);
   const durationMs = computeActionDurationMs(def.baseDurationMs, stats[def.speedStat]);
   const block = explainStartBlock(state, { kind: 'gather', nodeId });
-  const { mine, waiting, progress, sinceCommit } = useCardProgress(state, 'gather', nodeId);
-  const respawnLive = useSinceCommit(state, node.charges === 0 && node.respawnRemainingMs > 0);
-  const respawnMs = node.respawnRemainingMs - (mine ? sinceCommit : respawnLive);
+  const mine = isCurrent(state, 'gather', nodeId);
+  const waiting = mine && isWaitingForRespawn(state);
+  const sinceCommit = useSinceCommit(state, node.charges === 0 && node.respawnRemainingMs > 0);
+  const respawnMs = node.respawnRemainingMs - sinceCommit;
 
   return (
     <ActionCard
@@ -89,7 +78,6 @@ function GatherCard({ state, disabled = false, onEnqueue, nodeId, onStart }: Com
       }
       status={mine ? <StatusChip text={waiting ? 'Waiting' : state.activity.status === 'running' ? 'Active' : 'Paused'} tone={waiting || state.activity.status !== 'running' ? 'gold' : 'active'} /> : null}
       active={mine}
-      progress={progress}
       startLabel={`${START_VERB[def.skill]} once`}
       startAriaLabel={`Start ${def.skill === 'mining' ? 'Mining' : def.skill === 'woodcutting' ? 'Woodcutting' : 'Fishing'} at ${def.name}`}
       disabled={disabled || block !== null}
@@ -111,7 +99,12 @@ function RecipeCard({ state, disabled = false, onEnqueue, recipeId, onStart }: C
   const def = CONTENT.recipes[recipeId];
   const durationMs = computeActionDurationMs(def.baseDurationMs, currentStats(state).productionSpeed);
   const block = explainStartBlock(state, { kind: 'craft', recipeId });
-  const { mine, progress } = useCardProgress(state, 'craft', recipeId);
+  const mine = isCurrent(state, 'craft', recipeId);
+  // Recipes never read Home Storage, so say so only when that is what blocks this one.
+  const missing = def.inputs.filter((i) => countItem(state.inventory, i.itemId) < i.quantity);
+  const withdrawFirst =
+    missing.length > 0 &&
+    missing.every((i) => countItem(state.inventory, i.itemId) + countItem(state.home.storage, i.itemId) >= i.quantity);
 
   return (
     <ActionCard
@@ -134,7 +127,6 @@ function RecipeCard({ state, disabled = false, onEnqueue, recipeId, onStart }: C
       }
       status={mine ? <StatusChip text={state.activity.status === 'running' ? 'Active' : 'Paused'} tone={state.activity.status === 'running' ? 'active' : 'gold'} /> : null}
       active={mine}
-      progress={progress}
       startLabel="Start"
       startAriaLabel={`Start ${def.name}`}
       disabled={disabled || block !== null}
@@ -144,7 +136,13 @@ function RecipeCard({ state, disabled = false, onEnqueue, recipeId, onStart }: C
         disabled: disabled || state.queue.entries.length >= RULES.queueMaxEntries,
         onQueue: () => onEnqueue('craft', recipeId, 'once'),
       }}
-      reason={block && block !== 'busy' && block !== 'missing_inputs' ? reasonText(block) : null}
+      reason={
+        withdrawFirst
+          ? 'Withdraw the missing materials from Home Storage first'
+          : block && block !== 'busy' && block !== 'missing_inputs'
+            ? reasonText(block)
+            : null
+      }
     />
   );
 }
@@ -157,8 +155,8 @@ export function GatherSkillPage(props: CommonProps & {
   const nodeIds = NODE_IDS.filter((id) => CONTENT.nodes[id].skill === skill);
   return (
     <>
-      <SkillHeader state={state} track={skill} note="Repeat keeps going, waiting for respawns, until you press Stop." />
-      <div className="action-grid">
+      <SkillHeader state={state} track={skill} />
+      <div className="action-grid" data-layout={gridLayout(nodeIds.length)}>
         {nodeIds.map((nodeId) => (
           <GatherCard key={nodeId} {...props} nodeId={nodeId} />
         ))}
@@ -175,8 +173,8 @@ export function ProductionSkillPage(props: CommonProps & {
   const recipeIds = RECIPE_IDS.filter((id) => CONTENT.recipes[id].skill === skill);
   return (
     <>
-      <SkillHeader state={state} track={skill} note="Uses materials from your bag, never from Home Storage." />
-      <div className="action-grid">
+      <SkillHeader state={state} track={skill} />
+      <div className="action-grid" data-layout={gridLayout(recipeIds.length)}>
         {recipeIds.map((recipeId) => (
           <RecipeCard key={recipeId} {...props} recipeId={recipeId} />
         ))}

@@ -10,7 +10,7 @@ import { Bar } from './Bar';
 interface SkillHeaderProps {
   state: GameState;
   track: SkillTrack;
-  /** Short line under the name, e.g. "Crops grow on world time". */
+  /** Extra live facts for this skill, e.g. seeds in the bag. */
   note?: string;
 }
 
@@ -26,7 +26,7 @@ const SPEED: Partial<Record<SkillTrack, { stat: 'miningSpeed' | 'woodcuttingSpee
 
 const TOOL: Partial<Record<SkillTrack, 'pickaxe' | 'axe'>> = { mining: 'pickaxe', woodcutting: 'axe' };
 
-/** Skill page header: level, EXP bar, speed, tool and the next mastery milestone. */
+/** Thin strip under the Stage: level, EXP bar, speed, tool and the next mastery milestone. */
 export function SkillHeader({ state, track, note }: SkillHeaderProps) {
   const skill = state.skills[track];
   const threshold = getLevelThreshold(skill.level, PROFICIENCY_THRESHOLDS);
@@ -38,35 +38,31 @@ export function SkillHeader({ state, track, note }: SkillHeaderProps) {
 
   return (
     <section className="card skill-header">
-      <PixelIcon name={skillIcon(track) ?? 'star'} scale={3} />
-      <div className="skill-header-main">
-        <div className="skill-header-title">
-          <h2>{skillText(track)}</h2>
-          <span className="chip chip-active num">Lv {skill.level}</span>
-        </div>
+      <PixelIcon name={skillIcon(track) ?? 'star'} scale={2} />
+      <h2>{skillText(track)}</h2>
+      <span className="chip chip-active num">Lv {skill.level}</span>
+      <div className="skill-header-exp">
         <Bar value={threshold ? skill.exp : 1} max={threshold ?? 1} tone="exp" label={`${skillText(track)} EXP`} />
-        <div className="row-sub">
-          <span className="num meta">{threshold ? `${skill.exp} / ${threshold} XP` : 'Max level'}</span>
-          {speed && speedValue !== null && (
-            <span className="chip num">
-              {speed.label} ×{speedValue.toFixed(2)}
-            </span>
-          )}
-          {toolSlot && (
-            <span className={`chip${tool ? '' : ' chip-missing'}`}>
-              {tool
-                ? `${CONTENT.items[tool.itemId]?.name ?? tool.itemId}${tool.enhancementLevel ? ` +${tool.enhancementLevel}` : ''}`
-                : `No ${toolSlot}`}
-            </span>
-          )}
-          {nextMastery && (
-            <span className="chip chip-gold">
-              Lv {nextMastery.requiredLevel}: {nextMastery.name}
-            </span>
-          )}
-        </div>
-        {note && <p className="meta" style={{ margin: 0 }}>{note}</p>}
+        <span className="num meta">{threshold ? `${skill.exp} / ${threshold} XP` : 'Max level'}</span>
       </div>
+      {speed && speedValue !== null && (
+        <span className="chip num">
+          {speed.label} ×{speedValue.toFixed(2)}
+        </span>
+      )}
+      {toolSlot && (
+        <span className={`chip${tool ? '' : ' chip-missing'}`}>
+          {tool
+            ? `${CONTENT.items[tool.itemId]?.name ?? tool.itemId}${tool.enhancementLevel ? ` +${tool.enhancementLevel}` : ''}`
+            : `No ${toolSlot}`}
+        </span>
+      )}
+      {nextMastery && (
+        <span className="chip chip-gold">
+          Lv {nextMastery.requiredLevel}: {nextMastery.name}
+        </span>
+      )}
+      {note && <span className="meta">{note}</span>}
     </section>
   );
 }

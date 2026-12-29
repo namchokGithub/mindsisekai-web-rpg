@@ -2,14 +2,6 @@ import type { ReactNode } from 'react';
 import type { ArtKind } from '../art/art';
 import { ArtImage } from '../art/ArtImage';
 import type { IconName } from '../pixel/icons';
-import { Bar } from './Bar';
-
-export interface ActionCardProgress {
-  value: number;
-  max: number;
-  live: boolean;
-  text: string;
-}
 
 interface ActionCardProps {
   /** DOM id of the title, used by the buttons' accessible descriptions. */
@@ -22,7 +14,6 @@ interface ActionCardProps {
   details?: ReactNode;
   status?: ReactNode;
   active?: boolean;
-  progress?: ActionCardProgress | null;
   startLabel: string;
   startAriaLabel?: string;
   disabled: boolean;
@@ -41,7 +32,6 @@ export function ActionCard({
   details,
   status,
   active = false,
-  progress,
   startLabel,
   startAriaLabel,
   disabled,
@@ -63,12 +53,6 @@ export function ActionCard({
       </div>
       <div className="action-card-meta num">{meta}</div>
       {details && <div className="action-card-details">{details}</div>}
-      {progress && (
-        <div className="action-card-progress">
-          <Bar value={progress.value} max={progress.max} live={progress.live} />
-          <span className="num meta">{progress.text}</span>
-        </div>
-      )}
       {reason && <p className="reason">{reason}</p>}
       <div className="action-card-actions">
         <button

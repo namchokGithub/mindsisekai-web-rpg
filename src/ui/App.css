@@ -926,26 +926,25 @@ progress {
 /* Skill pages: header + action card grid */
 .skill-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
 }
 
-.skill-header-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.skill-header h2 {
+  margin: 0;
 }
 
-.skill-header-title {
+.skill-header-exp {
+  flex: 1 1 180px;
   display: flex;
   align-items: center;
   gap: var(--space-2);
 }
 
-.skill-header-title h2 {
-  margin: 0;
+.skill-header-exp .bar {
+  flex: 1;
 }
 
 .action-grid {
@@ -963,6 +962,28 @@ progress {
   border: 2px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-pixel);
+}
+
+/* One or two cards: art on the left, text and buttons beside it. */
+.action-grid[data-layout='wide'] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+}
+
+.action-grid[data-layout='wide'] .action-card {
+  position: relative;
+  min-height: 136px;
+  padding-left: 136px;
+}
+
+.action-grid[data-layout='wide'] .action-card-art {
+  position: absolute;
+  inset: var(--space-3) auto var(--space-3) var(--space-3);
+  width: 112px;
+  height: auto;
+}
+
+.action-grid[data-layout='wide'] .action-card-actions > button {
+  flex: 0 1 auto;
 }
 
 .action-card[data-active='true'] {
@@ -1058,6 +1079,11 @@ progress {
   image-rendering: pixelated;
 }
 
+/* Skill pages: leave room for the action cards above the fold. */
+.stage-compact {
+  height: clamp(200px, 26vw, 240px);
+}
+
 /* The shared home interior: show the forge, kitchen or alchemy corner when the Stage crops sideways. */
 .stage[data-page='smithing'],
 .stage[data-page='crafting'] {
@@ -1142,22 +1168,35 @@ progress {
 
 .stage-overlay {
   position: absolute;
-  left: 50%;
-  top: var(--space-3);
-  transform: translateX(-50%);
-  width: min(460px, 70%);
+  inset: var(--space-3) var(--space-3) auto;
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
   padding: var(--space-2) var(--space-3);
-  background: rgba(10, 12, 24, 0.72);
+  background: rgba(10, 12, 24, 0.78);
   border: 2px solid var(--border-strong);
-  border-radius: var(--radius);
-  text-align: center;
+  border-radius: var(--radius-sm);
 }
 
 .stage-overlay-quiet {
-  width: auto;
+  right: auto;
+}
+
+.stage-progress {
+  flex: 1 1 180px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.stage-progress .bar {
+  flex: 1;
+}
+
+.btn-toggle[data-on='true'] {
+  border-color: var(--primary);
+  background: var(--primary-soft);
 }
 
 /* Fight: HP plates in the top corners, an action gauge under each fighter, the middle stays clear. */
@@ -1238,21 +1277,6 @@ progress {
 
 .stage-guarded {
   color: var(--focus);
-}
-
-.stage-task {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.stage-verb {
-  color: var(--text-muted);
-  font-size: 0.75rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
 }
 
 .stage-name {
@@ -2237,9 +2261,13 @@ progress {
   }
 
   .stage-overlay {
-    top: 6px;
-    width: 86%;
-    padding: 4px var(--space-2);
+    inset: 6px 6px auto;
+    gap: 6px;
+    padding: 6px var(--space-2);
+  }
+
+  .stage-overlay .now-actions {
+    flex: 1 0 100%;
   }
 
   .stage-actor {

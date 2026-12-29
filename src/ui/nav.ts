@@ -123,3 +123,34 @@ export function isPageRunning(page: PageId, state: GameState): boolean {
   if (activityPage(state) !== page) return false;
   return state.encounter ? state.encounter.status === 'running' : state.activity.status === 'running';
 }
+
+const SKILL_PAGES: ReadonlySet<PageId> = new Set([
+  'mining',
+  'woodcutting',
+  'fishing',
+  'farming',
+  'smithing',
+  'crafting',
+  'cooking',
+  'alchemy',
+]);
+
+export function isSkillPage(page: PageId): boolean {
+  return SKILL_PAGES.has(page);
+}
+
+/** True when the page's Stage plays the current activity or fight; the Dashboard mirrors anything. */
+export function stageShowsWork(page: PageId, state: GameState): boolean {
+  const owner = activityPage(state);
+  return owner !== null && (page === 'dashboard' || owner === page);
+}
+
+/**
+ * The Now bar covers pages whose Stage does not already show the current work.
+ * Fights are only controlled on the Combat page, so the Dashboard keeps the bar's shortcut to it.
+ */
+export function showNowBar(page: PageId, state: GameState): boolean {
+  if (stageShowsWork(page, state)) return page === 'dashboard' && state.encounter !== null;
+  if (activityPage(state) !== null) return true;
+  return !(page === 'dashboard' || page === 'combat' || isSkillPage(page));
+}

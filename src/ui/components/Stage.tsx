@@ -1,16 +1,17 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { isWaitingForRespawn } from '../../core/activity';
-import { CONTENT, type NodeId, type RecipeId } from '../../core/content';
+import { CONTENT, RULES, type NodeId, type RecipeId } from '../../core/content';
 import { currentStats } from '../../core/equipment';
 import type { GameState } from '../../core/types';
 import { artUrl, isHiResFor, playerArtId } from '../art/art';
 import { ArtImage } from '../art/ArtImage';
 import { useSinceCommit } from '../hooks/useSinceCommit';
-import { liveSeconds, targetText } from '../labels';
-import { activityPage, type PageId } from '../nav';
+import { liveSeconds, reasonText, targetText } from '../labels';
+import { activityPage, isSkillPage, stageShowsWork, type PageId } from '../nav';
 import { enemyIcon, nodeIcon, recipeIcon } from '../pixel/icon-map';
 import type { IconName } from '../pixel/icons';
 import { PixelIcon } from '../pixel/PixelIcon';
+import { ActivityControls, type ActivityControlHandlers } from './ActivityControls';
 import { Bar } from './Bar';
 
 interface StageProps {
@@ -18,6 +19,8 @@ interface StageProps {
   page: PageId;
   /** Background scene id (`src/assets/art/backgrounds/<scene>.webp|png`). */
   scene: string;
+  disabled?: boolean;
+  controls: ActivityControlHandlers;
 }
 
 /** Backgrounds are specced at 320×180; anything much larger is smoothed instead of pixelated. */
@@ -35,7 +38,8 @@ function useSmoothBackground(url: string | null): boolean {
   return url !== null && smooth;
 }
 
-const VERB: Record<string, string> = { gather: 'Gathering', craft: 'Crafting', harvest: 'Harvesting' };
+/** Stops the player asked for or expects; anything else is worth explaining on the Stage. */
+const EXPECTED_STOPS: ReadonlySet<string> = new Set(['completed', 'user_stopped']);
 
 interface Target {
   kind: 'cards' | 'actors';
@@ -62,13 +66,12 @@ function activityTarget(state: GameState): Target | null {
 
 /**
  * The main screen at the top of a page: the location background, the player on the left,
- * the current target on the right, and a live overlay. Display only — no commands here.
+ * the current target on the right, and the current activity with its controls.
  */
-export function Stage({ state, page, scene }: StageProps) {
+export function Stage({ state, page, scene, disabled = false, controls }: StageProps) {
   const { activity, encounter } = state;
   const owner = activityPage(state);
-  // The dashboard mirrors whatever is running; a skill page only shows its own work.
-  const showsWork = owner !== null && (page === 'dashboard' || owner === page);
+  const showsWork = stageShowsWork(page, state);
   const running = encounter ? encounter.status === 'running' : activity.status === 'running';
   const waiting = isWaitingForRespawn(state);
   const sinceCommit = useSinceCommit(state, showsWork && running);
@@ -144,35 +147,35 @@ export function Stage({ state, page, scene }: StageProps) {
         : activity.elapsedMs;
     overlay = (
       <div className="stage-overlay">
-        <div className="stage-task">
-          <span className="stage-verb">{VERB[activity.kind] ?? 'Activity'}</span>
-          <span className="stage-name">{targetText(activity.kind, activity.targetId)}</span>
-          <span className="chip">{waiting ? 'Waiting' : running ? 'Running' : 'Paused'}</span>
+        <span className="stage-name">{targetText(activity.kind, activity.targetId)}</span>
+        {(waiting || !running) && <span className="chip chip-gold">{waiting ? 'Waiting' : 'Paused'}</span>}
+        {state.queue.entries.length > 0 && (
+          <span className="chip num">
+            Queue {state.queue.entries.length}/{RULES.queueMaxEntries}
+          </span>
+        )}
+        <div className="stage-progress">
+          <Bar value={elapsed} max={activity.durationMs} size="lg" label="Activity progress" live={running && !waiting} />
+          <span className="num">
+            {waiting && node
+              ? `Respawns in ${liveSeconds(node.respawnRemainingMs - sinceCommit)}`
+              : `${liveSeconds(elapsed, 'elapsed')} / ${liveSeconds(activity.durationMs, 'elapsed')}`}
+          </span>
         </div>
-        <Bar value={elapsed} max={activity.durationMs} size="lg" live={running && !waiting} />
-        <span className="num meta">
-          {waiting && node
-            ? `Node respawns in ${liveSeconds(node.respawnRemainingMs - sinceCommit)}`
-            : `${liveSeconds(elapsed, 'elapsed')} / ${liveSeconds(activity.durationMs, 'elapsed')}`}
-        </span>
+        <ActivityControls state={state} disabled={disabled} {...controls} />
       </div>
     );
-  } else if (owner !== null) {
+  } else if (owner === null && activity.lastStopReason && !EXPECTED_STOPS.has(activity.lastStopReason)) {
     overlay = (
-      <div className="stage-overlay stage-overlay-quiet">
-        <span className="meta">
-          Busy elsewhere:{' '}
-          {encounter
-            ? `fighting ${CONTENT.enemies[encounter.enemyId]?.name ?? encounter.enemyId}`
-            : `${VERB[activity.kind ?? ''] ?? 'Working'} ${targetText(activity.kind, activity.targetId)}`}
-        </span>
+      <div className="stage-overlay stage-overlay-quiet" role="status">
+        Stopped: {reasonText(activity.lastStopReason)}
       </div>
     );
   }
 
   return (
     <section
-      className={`stage${bg ? '' : ' stage-fallback'}${smoothBg ? ' art-smooth' : ''}`}
+      className={`stage${isSkillPage(page) ? ' stage-compact' : ''}${bg ? '' : ' stage-fallback'}${smoothBg ? ' art-smooth' : ''}`}
       data-scene={scene}
       data-page={page}
       data-fight={showsWork && encounter !== null}

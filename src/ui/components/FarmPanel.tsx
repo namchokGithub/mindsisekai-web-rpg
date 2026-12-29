@@ -35,7 +35,7 @@ export function FarmPanel({ state, disabled = false, onPlant, onHarvest }: FarmP
         track="farming"
         note={`${getDayPhase(state.worldTime.elapsedMs)} · Wheat seeds in bag: ${seeds} · Crops grow on world time.`}
       />
-      <div className="action-grid">
+      <div className="action-grid" data-layout={state.home.plots.length <= 2 ? 'wide' : undefined}>
         {state.home.plots.map((plot) => {
           const status = STATUS[plot.status] ?? { text: plot.status, chip: 'chip' };
           const left = Math.max(0, plot.growthRemainingMs - sinceCommit);
