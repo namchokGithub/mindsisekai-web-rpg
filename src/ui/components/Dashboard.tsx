@@ -5,7 +5,7 @@ import { previewRebirth } from '../../core/rebirth';
 import { getSkillPoints } from '../../core/skill-tree';
 import type { GameState } from '../../core/types';
 import { useSinceCommit } from '../hooks/useSinceCommit';
-import { lifeText, liveSeconds, targetText } from '../labels';
+import { itemText, lifeText, liveSeconds, targetText } from '../labels';
 import type { PageId } from '../nav';
 import { nodeIcon } from '../pixel/icon-map';
 import { PixelIcon } from '../pixel/PixelIcon';
@@ -18,6 +18,7 @@ interface DashboardProps {
   onNavigate: (page: PageId) => void;
   onOpenDock: (tab: DockTab) => void;
   onClaimQuest: (questId: QuestId) => void;
+  onUseItem: (slotIndex: number) => void;
 }
 
 const NODE_IDS = Object.keys(CONTENT.nodes) as NodeId[];
@@ -31,8 +32,22 @@ interface Hint {
 }
 
 /** "Next steps" — the few things worth doing now, each with a shortcut. */
-function buildHints(state: GameState, { onNavigate, onOpenDock }: DashboardProps): Hint[] {
+function buildHints(state: GameState, { onNavigate, onOpenDock, onUseItem }: DashboardProps): Hint[] {
   const hints: Hint[] = [];
+  const { maxHp } = currentStats(state);
+  const { currentHp } = state.character;
+  // HP never regenerates by itself, and food and potions only work between fights.
+  if (state.encounter === null && currentHp / maxHp < RULES.autoCombatGuardHpRatio) {
+    const slotIndex = state.inventory.slots.findIndex(
+      (s) => s?.kind === 'stack' && CONTENT.items[s.itemId]?.kind === 'consumable'
+    );
+    const slot = state.inventory.slots[slotIndex];
+    hints.push(
+      slot?.kind === 'stack'
+        ? { key: 'hp', text: `Low HP: ${currentHp} / ${maxHp}.`, action: `Use ${itemText(slot.itemId)}`, onClick: () => onUseItem(slotIndex) }
+        : { key: 'hp', text: `Low HP: ${currentHp} / ${maxHp}. Cook food to recover.`, action: 'Cooking', onClick: () => onNavigate('cooking') }
+    );
+  }
   const points = getSkillPoints(state).available;
   if (state.character.classId === 'unclassified') {
     hints.push({ key: 'class', text: 'Choose a class to shape your build.', action: 'Talents', onClick: () => onNavigate('talents') });
@@ -128,7 +143,7 @@ export function Dashboard(props: DashboardProps) {
             {hints.map((h) => (
               <li key={h.key}>
                 <span>{h.text}</span>
-                <button type="button" className="btn-sm" onClick={h.onClick}>
+                <button type="button" className="btn-sm" disabled={h.key === 'hp' && disabled} onClick={h.onClick}>
                   {h.action}
                 </button>
               </li>

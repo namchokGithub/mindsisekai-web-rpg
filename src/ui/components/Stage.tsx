@@ -80,6 +80,8 @@ export function Stage({ state, page, scene }: StageProps) {
 
   let target: Target | null = null;
   let overlay: ReactNode = null;
+  let playerGauge: ReactNode = null;
+  let targetGauge: ReactNode = null;
 
   if (showsWork && encounter) {
     const enemy = CONTENT.enemies[encounter.enemyId];
@@ -88,26 +90,48 @@ export function Stage({ state, page, scene }: StageProps) {
     // Boss phase 2 swaps to `<enemy>_p2` art when that file exists.
     const p2 = encounter.bossPhase === 2 && artUrl('actors', `${encounter.enemyId}_p2`) ? `${encounter.enemyId}_p2` : null;
     target = { kind: 'actors', id: p2 ?? encounter.enemyId, icon: enemyIcon(encounter.enemyId) ?? 'green_slime' };
+    const cast = encounter.playerAction;
+    const castMax = cast ? CONTENT.combatSkills[cast.skillId].durationMs : 1;
+    const castIn = cast ? Math.max(0, cast.remainingMs - sinceCommit) : 0;
+    const guarded = Math.max(0, encounter.guardedRemainingMs - sinceCommit);
+    const actMax =
+      encounter.telegraphing && enemy.boss ? enemy.boss.telegraphDurationMs : enemy.attackIntervalMs;
+    playerGauge = (
+      <div className="stage-gauge">
+        <Bar value={cast ? castMax - castIn : 0} max={castMax} live={running && cast !== null} />
+        <span className="num">
+          {cast ? `${CONTENT.combatSkills[cast.skillId].name} ${liveSeconds(castIn)}` : 'Ready'}
+        </span>
+        {guarded > 0 && <span className="num stage-guarded">Guarded {liveSeconds(guarded)}</span>}
+      </div>
+    );
+    targetGauge = (
+      <div className="stage-gauge" data-telegraph={encounter.telegraphing}>
+        <Bar value={actMax - actIn} max={actMax} live={running} />
+        <span className="num">
+          {encounter.telegraphing ? encounter.enemyAction.skillId.replace(/_/g, ' ') : 'Attack'} {liveSeconds(actIn)}
+        </span>
+      </div>
+    );
     overlay = (
-      <div className="stage-overlay stage-overlay-fight">
-        <div className="stage-fighter">
+      <div className="stage-plates">
+        <div className="stage-plate">
           <span className="stage-name">{state.character.name}</span>
+          <span className="num">
+            {state.character.currentHp}/{stats.maxHp}
+          </span>
           <Bar value={state.character.currentHp} max={stats.maxHp} tone="hp" label="Your health" />
-          <span className="num meta">
-            {state.character.currentHp}/{stats.maxHp} HP
-          </span>
         </div>
-        <div className={`stage-center${encounter.telegraphing ? ' stage-telegraph' : ''}`}>
-          {encounter.telegraphing
-            ? `${encounter.enemyAction.skillId.replace(/_/g, ' ')} in ${liveSeconds(actIn)}!`
-            : `${encounter.status === 'running' ? 'Enemy acts in' : 'Paused ·'} ${liveSeconds(actIn)}`}
+        <div className="stage-flags">
+          {encounter.bossPhase && <span className="chip num">Phase {encounter.bossPhase}</span>}
+          {!running && <span className="chip chip-gold">Paused</span>}
         </div>
-        <div className="stage-fighter">
-          <span className="stage-name">{enemy?.name ?? encounter.enemyId}</span>
-          <Bar value={encounter.enemyHp} max={enemy?.maxHp ?? 1} tone="hp" label="Enemy health" />
-          <span className="num meta">
-            {encounter.enemyHp}/{enemy?.maxHp ?? '?'} HP
+        <div className="stage-plate stage-plate-enemy">
+          <span className="stage-name">{enemy.name}</span>
+          <span className="num">
+            {encounter.enemyHp}/{enemy.maxHp}
           </span>
+          <Bar value={encounter.enemyHp} max={enemy.maxHp} tone="hp" label="Enemy health" />
         </div>
       </div>
     );
@@ -151,6 +175,7 @@ export function Stage({ state, page, scene }: StageProps) {
       className={`stage${bg ? '' : ' stage-fallback'}${smoothBg ? ' art-smooth' : ''}`}
       data-scene={scene}
       data-page={page}
+      data-fight={showsWork && encounter !== null}
       style={bg ? { backgroundImage: `url(${bg})` } : undefined}
       aria-label="Stage"
     >
@@ -163,10 +188,12 @@ export function Stage({ state, page, scene }: StageProps) {
             <span>{originName}</span>
           </div>
         )}
+        {playerGauge}
       </div>
       {target && (
         <div className={`stage-actor stage-actor-target${target.kind === 'actors' ? ' is-enemy' : ''}`}>
           <ArtImage kind={target.kind} id={target.id} fallbackIcon={target.icon} size={64} className="stage-actor-img" />
+          {targetGauge}
         </div>
       )}
       {overlay}

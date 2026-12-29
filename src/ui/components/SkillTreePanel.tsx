@@ -1,31 +1,29 @@
 import { useState } from 'react';
 import { CONTENT, type ClassId, type SkillTreeNodeId } from '../../core/content';
-import { computeStatsForState, type CharacterStats } from '../../core/modifiers';
+import { computeStatsForState } from '../../core/modifiers';
 import { getSkillPoints, previewRespecSkillTree } from '../../core/skill-tree';
 import type { GameState } from '../../core/types';
+import { modifierText, statChangeText } from '../labels';
 import { PixelIcon } from '../pixel/PixelIcon';
 import type { IconName } from '../pixel/icons';
 
-const STAT_LABEL: Array<[keyof CharacterStats, string, 'flat' | 'rate']> = [
-  ['maxHp', 'Max HP', 'flat'],
-  ['attack', 'ATK', 'flat'],
-  ['armor', 'ARM', 'flat'],
-  ['miningSpeed', 'Mining speed', 'rate'],
-  ['woodcuttingSpeed', 'Woodcutting speed', 'rate'],
-  ['fishingSpeed', 'Fishing speed', 'rate'],
-  ['productionSpeed', 'Crafting speed', 'rate'],
-];
+const STAT_KINDS = [
+  ['maxHp', 'flat'],
+  ['attack', 'flat'],
+  ['armor', 'flat'],
+  ['miningSpeed', 'rate'],
+  ['woodcuttingSpeed', 'rate'],
+  ['fishingSpeed', 'rate'],
+  ['productionSpeed', 'rate'],
+] as const;
 
 /** What switching to `classId` would change, versus the current build. */
 function classDiff(state: GameState, classId: ClassId): string[] {
   const now = computeStatsForState(state);
   const next = computeStatsForState({ ...state, character: { ...state.character, classId } });
-  return STAT_LABEL.flatMap(([key, label, kind]) => {
+  return STAT_KINDS.flatMap(([key, kind]) => {
     const delta = next[key] - now[key];
-    if (Math.abs(delta) < 1e-9) return [];
-    const sign = delta > 0 ? '+' : '−';
-    const value = kind === 'rate' ? `${Math.round(Math.abs(delta) * 100)}%` : `${Math.abs(delta)}`;
-    return [`${label} ${sign}${value}`];
+    return Math.abs(delta) < 1e-9 ? [] : [statChangeText(key, delta, kind)];
   });
 }
 
@@ -151,6 +149,11 @@ export function SkillTreePanel({
               </span>
               <div>
                 <div className="row-title">{def.name}</div>
+                <div className="row-sub">
+                  {def.modifiers.map((mod) => (
+                    <span key={mod.stat} className="chip chip-ok num">{modifierText(mod)}</span>
+                  ))}
+                </div>
                 <div className="row-sub">
                   <span className="chip">{branch.label}</span>
                   <span className="chip">{def.cost} pt</span>

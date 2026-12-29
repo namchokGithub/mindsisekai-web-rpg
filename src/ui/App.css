@@ -1160,35 +1160,84 @@ progress {
   width: auto;
 }
 
-.stage-overlay-fight {
-  width: min(720px, 92%);
-  flex-direction: row;
-  align-items: center;
+/* Fight: HP plates in the top corners, an action gauge under each fighter, the middle stays clear. */
+.stage-plates {
+  position: absolute;
+  inset: var(--space-3) var(--space-3) auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   gap: var(--space-3);
+  align-items: start;
 }
 
-.stage-fighter {
-  flex: 1;
+.stage-plate {
+  grid-column: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px var(--space-2);
+  width: 100%;
+  max-width: 300px;
+  padding: 6px var(--space-2);
+  background: rgba(10, 12, 24, 0.78);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.stage-plate .bar {
+  grid-column: 1 / -1;
+}
+
+.stage-plate-enemy {
+  grid-column: 3;
+  justify-self: end;
+}
+
+.stage-flags {
+  grid-column: 2;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+  align-items: center;
+  gap: 4px;
 }
 
-.stage-center {
-  flex: 0 0 auto;
-  max-width: 34%;
-  font-size: 0.85rem;
-  color: var(--text-muted);
+/* Room for the two-line action gauge under each fighter. */
+.stage[data-fight='true'] .stage-actor {
+  bottom: max(16%, 60px);
 }
 
-.stage-telegraph {
-  color: var(--text);
-  font-weight: 700;
-  padding: 2px 6px;
+.stage-gauge {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  width: 150px;
+  transform: translateX(-50%);
+  padding: 3px 6px;
+  background: rgba(10, 12, 24, 0.78);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.stage-gauge > span {
+  display: block;
+}
+
+.stage-gauge[data-telegraph='true'] {
   background: var(--danger-soft);
-  border: 1px solid var(--danger);
+  border-color: var(--danger);
+  font-weight: 700;
+  animation: telegraph-pulse 700ms ease-in-out infinite alternate;
+}
+
+.stage-gauge[data-telegraph='true'] .bar > span {
+  background: var(--danger);
+}
+
+.stage-guarded {
+  color: var(--focus);
 }
 
 .stage-task {
@@ -1525,65 +1574,56 @@ progress {
   height: 64px;
 }
 
-.fight-cards {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-3);
-  margin-top: var(--space-2);
-}
-
-.fight-card {
+.fight-bar {
   display: flex;
-  gap: var(--space-3);
-  align-items: flex-start;
-  padding: var(--space-3);
-  background: var(--surface);
-  border: 2px solid var(--border);
-  border-radius: var(--radius-sm);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
 
-.fight-card .art-img {
-  width: 64px;
-  height: 64px;
-  flex: none;
-}
-
-.fight-card-enemy {
-  flex-direction: row-reverse;
-  text-align: right;
-}
-
-.fight-card-main {
-  flex: 1;
-  min-width: 0;
+.fight-actions {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  gap: var(--space-2);
+  margin-left: auto;
 }
 
-.fight-card[data-telegraph='true'] {
-  border-color: var(--danger);
-  background: var(--danger-soft);
-  animation: telegraph-pulse 700ms ease-in-out infinite alternate;
+.fight-warning {
+  margin: var(--space-3) 0 0;
+}
+
+.combat-status:focus:not(:focus-visible),
+.fight-view:focus:not(:focus-visible) {
+  outline: none;
 }
 
 .skill-row {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  margin-top: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.skill-btn {
+/* Status, not a control: Auto Combat chooses the skill. */
+.skill-state {
   position: relative;
   overflow: hidden;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 44px;
+  padding: 4px var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: 0.9rem;
 }
 
-.skill-btn-cd {
+.skill-state[data-casting='true'] {
+  background: var(--primary-soft);
+  color: var(--text);
+}
+
+.skill-state-cd {
   position: absolute;
   inset: 0;
   background: rgba(0, 0, 0, 0.45);
@@ -1591,7 +1631,7 @@ progress {
   pointer-events: none;
 }
 
-.skill-btn > :not(.skill-btn-cd) {
+.skill-state > :not(.skill-state-cd) {
   position: relative;
 }
 
@@ -2207,13 +2247,61 @@ progress {
     height: 34%;
   }
 
-  .stage-overlay-fight {
-    flex-direction: column;
-    align-items: stretch;
+  .stage-plates {
+    inset: 6px 6px auto;
+    gap: 6px;
   }
 
-  .stage-center {
-    max-width: none;
+  .stage-plate {
+    padding: 4px 6px;
+    font-size: 0.8rem;
+  }
+
+  .stage-plate .stage-name {
+    font-size: 1.15rem;
+  }
+
+  /* Long names get their own line; the number moves next to the bar. */
+  .stage-plate .stage-name {
+    grid-column: 1 / -1;
+  }
+
+  .stage-plate .num {
+    grid-area: 2 / 2;
+  }
+
+  .stage-plate .bar {
+    grid-area: 2 / 1;
+  }
+
+  .stage-plates {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .stage-plate-enemy {
+    grid-column: 2;
+  }
+
+  .stage-flags {
+    grid-column: auto;
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .stage-gauge {
+    width: 124px;
+    font-size: 0.75rem;
+  }
+
+  .fight-actions {
+    flex: 1 0 100%;
+    margin-left: 0;
+  }
+
+  .fight-actions button {
+    flex: 1;
   }
 
   .nav-more {
@@ -2304,10 +2392,6 @@ progress {
 
   .row-actions {
     justify-content: flex-start;
-  }
-
-  .fight-cards {
-    grid-template-columns: 1fr;
   }
 }
 

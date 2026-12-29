@@ -1,8 +1,8 @@
+import { useEffect, useRef } from 'react';
 import { CONTENT, type CombatSkillId, type DungeonId, type EnemyId } from '../../core/content';
 import { currentStats } from '../../core/equipment';
 import { explainStartBlock } from '../../core/requirements';
 import type { GameState } from '../../core/types';
-import { artUrl, playerArtId } from '../art/art';
 import { ArtImage } from '../art/ArtImage';
 import { itemText, liveSeconds, reasonText } from '../labels';
 import { useSinceCommit } from '../hooks/useSinceCommit';
@@ -14,7 +14,6 @@ interface CombatPanelProps {
   state: GameState;
   disabled?: boolean;
   onStartEncounter: (enemyId: EnemyId) => void;
-  onUseSkill: (skillId: CombatSkillId) => void;
   onPause: () => void;
   onResume: () => void;
   onRetreat: () => void;
@@ -27,40 +26,32 @@ interface CombatPanelProps {
 const ENEMY_IDS: readonly EnemyId[] = ['green_slime', 'cave_beetle'];
 const SKILL_IDS: readonly CombatSkillId[] = ['basic_attack', 'slash', 'guard'];
 
-/** Compares Guard timing with the telegraphed hit so the player knows whether Guard will cover it. */
-function guardAdvice(state: GameState, sinceCommit: number): string {
+/** Whether Auto Combat's Guard will cover the telegraphed hit (same timing rules as the core). */
+function guardStatus(state: GameState, sinceCommit: number): string {
   const enc = state.encounter;
   if (!enc) return '';
   const live = (ms: number) => Math.max(0, ms - sinceCommit);
   const hitIn = live(enc.enemyAction.remainingMs);
-  const guarded = live(enc.guardedRemainingMs);
   const guardCast = CONTENT.combatSkills.guard.durationMs;
-  if (enc.guardedRemainingMs > 0) {
-    return guarded >= hitIn
-      ? `Guard is up (${liveSeconds(guarded)}) and will block it.`
-      : `Guard ends ${liveSeconds(hitIn - guarded)} before the hit.`;
-  }
+  if (enc.guardedRemainingMs > 0 && live(enc.guardedRemainingMs) >= hitIn) return 'Guard is up and covers the hit.';
   if (enc.playerAction?.skillId === 'guard') {
-    const castIn = live(enc.playerAction.remainingMs);
-    return castIn <= hitIn
-      ? `Guard goes up in ${liveSeconds(castIn)} — in time.`
-      : 'Guard will go up too late.';
+    return live(enc.playerAction.remainingMs) <= hitIn ? 'Guard goes up in time.' : 'Guard goes up too late.';
   }
-  if (enc.playerAction) {
-    const free = live(enc.playerAction.remainingMs);
-    return free + guardCast <= hitIn
-      ? `Guard after your current move (${liveSeconds(free)}) still makes it.`
-      : `Your current move ends in ${liveSeconds(free)} — too late to Guard.`;
-  }
-  const cd = live(state.cooldowns.guard);
-  if (state.cooldowns.guard > 0) {
-    return cd + guardCast <= hitIn
-      ? `Guard ready in ${liveSeconds(cd)} — use it then.`
-      : `Guard is on cooldown (${liveSeconds(cd)}) — it won't be ready in time.`;
-  }
-  return guardCast <= hitIn
-    ? `Use Guard now (takes ${liveSeconds(guardCast)}).`
-    : 'Too late to Guard.';
+  const freeIn = enc.playerAction ? live(enc.playerAction.remainingMs) : 0;
+  if (freeIn + guardCast > hitIn) return 'Too late to Guard this hit.';
+  if (live(state.cooldowns.guard) > freeIn) return `Guard is on cooldown for ${liveSeconds(live(state.cooldowns.guard))}.`;
+  return 'Guard comes next.';
+}
+
+/** Starting or ending a fight swaps the whole panel; keep keyboard focus here instead of losing it to the page. */
+function useRecoverFocus() {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (document.activeElement === null || document.activeElement === document.body) {
+      ref.current?.focus({ preventScroll: true });
+    }
+  }, []);
+  return ref;
 }
 
 export function CombatPanel(props: CombatPanelProps) {
@@ -87,6 +78,7 @@ function EnemySelect({
   onAbandonDungeon,
   onUseItem,
 }: CombatPanelProps) {
+  const ref = useRecoverFocus();
   const stats = currentStats(state);
   const dungeon = state.dungeon;
   const ruins = CONTENT.dungeons.ruins_dungeon;
@@ -110,7 +102,7 @@ function EnemySelect({
 
   return (
     <>
-      <section className="card combat-status">
+      <section className="card combat-status" ref={ref} tabIndex={-1} aria-label="Combat">
         <div className="card-head">
           <h2>Combat</h2>
           <span className="chip chip-active">Auto Combat</span>
@@ -237,138 +229,72 @@ function EnemySelect({
   );
 }
 
-function FightView({ state, disabled = false, onUseSkill, onPause, onResume, onRetreat }: CombatPanelProps) {
+/** Controls under the Stage. HP and action timing live on the Stage; Auto Combat picks the skills. */
+function FightView({ state, disabled = false, onPause, onResume, onRetreat }: CombatPanelProps) {
+  const ref = useRecoverFocus();
   const enc = state.encounter!;
-  const stats = currentStats(state);
-  const enemy = CONTENT.enemies[enc.enemyId];
-  // Display-only interpolation between 1s commits; committed state and logs are unchanged.
-  const sinceCommit = useSinceCommit(state, enc.status === 'running');
-  const live = (ms: number) => Math.max(0, ms - sinceCommit);
-  const enemyActMax =
-    enc.telegraphing && enemy.boss ? enemy.boss.telegraphDurationMs : enemy.attackIntervalMs;
-  const enemyActIn = live(enc.enemyAction.remainingMs);
-  const cast = enc.playerAction;
-  const castMax = cast ? CONTENT.combatSkills[cast.skillId].durationMs : 1;
-  const castIn = cast ? live(cast.remainingMs) : 0;
   const running = enc.status === 'running';
-  const enemyArtId =
-    enc.bossPhase === 2 && artUrl('actors', `${enc.enemyId}_p2`) ? `${enc.enemyId}_p2` : enc.enemyId;
+  // Display-only interpolation between 1s commits; committed state and logs are unchanged.
+  const sinceCommit = useSinceCommit(state, running);
+  const live = (ms: number) => Math.max(0, ms - sinceCommit);
+  const enemy = CONTENT.enemies[enc.enemyId];
 
   return (
-    <section className="card fight-view">
-      <div className="card-head">
-        <h2>
-          {state.dungeon
-            ? `${CONTENT.dungeons[state.dungeon.dungeonId].name} · Stage ${state.dungeon.stageIndex + 1}`
-            : 'Combat'}
-        </h2>
+    <section className="card fight-view" ref={ref} tabIndex={-1} aria-label="Fight">
+      <div className="fight-bar">
         <span className="chip chip-active">Auto Combat</span>
-        {!running && <span className="chip chip-gold">Paused</span>}
-      </div>
-
-      <div className="fight-cards">
-        <div className="fight-card">
-          <ArtImage
-            kind="actors"
-            id={playerArtId(state.character.originId, state.character.classId)}
-            fallbackIcon="heart"
-            size={64}
-          />
-          <div className="fight-card-main">
-            <div className="row-title">{state.character.name}</div>
-            <Bar value={state.character.currentHp} max={stats.maxHp} tone="hp" label="Your health" />
-            <span className="meta num">
-              HP {state.character.currentHp} / {stats.maxHp}
-            </span>
-            <Bar value={cast ? castMax - castIn : 0} max={castMax} live={running && cast !== null} label="Your action" />
-            <span className="meta num">
-              {cast
-                ? `${CONTENT.combatSkills[cast.skillId]?.name ?? cast.skillId} in ${liveSeconds(castIn)}`
-                : 'Ready'}
-              {enc.guardedRemainingMs > 0 ? ` · Guarded ${liveSeconds(live(enc.guardedRemainingMs))}` : ''}
-            </span>
-          </div>
-        </div>
-
-        <div className="fight-card fight-card-enemy" data-telegraph={enc.telegraphing}>
-          <ArtImage
-            kind="actors"
-            id={enemyArtId}
-            fallbackIcon={enemyIcon(enc.enemyId) ?? 'green_slime'}
-            size={64}
-           
-          />
-          <div className="fight-card-main">
-            <div className="row-title">
-              {enemy.name}
-              {enc.bossPhase ? ` (Phase ${enc.bossPhase})` : ''}
-            </div>
-            <Bar value={enc.enemyHp} max={enemy.maxHp} tone="hp" label="Enemy health" />
-            <span className="meta num">
-              HP {enc.enemyHp} / {enemy.maxHp}
-            </span>
-            <Bar value={enemyActMax - enemyActIn} max={enemyActMax} live={running} label="Enemy action" />
-            <span className="meta num">
-              {enc.telegraphing
-                ? `${enc.enemyAction.skillId.replace(/_/g, ' ')} in ${liveSeconds(enemyActIn)}!`
-                : `Acts in ${liveSeconds(enemyActIn)}`}
-            </span>
-          </div>
+        {state.dungeon && (
+          <span className="chip chip-gold num">
+            {CONTENT.dungeons[state.dungeon.dungeonId].name} · Stage {state.dungeon.stageIndex + 1}
+          </span>
+        )}
+        <ul className="skill-row" aria-label="Skills used by Auto Combat">
+          {SKILL_IDS.map((skillId) => {
+            const def = CONTENT.combatSkills[skillId];
+            const cd = live(state.cooldowns[skillId]);
+            const casting = enc.playerAction?.skillId === skillId;
+            const cdRatio = def.cooldownMs > 0 ? Math.min(1, cd / def.cooldownMs) : 0;
+            return (
+              <li key={skillId} className="skill-state" data-casting={casting}>
+                <span className="skill-state-cd" style={{ transform: `scaleY(${cdRatio})` }} aria-hidden="true" />
+                <PixelIcon name={combatSkillIcon(skillId) ?? 'iron_sword'} scale={2} />
+                <span>{def.name}</span>
+                {casting && <span className="visually-hidden">in use</span>}
+                {cd > 0 && <span className="num">{liveSeconds(cd)}</span>}
+              </li>
+            );
+          })}
+        </ul>
+        <div className="fight-actions">
+          {running ? (
+            <button type="button" disabled={disabled} onClick={onPause}>
+              Pause
+            </button>
+          ) : (
+            <button type="button" className="btn-primary" disabled={disabled} onClick={onResume}>
+              Resume
+            </button>
+          )}
+          <button type="button" className="btn-danger" disabled={disabled} onClick={onRetreat}>
+            Retreat
+          </button>
         </div>
       </div>
 
       {enc.status === 'paused' && state.autoCombat.lastStopReason === 'low_hp' && (
         <p role="alert" className="banner banner-warn">
-          Auto combat stopped at low HP and paused the fight. Retreat, or queue Guard and resume.
+          Auto combat stopped at low HP and paused the fight. Resume or retreat.
         </p>
       )}
       {enc.telegraphing && (
-        <div role="alert" className="banner banner-warn">
-          <strong>
-            {enemy.name} is charging {enc.enemyAction.skillId.replace(/_/g, ' ')} — hits in{' '}
-            {liveSeconds(enemyActIn)}
-          </strong>
-          <div>{guardAdvice(state, sinceCommit)}</div>
+        <div className="banner banner-warn fight-warning">
+          {/* Only the static part is announced; the timing text changes every frame. */}
+          <strong role="alert">
+            {enemy.name} is charging {enc.enemyAction.skillId.replace(/_/g, ' ')}.
+          </strong>{' '}
+          <span className="num">{guardStatus(state, sinceCommit)}</span>
         </div>
       )}
-
-      <div className="skill-row">
-        {SKILL_IDS.map((skillId) => {
-          const skillDef = CONTENT.combatSkills[skillId];
-          const cd = live(state.cooldowns[skillId]);
-          const skillDisabled = disabled || !running || enc.playerAction !== null || state.cooldowns[skillId] > 0;
-          const cdRatio = skillDef.cooldownMs > 0 ? Math.min(1, cd / skillDef.cooldownMs) : 0;
-          return (
-            <button
-              key={skillId}
-              type="button"
-              className="btn-primary skill-btn"
-              disabled={skillDisabled}
-              onClick={() => onUseSkill(skillId)}
-            >
-              <span className="skill-btn-cd" style={{ transform: `scaleY(${cdRatio})` }} aria-hidden="true" />
-              <PixelIcon name={combatSkillIcon(skillId) ?? 'iron_sword'} scale={2} />
-              <span>{skillDef.name}</span>
-              {state.cooldowns[skillId] > 0 && <span className="num">{liveSeconds(cd)}</span>}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="button-row">
-        {running ? (
-          <button type="button" disabled={disabled} onClick={onPause}>
-            Pause Combat
-          </button>
-        ) : (
-          <button type="button" className="btn-primary" disabled={disabled} onClick={onResume}>
-            Resume Combat
-          </button>
-        )}
-        <button type="button" className="btn-danger" disabled={disabled} onClick={onRetreat}>
-          Retreat
-        </button>
-      </div>
     </section>
   );
 }

@@ -1,4 +1,26 @@
-import { CONTENT } from '../core/content';
+import { CONTENT, type ModifierDef } from '../core/content';
+
+/** One naming for stats everywhere the player compares builds. */
+export const STAT_TEXT: Record<ModifierDef['stat'], string> = {
+  maxHp: 'Max HP',
+  attack: 'ATK',
+  armor: 'ARM',
+  miningSpeed: 'Mining speed',
+  woodcuttingSpeed: 'Woodcutting speed',
+  fishingSpeed: 'Fishing speed',
+  productionSpeed: 'Production speed',
+};
+
+/** e.g. "ATK +3", "Mining speed +15%". */
+export function statChangeText(stat: ModifierDef['stat'], value: number, kind: 'flat' | 'rate'): string {
+  const sign = value > 0 ? '+' : '−';
+  const size = Math.abs(value);
+  return `${STAT_TEXT[stat]} ${sign}${kind === 'rate' ? `${Math.round(size * 100)}%` : size}`;
+}
+
+export function modifierText(mod: ModifierDef): string {
+  return statChangeText(mod.stat, mod.value, mod.kind === 'flat' ? 'flat' : 'rate');
+}
 
 /** Player-facing text for engine reason codes (start blocks, stop reasons, queue blocks). */
 const REASON_TEXT: Record<string, string> = {

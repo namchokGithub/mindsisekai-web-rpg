@@ -292,7 +292,6 @@ export function App({ coordinator }: AppProps) {
       state={state}
       disabled={halted}
       onStartEncounter={startEncounterWithAuto}
-      onUseSkill={(skillId) => void coordinator.dispatch({ type: 'USE_COMBAT_SKILL', skillId })}
       onPause={() => void coordinator.dispatch({ type: 'PAUSE_ENCOUNTER', reason: 'user' })}
       onResume={resumeEncounterWithAuto}
       onRetreat={() => void coordinator.dispatch({ type: 'RETREAT' })}
@@ -442,6 +441,7 @@ export function App({ coordinator }: AppProps) {
             onNavigate={selectPage}
             onOpenDock={openDock}
             onClaimQuest={(questId) => void coordinator.dispatch({ type: 'CLAIM_QUEST', questId })}
+            onUseItem={(slotIndex) => void coordinator.dispatch({ type: 'USE_ITEM', slotIndex })}
           />
         );
     }
@@ -461,7 +461,15 @@ export function App({ coordinator }: AppProps) {
       <div className="main-col">
         <div className="top-stack">
           <HudBar state={state} bagOpen={bagOpen} onToggleBag={toggleBag} />
-          <NowBar state={state} disabled={halted} {...activityControls} />
+          {/* On the Combat page the Stage and its controls are the fight display. */}
+          {(page !== 'combat' || state.activity.status !== 'idle') && (
+            <NowBar
+              state={state}
+              disabled={halted}
+              {...activityControls}
+              onViewFight={() => selectPage('combat')}
+            />
+          )}
         </div>
 
         <FeedbackLayer events={snapshot.events} />

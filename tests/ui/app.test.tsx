@@ -156,18 +156,21 @@ describe('P0-05 Playable Web UI', () => {
     });
     await coordinator.tick(3000);
 
-    // Start Combat vs Green Slime and use Slash -> Slash button shows cooldown & disabled
+    // Start Combat vs Green Slime: Auto Combat picks the skills, so they show as status, not buttons
     goTo(/^combat/i);
     fireEvent.click(screen.getByRole('button', { name: /fight green slime/i }));
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /^slash/i })).toBeTruthy();
+      expect(coordinator.getSnapshot().state?.encounter?.enemyId).toBe('green_slime');
+      expect(screen.getByRole('list', { name: /skills used by auto combat/i })).toBeTruthy();
     });
-    fireEvent.click(screen.getByRole('button', { name: /^slash/i }));
-    await coordinator.tick(1800);
+    expect(screen.queryByRole('button', { name: /slash/i })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^pause$/i }));
     await waitFor(() => {
-      const slashBtn = screen.getByRole('button', { name: /slash/i }) as HTMLButtonElement;
-      expect(slashBtn.disabled).toBe(true);
-      expect(slashBtn.textContent).toMatch(/\b5(\.0)?s\b/);
+      expect(screen.getByRole('button', { name: /^resume$/i })).toBeTruthy();
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^retreat$/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /fight green slime/i })).toBeTruthy();
     });
 
     await coordinator.dispose();

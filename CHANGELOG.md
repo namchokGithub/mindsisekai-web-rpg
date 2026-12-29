@@ -14,10 +14,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   - Right dock with Bag / Equipment / Queue tabs on screens 1280px and wider; narrower screens open the same tabs in a drawer.
   - Skill pages with a header (level, speed, tool, next mastery) and action cards with Start / Repeat / + Queue.
   - Farming has its own page.
-  - Combat page: enemy and dungeon cards, fighter cards with HP and action bars, and skill buttons that show their cooldown.
+  - Combat page: enemy and dungeon cards. A fight plays on the Stage: HP in the corners, an action gauge under each fighter, and Pause / Retreat right below. Skills show as status (in use, cooldown) because Auto Combat picks them.
   - A Dashboard (replaces Overview) with next steps, resources, queue and quests.
   - World areas shown as cards with the area background.
 - Custom art: drop PNGs into `src/assets/art/<backgrounds|actors|cards|icons>/<id>.png` (see the README there). Missing files fall back to the built-in icons; large images are smoothed instead of pixelated.
+- Talents show what they give (e.g. `ATK +3`), and the Dashboard warns about low HP with a shortcut to use food or a potion, or to cook.
 - **Quick Bag** drawer from the HUD backpack button or the `B` key, on every tab (equip, use, deposit, enhance, discard). `Esc` or a click outside closes it.
 
 ### Changed

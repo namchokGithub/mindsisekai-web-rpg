@@ -13,6 +13,7 @@ interface NowBarProps {
   onResume: () => void;
   onStop: () => void;
   onStartGather?: (nodeId: NodeId) => void;
+  onViewFight: () => void;
 }
 
 const KIND_VERB: Record<string, string> = {
@@ -30,6 +31,7 @@ export function NowBar({
   onResume,
   onStop,
   onStartGather,
+  onViewFight,
 }: NowBarProps) {
   const { activity, encounter, queue } = state;
   const activityRunning = activity.status === 'running';
@@ -133,7 +135,9 @@ export function NowBar({
           </div>
         </div>
         <div className="now-actions">
-          <span className="meta">Combat controls are in the Combat card.</span>
+          <button type="button" className="btn-primary" onClick={onViewFight}>
+            View fight
+          </button>
         </div>
       </section>
     );
