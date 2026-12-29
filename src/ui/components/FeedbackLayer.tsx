@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { CONTENT } from '../../core/content';
 import type { DomainEvent } from '../../core/types';
+import { useFreshEvents } from '../hooks/useFreshEvents';
 import { itemText, lifeText, skillText } from '../labels';
+import { showsActivityOf, type PageId } from '../nav';
 import { itemIcon } from '../pixel/icon-map';
 import type { IconName } from '../pixel/icons';
 import { PixelIcon } from '../pixel/PixelIcon';
@@ -70,8 +72,7 @@ function toastsFor(event: DomainEvent): Omit<Toast, 'id'>[] {
  * Short-lived visual feedback for new committed events. Purely decorative: every message is
  * also in the Event Log, so the layer is hidden from assistive tech to avoid double reading.
  */
-export function FeedbackLayer({ events }: { events: DomainEvent[] }) {
-  const seen = useRef<WeakSet<DomainEvent> | null>(null);
+export function FeedbackLayer({ events, page }: { events: DomainEvent[]; page: PageId }) {
   const nextId = useRef(1);
   const timers = useRef(new Set<number>());
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -81,19 +82,12 @@ export function FeedbackLayer({ events }: { events: DomainEvent[] }) {
     return () => pending.forEach((timer) => window.clearTimeout(timer));
   }, []);
 
-  useEffect(() => {
-    if (seen.current === null) {
-      // First render: everything already in the log is history, not news.
-      seen.current = new WeakSet(events);
-      return;
-    }
-    const fresh: Toast[] = [];
-    // events are newest-first; show oldest of the fresh batch first
-    for (const event of [...events].reverse()) {
-      if (seen.current.has(event)) continue;
-      seen.current.add(event);
-      for (const toast of toastsFor(event)) fresh.push({ ...toast, id: nextId.current++ });
-    }
+  useFreshEvents(events, (freshEvents) => {
+    const fresh: Toast[] = freshEvents
+      // The Stage of the activity's own page already shows the loot.
+      .filter((e) => !(e.type === 'ACTIVITY_COMPLETED' && showsActivityOf(page, e.kind, e.targetId)))
+      .flatMap(toastsFor)
+      .map((toast) => ({ ...toast, id: nextId.current++ }));
     if (fresh.length === 0) return;
     setToasts((current) => [...current, ...fresh].slice(-MAX_TOASTS));
     const ids = new Set(fresh.map((t) => t.id));
@@ -102,7 +96,7 @@ export function FeedbackLayer({ events }: { events: DomainEvent[] }) {
       setToasts((current) => current.filter((t) => !ids.has(t.id)));
     }, TOAST_MS);
     timers.current.add(timer);
-  }, [events]);
+  });
 
   if (toasts.length === 0) return null;
   return (

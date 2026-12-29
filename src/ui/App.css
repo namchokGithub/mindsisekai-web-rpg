@@ -1280,6 +1280,76 @@ progress {
   right: 14%;
 }
 
+.stage-actor-body {
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+
+.stage-actor-body[data-fallen='true'] {
+  animation: stage-fall 900ms 250ms ease-in both;
+}
+
+@keyframes stage-fall {
+  to {
+    opacity: 0;
+    transform: translateY(12%) scaleY(0.7);
+  }
+}
+
+/* Damage, healing and loot over an actor (see useStageFx). */
+.stage-floats {
+  aspect-ratio: 1;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.stage-float {
+  position: absolute;
+  bottom: 60%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  font-family: var(--font-pixel);
+  font-size: 2rem;
+  line-height: 1;
+  color: #fff;
+  text-shadow: 2px 2px 0 var(--shadow-color), -2px -2px 0 var(--shadow-color), 2px -2px 0 var(--shadow-color),
+    -2px 2px 0 var(--shadow-color);
+  transform: translateX(-50%);
+  animation: stage-float 1200ms ease-out both;
+}
+
+.stage-float[data-tone='hurt'] {
+  color: #ff8a98;
+}
+
+.stage-float[data-tone='heal'] {
+  color: #7be69b;
+}
+
+.stage-float[data-tone='loot'] {
+  font-size: 1.5rem;
+  color: #ffd97a;
+}
+
+@keyframes stage-float {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 40%);
+  }
+  12%,
+  65% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -110%);
+  }
+}
+
 .stage-actor-img {
   height: 100%;
   width: auto;
@@ -2644,5 +2714,24 @@ progress {
   *::after {
     transition-duration: 0ms !important;
     animation-duration: 0ms !important;
+  }
+
+  /* These end faded out, so a 0ms animation would hide them: show them still until they are removed. */
+  .toast,
+  .stage-float,
+  .stage-actor-body[data-fallen='true'] {
+    animation: none !important;
+  }
+
+  /* Without the rise, stack instead of overlapping. */
+  .stage-floats {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .stage-float {
+    position: static;
+    transform: none;
   }
 }

@@ -1,11 +1,12 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { isWaitingForRespawn } from '../../core/activity';
 import { CONTENT, RULES, type NodeId, type RecipeId } from '../../core/content';
 import { currentStats } from '../../core/equipment';
-import type { GameState } from '../../core/types';
+import type { DomainEvent, GameState } from '../../core/types';
 import { artUrl, isHiResFor, playerArtId } from '../art/art';
 import { ArtImage } from '../art/ArtImage';
 import { useSinceCommit } from '../hooks/useSinceCommit';
+import { useStageFx, type StageSide } from '../hooks/useStageFx';
 import { liveSeconds, reasonText, targetText } from '../labels';
 import { activityPage, isSkillPage, stageShowsWork, type PageId } from '../nav';
 import { enemyIcon, nodeIcon, recipeIcon } from '../pixel/icon-map';
@@ -21,6 +22,7 @@ interface StageProps {
   scene: string;
   disabled?: boolean;
   controls: ActivityControlHandlers;
+  events: readonly DomainEvent[];
 }
 
 /** Backgrounds are specced at 320×180; anything much larger is smoothed instead of pixelated. */
@@ -68,7 +70,7 @@ function activityTarget(state: GameState): Target | null {
  * The main screen at the top of a page: the location background, the player on the left,
  * the current target on the right, and the current activity with its controls.
  */
-export function Stage({ state, page, scene, disabled = false, controls }: StageProps) {
+export function Stage({ state, page, scene, disabled = false, controls, events }: StageProps) {
   const { activity, encounter } = state;
   const owner = activityPage(state);
   const showsWork = stageShowsWork(page, state);
@@ -81,7 +83,14 @@ export function Stage({ state, page, scene, disabled = false, controls }: StageP
   const originName = CONTENT.origins[originId]?.name ?? originId;
   const playerArt = playerArtId(originId, state.character.classId);
 
-  let target: Target | null = null;
+  const playerBody = useRef<HTMLDivElement>(null);
+  const targetBody = useRef<HTMLDivElement>(null);
+  const { floats, fallen } = useStageFx(events, page, { player: playerBody, target: targetBody });
+  const isFallen = fallen !== null && !(showsWork && encounter);
+
+  let target: Target | null = isFallen
+    ? { kind: 'actors', id: fallen, icon: enemyIcon(fallen) ?? 'green_slime' }
+    : null;
   let overlay: ReactNode = null;
   let playerGauge: ReactNode = null;
   let targetGauge: ReactNode = null;
@@ -183,23 +192,40 @@ export function Stage({ state, page, scene, disabled = false, controls }: StageP
       aria-label="Stage"
     >
       <div className="stage-actor stage-actor-player">
-        {playerArt ? (
-          <ArtImage kind="actors" id={playerArt} fallbackIcon="star" size={64} className="stage-actor-img" />
-        ) : (
-          <div className="stage-placeholder">
-            <PixelIcon name="star" scale={3} />
-            <span>{originName}</span>
-          </div>
-        )}
+        <div ref={playerBody} className="stage-actor-body">
+          {playerArt ? (
+            <ArtImage kind="actors" id={playerArt} fallbackIcon="star" size={64} className="stage-actor-img" />
+          ) : (
+            <div className="stage-placeholder">
+              <PixelIcon name="star" scale={3} />
+              <span>{originName}</span>
+            </div>
+          )}
+        </div>
         {playerGauge}
       </div>
       {target && (
         <div className={`stage-actor stage-actor-target${target.kind === 'actors' ? ' is-enemy' : ''}`}>
-          <ArtImage kind={target.kind} id={target.id} fallbackIcon={target.icon} size={64} className="stage-actor-img" />
+          <div ref={targetBody} className="stage-actor-body" data-fallen={isFallen}>
+            <ArtImage kind={target.kind} id={target.id} fallbackIcon={target.icon} size={64} className="stage-actor-img" />
+          </div>
           {targetGauge}
         </div>
       )}
       {overlay}
+      {(['player', 'target'] as const satisfies readonly StageSide[]).map((side) => (
+        // Decorative: every result is also in the Event Log. Kept apart from the actor so loot still shows once it is gone.
+        <div key={side} className={`stage-actor stage-actor-${side} stage-floats`} aria-hidden="true">
+          {floats
+            .filter((f) => f.side === side)
+            .map((f) => (
+              <span key={f.id} className="stage-float num" data-tone={f.tone} style={{ animationDelay: `${f.delayMs}ms` }}>
+                {f.icon && <PixelIcon name={f.icon} scale={2} />}
+                {f.text}
+              </span>
+            ))}
+        </div>
+      ))}
     </section>
   );
 }

@@ -1,5 +1,5 @@
 import { CONTENT, type NodeId, type RecipeId, type SkillTrack } from '../core/content';
-import type { GameState } from '../core/types';
+import type { ActivityKind, GameState } from '../core/types';
 
 export type PageId =
   | 'dashboard'
@@ -106,16 +106,28 @@ export function sceneFor(page: PageId, state: GameState): string {
   return PAGE_SCENE[page] ?? 'town';
 }
 
+/** The skill page an activity belongs to. */
+function pageOfActivity(kind: ActivityKind, targetId: string): PageId | null {
+  if (kind === 'harvest') return 'farming';
+  if (kind === 'gather') return (CONTENT.nodes[targetId as NodeId]?.skill as PageId | undefined) ?? null;
+  return (CONTENT.recipes[targetId as RecipeId]?.skill as PageId | undefined) ?? null;
+}
+
 /** The skill page that owns the current activity or fight, if any. */
 export function activityPage(state: GameState): PageId | null {
   if (state.encounter) return 'combat';
   const { activity } = state;
   if (activity.status === 'idle' || !activity.kind) return null;
-  if (activity.kind === 'harvest') return 'farming';
-  if (activity.kind === 'gather') {
-    return (CONTENT.nodes[activity.targetId as NodeId]?.skill as PageId | undefined) ?? null;
-  }
-  return (CONTENT.recipes[activity.targetId as RecipeId]?.skill as PageId | undefined) ?? null;
+  return pageOfActivity(activity.kind, String(activity.targetId));
+}
+
+/** Pages whose Stage plays results of this activity; the Dashboard mirrors every one. */
+export function showsActivityOf(page: PageId, kind: ActivityKind, targetId: string): boolean {
+  return page === 'dashboard' || pageOfActivity(kind, targetId) === page;
+}
+
+export function showsFights(page: PageId): boolean {
+  return page === 'dashboard' || page === 'combat';
 }
 
 /** True while the page's skill is the one currently running (sidebar dot). */

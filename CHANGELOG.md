@@ -16,6 +16,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   - The current activity shows once per page: on the Stage with Repeat / Pause / Stop on its own page and the Dashboard, in the Now bar everywhere else.
   - Farming has its own page.
   - Combat page: enemy and dungeon cards. A fight plays on the Stage: HP in the corners, an action gauge under each fighter, and Pause / Retreat right below. Skills show as status (in use, cooldown) because Auto Combat picks them.
+  - Results play on the Stage: damage, healing and loot float over the actors, attackers lunge, targets flinch, and a beaten enemy falls. Loot shown there no longer repeats as a toast. With reduced motion the numbers appear without movement.
   - A Dashboard (replaces Overview): up to three next steps with their action (e.g. claim a quest on the spot), build stats, resources, quests, and the queue when it is not empty.
   - World areas shown as cards with the area background.
 - Custom art: drop PNGs into `src/assets/art/<backgrounds|actors|cards|icons>/<id>.png` (see the README there). Missing files fall back to the built-in icons; large images are smoothed instead of pixelated.

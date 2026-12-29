@@ -471,7 +471,7 @@ export function App({ coordinator }: AppProps) {
           )}
         </div>
 
-        <FeedbackLayer events={snapshot.events} />
+        <FeedbackLayer events={snapshot.events} page={page} />
         <Snackbar message={snapshot.status === 'ready' ? snapshot.errorMessage : null} trigger={snapshot} />
         {bagOpen && (
           <div
@@ -541,6 +541,7 @@ export function App({ coordinator }: AppProps) {
               scene={sceneFor(page, state)}
               disabled={halted}
               controls={activityControls}
+              events={snapshot.events}
             />
           )}
 
