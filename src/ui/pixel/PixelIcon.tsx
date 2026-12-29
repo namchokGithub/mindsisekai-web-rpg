@@ -1,4 +1,4 @@
-import { ICONS, paletteOf, type IconName } from './icons';
+import { ICONS, PALETTE, type IconName } from './icons';
 
 interface Rect {
   x: number;
@@ -13,7 +13,6 @@ const cache = new Map<IconName, Rect[]>();
 function rectsFor(name: IconName): Rect[] {
   const hit = cache.get(name);
   if (hit) return hit;
-  const palette = paletteOf(name);
   const rects: Rect[] = [];
   ICONS[name].forEach((row, y) => {
     let x = 0;
@@ -21,7 +20,7 @@ function rectsFor(name: IconName): Rect[] {
       const ch = row[x]!;
       let end = x + 1;
       while (end < row.length && row[end] === ch) end += 1;
-      const fill = palette[ch];
+      const fill = PALETTE[ch];
       if (ch !== '.' && fill) rects.push({ x, y, w: end - x, fill });
       x = end;
     }
