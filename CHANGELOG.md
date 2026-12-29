@@ -27,6 +27,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ### Changed
 
+- Redrew 17 icons (menu, tools, fish, wheat, ingot, potion, sword) with shading, highlights and coloured outlines instead of black ones.
 - The Event Log button moved from the page corner into the top bar, so it no longer covers cards or menu items.
 - The dungeon moved from the World tab to the Combat page. The Skills tab is now **Talents**, and Home no longer shows the farm plots.
 - **Repeat gathering waits for the node to respawn** instead of stopping when it runs out, so leaving the game (or offline progress) keeps gathering. The Now bar shows "Waiting" with the respawn timer. A repeat gather now keeps going until you press Stop and does not hand over to the queue; it still stops when the bag is full. Spec P2 D6 amended (playtest `23cf7873`: 48 depletion stops, 4 h idle with no gains).
