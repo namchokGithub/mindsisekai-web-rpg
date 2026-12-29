@@ -62,7 +62,7 @@ function activityTarget(state: GameState): Target | null {
       icon: recipeIcon(recipe?.output.itemId) ?? 'hammer',
     };
   }
-  if (activity.kind === 'harvest') return { kind: 'cards', id: 'farm_plot', icon: 'wheat' };
+  if (activity.kind === 'harvest') return { kind: 'cards', id: 'wheat', icon: 'wheat' };
   return null;
 }
 

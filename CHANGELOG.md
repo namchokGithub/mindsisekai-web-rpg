@@ -19,6 +19,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   - Results play on the Stage: damage, healing and loot float over the actors, attackers lunge, targets flinch, and a beaten enemy falls. Loot shown there no longer repeats as a toast. With reduced motion the numbers appear without movement.
   - A Dashboard (replaces Overview): up to three next steps with their action (e.g. claim a quest on the spot), build stats, resources, quests, and the queue when it is not empty.
   - World areas shown as cards with the area background.
+- 32×32 card art for the resource nodes, recipes and farm plots, shown on the action cards and on the Stage while you work.
 - Custom art: drop PNGs into `src/assets/art/<backgrounds|actors|cards|icons>/<id>.png` (see the README there). Missing files fall back to the built-in icons; large images are smoothed instead of pixelated.
 - Talents page: four branches with links between talents, each showing what it gives (e.g. `ATK +3`) and the stat before and after you learn it. Classes show their outfit and what switching gains or loses. The skill level list is gone from this page; levels are in the sidebar (on phones, under More).
 - The Dashboard warns about low HP with a shortcut to use food or a potion, or to cook.
